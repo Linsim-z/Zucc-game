@@ -31,7 +31,8 @@ class Game {
 
   async init(host: HTMLElement, params: URLSearchParams) {
     this.manual = params.has('manual'); this.locked = this.manual || params.has('q'); this.quality = Number(params.get('q')) || 1;
-    await this.app.init({ width: innerWidth, height: innerHeight, background: '#0d0c0f', preference: 'webgl', antialias: true, autoDensity: true, resolution: this.res(), autoStart: false, sharedTicker: false, powerPreference: 'high-performance', preserveDrawingBuffer: this.manual });
+    // solo WebGL (fra quadre è un obbligo, senza è una preferenza): i ripieghi di Pixi non sanno disegnare i personaggi e lo schermo resterebbe nero. Se manca, main.ts lo spiega
+    await this.app.init({ width: innerWidth, height: innerHeight, background: '#0d0c0f', preference: ['webgl'], antialias: true, autoDensity: true, resolution: this.res(), autoStart: false, sharedTicker: false, powerPreference: 'high-performance', preserveDrawingBuffer: this.manual });
     this.app.ticker.stop(); host.append(this.app.canvas); this.app.canvas.tabIndex = 0; this.app.canvas.setAttribute('role', 'img'); this.app.canvas.setAttribute('aria-label', "L'Ultimo Piano, videogioco"); this.app.stage.addChild(this.view, this.bars);
     const [door, dial] = await Promise.all([loadTexture('./assets/select/door.webp'), loadTexture('./assets/select/dial.webp')]); this.doors = new Doors(door, dial); this.doors.onSlam = () => { this.audio.play('doorsEnd'); this.shake(.35); };
     this.grain = new TilingSprite({ texture: grainTex(), width: 100, height: VH }); this.grain.alpha = .055; this.grain.tileScale.set(1.6); this.vig = new Sprite(vignetteTex()); this.view.addChild(this.stage, this.vig, this.doors.c, this.grain);

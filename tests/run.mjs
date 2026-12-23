@@ -79,6 +79,16 @@ async function hub() {
 async function sizes() {
   for (const [w, h] of [[390, 844], [844, 390], [720, 900], [2560, 1080]]) { const { page, errors } = await open('scene=hub&id=benmir', { width: w, height: h }); const ok = await page.evaluate(async () => { await run(.3); const g = window.__game; g.app.render(); return g.W * g.scale <= innerWidth + 1 && 1080 * g.scale <= innerHeight + 1; }); check(ok && !errors.length, `si adatta a ${w}×${h}`, errors.join(' | ')); await page.close(); }
 }
+/** senza accelerazione grafica i personaggi non si possono disegnare: il gioco lo deve dire, non restare nero */
+async function noWebgl() {
+  const b = await chromium.launch({ args: ['--disable-3d-apis'] }), errors = [], out = [];
+  for (const [width, height] of [[1280, 720], [390, 844]]) {
+    const page = await b.newPage({ viewport: { width, height } }); page.on('pageerror', e => errors.push(e.message)); await page.goto(URL0);
+    await page.waitForFunction(() => document.getElementById('bootmsg')?.textContent.includes('WebGL'), null, { timeout: 5000 }).catch(() => {});
+    out.push(await page.evaluate(() => { const m = document.getElementById('bootmsg'), q = m?.getBoundingClientRect(); return { webgl: !!document.createElement('canvas').getContext('webgl2'), testo: m?.textContent ?? null, siLegge: !!q && q.left >= 12 && q.right <= innerWidth - 12 && q.top >= 0 && q.bottom <= innerHeight && getComputedStyle(m.parentElement).opacity === '1', tele: document.querySelectorAll('#game canvas').length }; })); await page.close();
+  }
+  check(!errors.length && out.every(r => !r.webgl && r.testo?.includes('WebGL') && r.siLegge && !r.tele), 'senza accelerazione grafica spiega cosa fare, invece di restare nero', JSON.stringify({ errors: [...new Set(errors)], out })); await b.close();
+}
 const t0 = Date.now(), half = [HEROES.slice(0, 5), HEROES.slice(5)], each = f => half.map(async l => { for (const id of l) await f(id); });
-await Promise.all([menu(), hub(), sizes(), drink(), ...each(moves), ...each(turns)].map(p => p.catch(e => check(false, 'la prova si è interrotta', e.message))));
+await Promise.all([menu(), hub(), sizes(), drink(), noWebgl(), ...each(moves), ...each(turns)].map(p => p.catch(e => check(false, 'la prova si è interrotta', e.message))));
 await browser.close(); server.close(); console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(bad ? 1 : 0);
