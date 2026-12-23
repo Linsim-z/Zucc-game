@@ -2,7 +2,7 @@ import { ImageSource, Texture } from 'pixi.js';
 import type { AtlasDef } from '../rig/rig';
 
 /**
- * Carica un'immagine della cartella public/ come texture (con mipmap resta nitida anche in piccolo).
+ * Carica un'immagine come texture (con mipmap resta nitida anche in piccolo).
  * Passa da fetch + blob: così WebGL accetta l'immagine anche quando la pagina gira in un riquadro isolato.
  */
 const cache = new Map<string, Promise<Texture>>();
@@ -32,4 +32,10 @@ export function loadTexture(url: string, opts: { mip?: boolean; repeat?: boolean
 const atlasFiles = import.meta.glob<AtlasDef>('../characters/atlas/*.json', { eager: true, import: 'default' });
 export const ATLAS: Record<string, AtlasDef> = Object.fromEntries(Object.entries(atlasFiles).map(([k, v]) => [k.split('/').pop()!.replace('.json', ''), v]));
 
-export const characterTexture = (id: string) => loadTexture(`./assets/characters/${id}.webp`, { mip: true });
+/**
+ * Disegno e misure di un personaggio devono essere della stessa versione, altrimenti i pezzi si mescolano. Per questo
+ * le immagini stanno accanto ai .json: nella build ricevono un nome con l'impronta del contenuto, e chi ha già giocato
+ * non si ritrova quelle vecchie rimaste in memoria nel browser.
+ */
+const atlasImages = import.meta.glob<string>('../characters/atlas/*.webp', { eager: true, query: '?url', import: 'default' });
+export const characterTexture = (id: string) => loadTexture(atlasImages[`../characters/atlas/${id}.webp`], { mip: true });

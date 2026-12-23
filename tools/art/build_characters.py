@@ -7,7 +7,7 @@ Ritaglia i personaggi in parti animabili e impacchetta gli atlas del gioco.
 Ingresso : art/characters/<id>.webp  (figura intera scontornata, 4x la tavola)
 Ritocchi : art/override/<id>/<parte>.png  (facoltativo: se esiste sostituisce la parte generata,
            stesse dimensioni del file che trovi in art/parts/<id>/<parte>.png dopo --parts)
-Uscita   : public/assets/characters/<id>.webp  (immagine) e src/characters/atlas/<id>.json (misure)
+Uscita   : src/characters/atlas/<id>.webp (immagine) e src/characters/atlas/<id>.json (misure)
 """
 import json, os, sys
 import cv2, numpy as np
@@ -143,11 +143,10 @@ def build(cid, dump=False):
         cells = ''.join('1' if al[j*CELL:(j+1)*CELL, i*CELL:(i+1)*CELL].any() else '0' for j in range(rows) for i in range(cols))
         frames[n] = dict(x=x, y=y, w=w, h=h, ox=round(ox, 3), oy=round(oy, 3), cells=cells)
         if scale[n] != OUT: frames[n]['s'] = scale[n]
-    os.makedirs(f'{ROOT}/public/assets/characters', exist_ok=True)
     os.makedirs(f'{ROOT}/src/characters/atlas', exist_ok=True)
     from PIL import Image
     im = Image.fromarray(cv2.cvtColor(unpremul(atlas), cv2.COLOR_BGRA2RGBA))
-    im.save(f'{ROOT}/public/assets/characters/{cid}.webp', quality=90, method=6, alpha_quality=100)
+    im.save(f'{ROOT}/src/characters/atlas/{cid}.webp', quality=90, method=6, alpha_quality=100)
     json.dump(dict(scale=OUT, width=W, height=H, ground=[gx, gy], flip=flip, leg=L, frames=frames, views=table),
               open(f'{ROOT}/src/characters/atlas/{cid}.json', 'w'), separators=(',', ':'))
     return cid, W, H, len(parts)
