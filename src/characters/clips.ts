@@ -132,10 +132,18 @@ export const dash: Clip = (p, c) => {
   foot(p, 'N', -56, -16, 66); foot(p, 'F', 34, -26, 6);
   arm(p, 'N', -74, -58); arm(p, 'F', -40, -22);
 };
-/** capriola in avanti, raccolta a palla */
+/**
+ * Giro su se stesso, vero: il corpo passa di fronte, di spalle e torna (turns < 0: prima di spalle).
+ * a..b = quando gira, in frazione di q; open = quanto si aprono le braccia mentre va veloce.
+ * Restituisce la velocità del giro, 0..1, per accordarci il resto della posa.
+ */
+export const twirl = (p: Pose, q: number, turns = 1, a = 0, b = .86, open = 26) => {
+  const x = clamp((q - a) / (b - a)), k = Math.sin(Math.PI * Math.pow(x, .8)); p.yaw = -360 * turns * smooth(Math.pow(x, .8)); p.ab = open * k; return k;
+};
+/** capriola in avanti, raccolta a palla: si mette di profilo, rotola e si riapre */
 export const flip = (p: Pose, c: Ctx, turns = 1, front = 1.45) => {
   p.legs = 'run'; const q = clamp(c.q), k = sstep(0, .22, q) * (1 - sstep(.68, 1, q)), e = 1 - Math.pow(1 - q, front);
-  p.air = 1; p.rot = 360 * turns * e; p.x = -26 * k; p.y = -14 * k; p.hip = 22 * k; p.tor = 40 * k; p.head = 52 * k; p.hx = -6 * k; p.hy = 8 * k;
+  p.air = 1; p.rot = 360 * turns * e; p.yaw = 30 * k; p.sy = 1 - .1 * k; p.x = -26 * k; p.y = -14 * k; p.hip = 22 * k; p.tor = 40 * k; p.head = 52 * k; p.hx = -6 * k; p.hy = 8 * k;
   foot(p, 'N', lerp(-30, 2, k), lerp(-18, -62, k), lerp(30, 58, k)); foot(p, 'F', lerp(30, 20, k), lerp(-10, -60, k), lerp(-6, 46, k));
   arm(p, 'N', lerp(-60, 58, k), lerp(-40, 116, k)); arm(p, 'F', lerp(84, 74, k), lerp(118, 128, k));
 };

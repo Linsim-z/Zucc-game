@@ -1,9 +1,10 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import { ATLAS } from '../engine/assets';
-import { Spring, approach, clamp, lerp, noise1, sstep } from '../engine/math';
+import { Spring, approach, clamp, damp, lerp, noise1, smooth } from '../engine/math';
 import { Fx, shapes } from '../fx/fx';
 import { Pose, PoseBlender, copyPose, zeroPose } from '../rig/pose';
 import { Rig } from '../rig/rig';
+import { REST, wrap } from '../rig/yaw';
 import { Ctx, clear, cycleLength } from './clips';
 import { MOVES, MoveSet } from './moves';
 import { Prop, makeProp } from './props';
@@ -20,6 +21,8 @@ export type ActorEvent = 'step' | 'jump' | 'djump' | 'dash' | 'land' | 'turn';
 /** quanto dura il passaggio verso ogni stato: brevi dove serve prontezza */
 const BLEND: Record<State, number> = { idle: .24, run: .13, air: .11, djump: .06, dash: .05, land: .05, crouch: .11, skid: .07, flair: .16 };
 const HW = 30, TALL = 200, STEP_UP = 30;
+/** durata di un cambio di direzione: a terra, in aria, partendo di scatto */
+const TURN = .19, TURN_AIR = .22, TURN_DASH = .085;
 
 export class Actor {
   readonly view = new Container(); readonly body = new Container();
@@ -37,7 +40,9 @@ export class Actor {
   private blend = new PoseBlender();
   private px = 0; private py = 0; private coyote = 0; private buffer = 0; private dashCd = 0; private dashLeft = 0; private dashDir = 1; private airDash = true; private airJump = true;
   private dropT = 0; private dropS: Solid | null = null; private skidT = 0; private landQ = 1; private djQ = 1; private flairLeft = 0; private idleT = 0; private nextFlair = 5; private crouching = false;
-  private turn = 1; private squash = new Spring(0, 420, 20); private lean = new Spring(0, 260, 21); private lvx = 0; private stepOff = 0; private ghostT = 0; private groundY = 0; private lastPh = 0;
+  // giro: phi = da che parte sta guardando il corpo (gradi, vedi rig/yaw.ts); la fisica cambia verso subito, lui ci arriva
+  private phi = REST; private turnFrom = REST; private turnQ = 1; private turnT = TURN; private psi = REST; private spinV = 0; private spinDir = 1; private rotDir = 1; private armSide = 1; private spinning = false; private sym = 1; private settling = false;
+  private squash = new Spring(0, 420, 20); private lean = new Spring(0, 260, 21); private lvx = 0; private stepOff = 0; private ghostT = 0; private groundY = 0; private lastPh = 0;
   ground: Solid | null = null;
 
   constructor(readonly id: string, readonly texture: Texture, readonly fx: Fx | null, public k = .68) {
@@ -53,7 +58,9 @@ export class Actor {
   setScale(k: number) { this.k = k; this.body.scale.y = k; }
 
   /** forza il verso, senza giravolta */
-  face(d: number) { this.facing = this.turn = d; }
+  face(d: number) { this.facing = this.spinDir = this.rotDir = this.armSide = d; this.phi = this.psi = this.turnFrom = REST * d; this.turnQ = this.sym = 1; this.spinV = 0; this.spinning = this.settling = false; }
+  /** si sta girando? (0 = no, altrimenti avanzamento del giro) */
+  get turning() { return this.turnQ < 1 ? this.turnQ : 0; }
   playFlair() { if (this.grounded && this.state !== 'dash') { this.flairLeft = this.mv.flairT; this.enter('flair', true); } }
   get flairing() { return this.flairLeft > 0; }
 
@@ -66,7 +73,7 @@ export class Actor {
 
     if (cmd.dashP && this.dashCd <= 0 && this.dashLeft <= 0 && (this.grounded || this.airDash)) {
       if (!this.grounded) this.airDash = false;
-      this.dashDir = want || this.facing; this.setFacing(this.dashDir); this.dashLeft = P.dashT; this.dashCd = P.dashT + .22; this.crouching = false; this.flairLeft = 0;
+      this.dashDir = want || this.facing; this.setFacing(this.dashDir, TURN_DASH); this.dashLeft = P.dashT; this.dashCd = P.dashT + .22; this.crouching = false; this.flairLeft = 0;
       this.enter('dash', true); this.onEvent('dash', 1); this.ghostT = 0;
       this.fx?.streaks(this.x, this.y - 105, this.dashDir, 5); if (this.grounded) this.fx?.dust(this.x - this.dashDir * 16, this.y, -this.dashDir, 5, 1.1);
     }
@@ -99,7 +106,10 @@ export class Actor {
     if (second) { this.djQ = 0; this.enter('djump', true); this.squash.kick(2.4); this.onEvent('djump', 1); if (!this.prop?.ownDouble) { this.fx?.ring(this.x, this.y - 6, 74); this.fx?.dust(this.x, this.y, 0, 4, .8); } }
     else { this.squash.kick(2.8); this.rig.shake(1.5); this.fx?.dust(this.x, this.y, -Math.sign(this.vx) * .5, 5, .95); this.onEvent('jump', 1); this.enter('air'); }
   }
-  private setFacing(d: number) { if (d !== this.facing) { this.facing = d; this.rig.shake(this.grounded ? 3 : 2); } }
+  private setFacing(d: number, T = this.grounded ? TURN : TURN_AIR) {
+    if (d === this.facing) return;
+    this.facing = d; this.turnFrom = this.phi; this.turnQ = 0; this.turnT = T * clamp(Math.abs(REST * d - this.phi) / (2 * REST), .35, 1);
+  }
 
   private move(dt: number, lvl: Level) {
     const was = this.grounded, y0 = this.y; let nx = this.x + (this.treadmill ? 0 : this.vx * dt);
@@ -157,6 +167,7 @@ export class Actor {
     const M = this.mv, P = M.par, c = this.ctx, r = this.rig, k = this.k, sp = Math.abs(this.vx);
     if (this.frozen) dt = 0;
     this.pick(dt); c.t += dt; c.T += dt;
+    this.advanceTurn(dt);
     if (this.landQ < 1) this.landQ = Math.min(1, this.landQ + dt / .3); if (this.djQ < 1) this.djQ = Math.min(1, this.djQ + dt / P.djT);
     c.v = clamp(sp / P.speed, 0, 1.15); c.u = clamp(this.vy < 0 ? this.vy / 820 : this.vy / 760, -1, 1);
     c.ph = (c.ph + sp * dt / k / cycleLength(M.gait, c.v)) % 1;
@@ -165,25 +176,46 @@ export class Actor {
 
     const p = this.pose; copyPose(p, r.rest); M[this.state](p, c);
     // inerzia: il busto anticipa le partenze e "arriva dopo" nelle frenate
-    const ax = dt > 0 ? (this.vx - this.lvx) / dt * this.facing : 0; this.lvx = this.vx;
+    const ax = dt > 0 ? (this.vx - this.lvx) / dt * r.facing : 0; this.lvx = this.vx;
     const ln = this.lean.step(this.state === 'dash' || this.state === 'djump' ? 0 : clamp(ax / 5200, -1, 1) * 8, dt); p.tor += ln; p.hip += ln * .3; p.head -= ln * .25;
     if (this.grounded && p.legs === 'run') { p.fNy = Math.min(p.fNy, -clear(p.fNr)); p.fFy = Math.min(p.fFy, -clear(p.fFr)); }  // le suole non bucano il pavimento
     if (this.fresh) { this.blend.begin(p, BLEND[this.state], dt); this.fresh = false; }
     this.blend.apply(p, dt);
     const sq = clamp(this.squash.step(0, dt), -.22, .2); p.sy *= 1 + sq; p.sx *= 1 - sq * .62;
 
-    // giro su se stesso, veloce ma leggibile
-    this.turn = approach(this.turn, this.facing, dt / .055); const tw = Math.abs(this.turn) < .16 ? .16 * Math.sign(this.turn || this.facing) : this.turn;
-    r.facing = Math.sign(tw); r.vx = this.vx * r.facing / k; r.vy = this.vy / k; r.wind = noise1(c.T * .35, 4) * 26;
+    this.orient(p, dt);
     r.solve(p, dt);
     this.stepOff = this.stepOff * Math.exp(-14 * dt); const x = lerp(this.px, this.x, alpha), y = lerp(this.py, this.y, alpha) - 0;
-    this.view.position.set(x, y); this.body.scale.set(k * tw, k); this.body.position.y = this.stepOff;
+    this.view.position.set(x, y); this.body.scale.set(k * r.facing, k); this.body.position.y = this.stepOff;
     const h = clamp((this.groundY - y) / 420), sh = this.shadow; sh.visible = isFinite(this.groundY); if (sh.visible) { sh.position.y = this.groundY - y + 2; sh.scale.set(lerp(2.1, 1.1, h) * k, lerp(.26, .14, h) * k); sh.alpha = lerp(.8, .22, h); }
 
     if (this.state === 'dash' && this.fx) { this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = .034; this.fx.ghost(this, this.prop?.trail ?? 0xdfd2c7, .42, .24); } }
     this.prop?.update(dt);
   }
+  /** cambio di direzione: il corpo ruota passando di fronte, mai di taglio */
+  private advanceTurn(dt: number) {
+    const open = this.state === 'skid' ? 9 * smooth(this.ctx.t / .1) : 0, was = Math.sign(this.phi);   // frenando si apre già verso chi guarda
+    if (this.turnQ < 1) this.turnQ = Math.min(1, this.turnQ + dt / this.turnT);
+    this.phi = lerp(this.turnFrom, REST * this.facing, smooth(this.turnQ)); if (this.turnQ === 1) this.phi -= open * this.facing;
+    if (Math.sign(this.phi) !== was && this.state === 'run') { this.ctx.ph = (this.ctx.ph + .5) % 1; this.lastPh = (this.lastPh + .5) % 1; this.blend.swapLegs(); }  // lo stesso piede resta a terra
+  }
+  /** angolo finale del corpo e della testa: giro + piroetta */
+  private orient(p: Pose, dt: number) {
+    const r = this.rig, yaw = wrap(p.yaw), rot = wrap(p.rot), c = this.ctx;
+    // una piroetta iniziata continua nel suo verso; se parte mentre ci si gira, prosegue il giro invece di tornare indietro
+    if (Math.abs(yaw) < 1) { this.spinning = false; this.spinDir = this.facing; } else if (!this.spinning) { this.spinning = true; this.spinDir = this.turnQ < 1 ? this.facing * Math.sign(yaw) : this.facing; }
+    if (Math.abs(rot) < 1) this.rotDir = this.facing;
+    const psi = this.phi + this.spinDir * p.yaw, was = r.facing;
+    if (dt > 0) { this.spinV = damp(this.spinV, clamp(wrap(psi - this.psi) / dt, -1400, 1400), 45, dt); } this.psi = psi;
+    const lead = wrap(psi) + clamp(this.spinV * .03, -24, 24), m = r.turn(psi, lerp(clamp(lead, -REST, REST), lead, clamp(Math.abs(yaw) / 25)));   // la testa arriva prima
+    // chi cambia verso scambia le braccia: succede di fronte o di spalle, dove per un attimo la posa è simmetrica
+    if (m !== was) { if (this.armSide !== this.facing) { this.armSide = this.facing; this.settling = true; } this.lean.x *= -1; this.lean.v *= -1; if (dt > 0) r.shake(this.grounded ? 2.4 : 1.8); }
+    else if (this.armSide !== this.facing && this.turnQ === 1 && Math.abs(yaw) < 2) this.armSide = this.facing;
+    r.lat = this.armSide * m; r.rotK = this.rotDir * m; if (Math.abs(r.side) === 1) this.settling = false;
+    r.sym = this.sym = this.settling || this.armSide !== this.facing ? (dt > 0 ? damp(this.sym, 1, 45, dt) : 1) : 1 - clamp(Math.abs(yaw) / 25); r.symFeet = this.state === 'run' ? 0 : r.sym;
+    p.y += this.turnQ < 1 && this.grounded ? 5 * Math.sin(this.turnQ * Math.PI) : 0;
+    r.vx = this.vx * m / this.k; r.vy = this.vy / this.k; r.wind = noise1(c.T * .35, 4) * 26;
+  }
   /** punto dello scheletro in coordinate "view" (px schermo rispetto ai piedi) */
   at(bone: Parameters<Rig['point']>[0], v: [number, number]) { const q = this.rig.point(bone, v); return { x: q[0] * this.body.scale.x, y: q[1] * this.k + this.body.position.y }; }
 }
-void sstep;

@@ -45,7 +45,7 @@ const api = {
   /** una riga per personaggio, 11 fotogrammi di un ciclo di corsa */
   runs(list: string[], k = .62, n = 11) { this.clear(); list.forEach((id, i) => { const per = .5; strip({ id, cmd: () => ({ x: 1 }), times: seq(1, 1 + per, n), k, dx: 1760 / n, y: 230 * (k / .62) + i * 245 * (k / .62), label: id }); }); app.render(); },
   jumps(list: string[], k = .55, n = 12) { this.clear(); list.forEach((id, i) => strip({ id, cmd: t => ({ x: 1, jump: t < .6, jumpP: once(t, .3) }), times: seq(.28, 1.2, n), k, dx: 1760 / n, y: 330 + i * 330, label: id })); app.render(); },
-  doubles(list: string[], k = .55, n = 12) { this.clear(); list.forEach((id, i) => strip({ id, cmd: t => ({ x: 0, jump: true, jumpP: once(t, .1) || once(t, .5) }), times: seq(.46, 1.0, n), k, dx: 1760 / n, y: 480 + i * 490, label: id })); app.render(); },
+  doubles(list: string[], k = .55, n = 12, lift = 400) { this.clear(); list.forEach((id, i) => strip({ id, cmd: t => ({ x: 0, jump: true, jumpP: once(t, .1) || once(t, .5) }), times: seq(.49, .98, n), k, dx: 1760 / n, y: 260 * k / .6 + lift + i * 420 * k / .6, label: id })); app.render(); },
   dashes(list: string[], k = .6, n = 11) { this.clear(); list.forEach((id, i) => strip({ id, cmd: t => ({ x: 1, dashP: once(t, .5) }), times: seq(.48, .84, n), k, dx: 1760 / n, y: 230 + i * 245, label: id })); app.render(); },
   flairs(list: string[], k = .6, n = 11, T = 2.8) { this.clear(); list.forEach((id, i) => strip({ id, cmd: () => ({}), warm: .5, flair: true, times: seq(.05, T, n), k, dx: 1760 / n, y: 230 + i * 245, label: id })); app.render(); },
   misc(list: string[], k = .6) {   // fermo, abbassato, atterraggio, frenata
@@ -57,6 +57,12 @@ const api = {
       strip({ id, cmd: t => ({ x: t < .6 ? 1 : -1 }), times: [.62, .68, .74], k, dx: 160, x: 1470, y, label: 'gira' });
     }); app.render();
   },
+  /** cambio di direzione: 'run' in corsa, 'idle' da fermo, 'air' in salto, 'dash' scatto all'indietro */
+  turns(list: string[], how: 'run' | 'idle' | 'air' | 'dash' = 'run', k = .6, n = 12) {
+    this.clear(); const cmds = { run: (t: number) => ({ x: t < .5 ? 1 : -1 }), idle: (t: number) => ({ x: t < .49 ? 0 : -1 }), air: (t: number) => ({ x: t < .5 ? 1 : -1, jump: t < .7, jumpP: once(t, .3) }), dash: (t: number) => ({ x: t < .49 ? 0 : -1, dashP: once(t, .5) }) };
+    const span = { run: [.48, .84], idle: [.48, .76], air: [.48, .8], dash: [.48, .76] }[how];
+    list.forEach((id, i) => strip({ id, cmd: cmds[how], times: seq(span[0], span[1], n), k, dx: 1760 / n, y: (how === 'air' ? 300 : 230) + i * (how === 'air' ? 320 : 245), label: id })); app.render();
+  },
   /** personaggi "veri" con effetti e accessori, simulati fino a t secondi */
   group(list: string[], o: { t: number; cmd?: (t: number) => Partial<Cmd>; k?: number; cols?: number; dx?: number; dy?: number; flair?: number }) {
     this.clear(); const k = o.k ?? 1, cols = o.cols ?? 5, dx = o.dx ?? 355, dy = o.dy ?? 480, fx = new Fx(); world.addChild(fx.back);
@@ -64,6 +70,21 @@ const api = {
     world.addChild(fx.front); let done = false;
     for (let t = 0; t < o.t; t += 1 / 60) { if (o.flair !== undefined && t >= o.flair && !done) { done = true; acts.forEach(v => v.a.playFlair()); } for (const { a, lvl } of acts) { const c = { ...NO_CMD, ...(o.cmd?.(t) ?? {}) }; a.step(1 / 120, c, lvl); a.step(1 / 120, { ...c, jumpP: false, dashP: false }, lvl); a.animate(1 / 60); } fx.update(1 / 60); }
     app.render(); return acts.map(v => v.a.state).join();
+  },
+  /** come strip, ma con effetti e accessori: ogni fotogramma è un attore simulato fino a quel momento (warm = secondi prima dello zero) */
+  film(id: string, times: number[], cmd: (t: number) => Partial<Cmd>, o: { k?: number; dx?: number; x?: number; y?: number; warm?: number; flair?: boolean } = {}) {
+    const k = o.k ?? .68, dx = o.dx ?? 220, y = o.y ?? 420; Math.random = (n => () => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; return (n >>> 0) / 4294967296; })(7);
+    times.forEach((end, i) => {
+      const fx = new Fx(), x = (o.x ?? 120) + i * dx, a = new Actor(id, tex[id], fx, k), lvl = { solids: [{ x0: -1e5, x1: 1e5, y0: y, y1: y + 400 }], left: -1e5, right: 1e5 }; a.autoFlair = false; a.treadmill = true; a.setPos(x, y); a.ctx.T = 3; world.addChild(fx.back, a.view, fx.front);
+      let go = false; for (let t = -(o.warm ?? .6); t < end - 1e-6; t += 1 / 60) { if (o.flair && t >= -1e-6 && !go) { go = true; a.playFlair(); } const c = { ...NO_CMD, ...cmd(t) }; a.step(1 / 120, c, lvl); a.step(1 / 120, { ...c, jumpP: false, dashP: false }, lvl); a.animate(1 / 60); fx.update(1 / 60); }
+    }); app.render();
+  },
+  /** girevole: posa ferma vista da ogni angolo (0 = di fronte, 40 = tavola, 180 = di spalle) */
+  table(list: string[], angles = [40, 32, 24, 16, 8, 0, 60, 80, 100, 120, 140, 155, 168, 180], k = .55, pose: Partial<Rig['rest']> = {}, dy = 245) {
+    this.clear(); list.forEach((id, i) => {
+      const r = new Rig(tex[id], ATLAS[id], RIGS[id]), row = new Container(), dx = 1770 / angles.length; row.position.set(70, 225 + i * dy); world.addChild(row); r.boil = 0;
+      angles.forEach((a, n) => { const m = r.turn(a); r.solve({ ...r.rest, legs: 'run', ...pose }, 0); const c = r.ghost(tex[id]); c.position.x = n * dx; c.scale.set(k * m, k); row.addChild(c); if (!i) { const t = new Text({ text: `${a}°`, style: { fontSize: 13, fill: 0xffffff } }); t.position.set(n * dx - 12, 8); row.addChild(t); } });
+    }); app.render();
   },
   rest(k = 1, only?: string[]) {
     this.clear();

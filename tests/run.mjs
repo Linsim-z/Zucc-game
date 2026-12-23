@@ -1,5 +1,5 @@
 /**
- * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in circa un minuto.
+ * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in una decina di secondi.
  *
  *   npm run build && npm test
  *
@@ -44,6 +44,27 @@ async function moves(id) {
   const want = ['idle', 'run', 'air', 'djump', 'dash', 'land', 'crouch', 'flair'];
   check(!errors.length && !r.nan && r.right > 200 && r.facing === -1 && r.dash > 120 && want.every(w => r.states.includes(w)) && r.height > 340 && r.lockers === 576 && r.coffee === 548 && r.chandelier === 330 && r.dropped === 512, `${id}: corre, salta, risalta (${r.height} px), scatta, scende e arriva sui ripiani`, JSON.stringify({ errors, ...r })); await page.close();
 }
+/** girarsi non deve mai "assottigliare" il disegno, e quando il giro finisce si guarda dalla parte giusta */
+async function turns(id) {
+  const { page, errors } = await open('scene=hub&id=' + id);
+  const r = await page.evaluate(async () => {
+    const g = window.__game, m = g.scene.me, I = g.input, out = {}, R = m.rig;
+    // larghezza a schermo del busto (vista più larga fra quelle visibili), a parità di altezza
+    const wide = () => { let w = 0; const s = Math.abs(m.body.scale.x / m.body.scale.y) * (1 / (m.pose.sx || 1)); for (const p of R.parts) if (p.visible && p.name.startsWith('torso')) { let a = 1e9, b = -1e9; for (let i = p.first; i < p.first + p.count; i++) { a = Math.min(a, R.pos[i * 2]); b = Math.max(b, R.pos[i * 2]); } w = Math.max(w, b - a); } return w * s; };
+    const watch = async (name, t) => { let min = 9, views = new Set(); for (let i = 0; i < t * 60; i++) { await run(1 / 60); min = Math.min(min, wide() / base); views.add(R.angle < 20 ? 'fronte' : R.angle > 160 ? 'schiena' : 'lato'); } out[name] = [+min.toFixed(2), [...views].sort().join()]; };
+    m.setPos(3300, 880); m.autoFlair = false; await run(.5); const base = wide();
+    I.simulate('left', true); await watch('gira', .35); I.simulate('left', false); await run(.3); out.verso = [Math.sign(m.body.scale.x), Math.round(R.angle)];
+    I.simulate('jump', true); await run(.25); I.simulate('jump', false); await run(1 / 60); I.simulate('jump', true); await run(1 / 60); await watch('risalta', .5); I.simulate('jump', false); await run(1);
+    I.simulate('right', true); await run(1 / 60); I.simulate('right', false); await tap('dash'); await watch('scatta', .35); await run(.4); out.fine = [Math.sign(m.body.scale.x), Math.round(R.angle), m.facing]; return out;
+  });
+  const spins = !['madste', 'becale', 'fraiva'].includes(id);   // loro tre, nel doppio salto, non girano su se stessi
+  check(!errors.length && r.gira[0] > .5 && r.risalta[0] > .45 && r.scatta[0] > .4 && r.gira[1].includes('fronte') && !r.gira[1].includes('schiena') && (!spins || r.risalta[1].includes('schiena')) && r.verso + '' === '-1,40' && r.fine[0] === r.fine[2] && r.fine[1] === 40, `${id}: si gira con il corpo, senza ribaltarsi come un foglio`, JSON.stringify({ errors, ...r })); await page.close();
+}
+/** il sorso: il collo della bottiglia sta sulle labbra, il braccio dietro al corpo */
+async function drink() {
+  const { page, errors } = await open('scene=hub&id=becale'); const r = await page.evaluate(async () => { const g = window.__game, m = g.scene.me, R = m.rig, d = R.def.sip, at = () => { const a = R.point('hF', d.tip), b = R.point('head', d.mouth); return Math.hypot(a[0] - b[0], a[1] - b[1]); }; const see = n => R.parts.find(p => p.name === n).visible; await run(.5); const out = { fermo: at(), manica: see('armF') && !see('armUp') }; m.playFlair(); await run(1.6); out.sorso = at(); out.braccio = see('armUp') && see('grip') && !see('armF'); await run(2.4); out.dopo = see('armF') && !see('armUp'); return out; });
+  check(!errors.length && r.manica && r.fermo > 60 && r.sorso < 1 && r.braccio && r.dopo, 'becale: la bottiglia arriva alla bocca', JSON.stringify({ errors, ...r })); await page.close();
+}
 async function menu() {
   const { page, errors } = await open(''); const r = await page.evaluate(async () => { const g = window.__game, out = {}; await run(.5); out.title = g.scene.stateName; await tap('ok'); await run(1.6); out.select = g.scene.stateName; const a = []; for (let i = 0; i < 10; i++) { a.push(g.scene.current.id); await tap('right'); await run(.4); } out.all = new Set(a).size; out.loop = g.scene.current.id === a[0]; const id = g.scene.current.id; await tap('ok'); for (let i = 0; i < 60 && g.scene?.name !== 'hub'; i++) { await run(.1); await new Promise(r => setTimeout(r, 30)); } await run(1.5); out.hub = g.scene?.name === 'hub' && g.scene.info.free; out.same = g.scene?.snapshot().id === id; return out; });
   check(!errors.length && r.title === 'title' && r.select === 'select', 'titolo e selezione si aprono', JSON.stringify({ errors, ...r })); check(r.all === 10 && r.loop, 'nel menu si scorrono tutti e dieci', JSON.stringify(r)); check(r.hub && r.same, 'dopo il timbro si arriva in atrio con chi si è scelto', JSON.stringify(r)); await page.close();
@@ -58,6 +79,6 @@ async function hub() {
 async function sizes() {
   for (const [w, h] of [[390, 844], [844, 390], [720, 900], [2560, 1080]]) { const { page, errors } = await open('scene=hub&id=benmir', { width: w, height: h }); const ok = await page.evaluate(async () => { await run(.3); const g = window.__game; g.app.render(); return g.W * g.scale <= innerWidth + 1 && 1080 * g.scale <= innerHeight + 1; }); check(ok && !errors.length, `si adatta a ${w}×${h}`, errors.join(' | ')); await page.close(); }
 }
-const t0 = Date.now(), half = [HEROES.slice(0, 5), HEROES.slice(5)];
-await Promise.all([menu(), hub(), sizes(), ...half.map(async l => { for (const id of l) await moves(id); })].map(p => p.catch(e => check(false, 'la prova si è interrotta', e.message))));
+const t0 = Date.now(), half = [HEROES.slice(0, 5), HEROES.slice(5)], each = f => half.map(async l => { for (const id of l) await f(id); });
+await Promise.all([menu(), hub(), sizes(), drink(), ...each(moves), ...each(turns)].map(p => p.catch(e => check(false, 'la prova si è interrotta', e.message))));
 await browser.close(); server.close(); console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(bad ? 1 : 0);

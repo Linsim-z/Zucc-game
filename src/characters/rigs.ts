@@ -12,7 +12,7 @@ export const RIGS: Record<string, RigDef> = {
     armN: [[124, 262], [114, 318], [120, 352], [124, 386]], armF: [[203, 273], [217, 328], [232, 352], [240, 382]],
     legN: [[163, 345], [131, 392], [118, 420], [104, 438]], legF: [[193, 345], [206, 392], [212, 420], [232, 438]],
     order: ['armF', 'legF', 'runF', 'legN', 'runN', 'gloveF', 'torso', 'emblem', 'head', 'armN', 'gloveN'],
-    bind: { armN: 'uN', gloveN: 'lN', armF: 'uF', gloveF: 'lF' },
+    bind: { armN: 'uN', gloveN: 'lN', armF: 'uF', gloveF: 'lF' }, front: { N: [33, -150, 165], F: [33, -150, 165] },
     benders: [
       { part: 'head', a: [185, 178], t: [150, 128], r: 34, k: 210, c: 10, max: 13, air: .5, breeze: .5, keep: [205, 218, 40, 56] },
       { part: 'head', a: [195, 175], t: [215, 128], r: 26, k: 240, c: 10, max: 10, air: .5, breeze: .5, keep: [205, 218, 40, 56] },
@@ -25,7 +25,7 @@ export const RIGS: Record<string, RigDef> = {
     hips: [473, 345], waist: [473, 336], neck: [460, 252],
     armN: [[428, 284], [411, 333], [440, 353], [452, 361]], armF: [[489, 288], [514, 342], [514, 318], [545, 298]],
     legN: [[462, 345], [441, 393], [427, 422], [412, 438]], legF: [[485, 345], [495, 393], [501, 422], [518, 438]],
-    order: ['armF', 'legF', 'runF', 'legN', 'runN', 'torso', 'head', 'armN'],
+    order: ['armF', 'legF', 'runF', 'legN', 'runN', 'torso', 'head', 'armN'], front: {}, shoulders: 23,
     benders: [
       { part: 'head', a: [455, 178], t: [380, 162], r: 24, k: 120, c: 7, max: 22, keep: [492, 216, 36, 52] },
       { part: 'head', a: [450, 205], t: [380, 205], r: 18, k: 110, c: 7, max: 24, keep: [492, 216, 36, 52] },
@@ -40,7 +40,7 @@ export const RIGS: Record<string, RigDef> = {
     armN: [[714, 264], [686, 304], [684, 342], [687, 372]], armF: [[779, 278], [787, 325], [802, 360], [850, 305]],
     legN: [[740, 335], [722, 385], [708, 420], [693, 438]], legF: [[767, 335], [774, 386], [779, 420], [797, 438]],
     order: ['armF', 'legF', 'runF', 'legN', 'runN', 'torso', 'emblem', 'head', 'armN'],
-    rigid: [{ part: 'armF', bone: 'hF', at: [851, 306, 48] }, { part: 'armF', bone: 'hF', at: [812, 356, 16] }],
+    rigid: [{ part: 'armF', bone: 'hF', at: [851, 306, 48] }, { part: 'armF', bone: 'hF', at: [812, 356, 16] }], front: { N: [12, -94, 150], F: [2, -88, 180] },
     benders: [
       { part: 'head', a: [738, 152], t: [688, 120], r: 20, k: 80, c: 5, max: 34, keep: [778, 198, 40, 56] },
       { part: 'head', a: [735, 182], t: [662, 182], r: 28, k: 76, c: 5, max: 32, keep: [778, 198, 40, 56] },
@@ -55,8 +55,8 @@ export const RIGS: Record<string, RigDef> = {
     hips: [1050, 361], waist: [1050, 350], neck: [1046, 264],
     armN: [[1010, 290], [980, 338], [966, 354], [950, 386]], armF: [[1092, 292], [1118, 338], [1125, 300], [1134, 270]],
     legN: [[1030, 365], [1010, 405], [997, 422], [985, 438]], legF: [[1070, 365], [1082, 405], [1087, 422], [1104, 438]],
-    order: ['armF', 'legF', 'runF', 'legN', 'runN', 'torso', 'head', 'mega', 'armN'],
-    bind: { mega: 'hF' }, rigid: [{ part: 'armF', bone: 'hF', at: [1130, 278, 17] }],
+    order: ['armF', 'legF', 'runF', 'legN', 'runN', 'torso', 'head', 'mega', 'megaF', 'armN'],
+    bind: { mega: 'hF' }, rigid: [{ part: 'armF', bone: 'hF', at: [1130, 278, 17] }], front: { N: [15, -98, 125], F: [0, -96, 163] },
     benders: [
       { part: 'head', a: [1016, 168], t: [985, 126], r: 20, k: 62, c: 4, max: 40, keep: [1066, 204, 46, 62] },
       { part: 'head', a: [1008, 190], t: [940, 184], r: 24, k: 56, c: 4, max: 42, keep: [1066, 204, 46, 62] },
@@ -124,9 +124,9 @@ export const RIGS: Record<string, RigDef> = {
     hips: [758, 848], waist: [758, 836], neck: [736, 696],
     armN: [[712, 742], [692, 784], [674, 822], [670, 836]], armF: [[780, 752], [798, 786], [816, 788], [840, 720]],
     legN: [[732, 848], [712, 880], [698, 893], [672, 908]], legF: [[784, 848], [782, 880], [782, 893], [806, 908]],
-    order: ['armF', 'emblem', 'legF', 'runF', 'legN', 'runN', 'torso', 'head', 'armN'],
-    bind: { emblem: 'hF', armN: ['uN', 'lN'] },
-    rigid: [{ part: 'armF', bone: 'hF', at: [832, 782, 36] }, { part: 'armF', bone: 'hF', at: [842, 722, 26] }],
+    order: ['armF', 'armUp', 'palm', 'bottle', 'emblem', 'grip', 'legF', 'runF', 'legN', 'runN', 'torso', 'head', 'armN'],
+    bind: { emblem: 'hF', armN: ['uN', 'lN'], armF: ['uF', 'lF'] }, front: { F: [-6, -118, 169] },
+    sip: { mouth: [779, 656.5], tip: [843.5, 692], grip: [836.3, 745.4], arm: [[767, 748], [814, 708], [815.5, 626]] },
     benders: [
       { part: 'head', a: [696, 622], t: [630, 632], r: 26, k: 84, c: 5, max: 26, keep: [758, 645, 36, 52] },
       { part: 'head', a: [698, 656], t: [630, 668], r: 22, k: 80, c: 5, max: 28, keep: [758, 645, 36, 52] },
