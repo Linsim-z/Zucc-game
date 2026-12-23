@@ -31,4 +31,4 @@ In alto nella sessione c'è **Share**: si sceglie *Team* o *Public*, a seconda d
 
 ## Far giocare gli altri
 
-Il gioco è pubblicato anche come pagina giocabile (artifact). All'inizio la vede solo chi l'ha creata: per mandarla ad altri bisogna aprirla e attivare la condivisione da lì.
+Il gioco esiste anche come pagina giocabile (artifact). All'inizio la vede solo chi l'ha creata: per mandarla ad altri bisogna aprirla e attivare la condivisione da lì.
