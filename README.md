@@ -64,3 +64,7 @@ Per lavorarci in due, ognuno con il proprio Claude: [docs/COLLABORARE.md](docs/C
 | `npm run art:characters` | ricrea i personaggi animabili dalla tavola (serve Python con `opencv-python` e `numpy`) |
 
 Con `npm run dev` attivo, http://localhost:5173/dev/viewer.html mostra ogni animazione da sola, anche al rallentatore. `http://localhost:5173/?scene=hub&id=tacmar` entra subito in atrio con il personaggio scelto.
+
+## Crediti
+
+Personaggi: tavola originale del team HRIF (`art/source/`). Codice basato su [PixiJS](https://pixijs.com) (licenza MIT). Caratteri: Barlow Condensed e Grenze Gotisch (SIL Open Font License 1.1).

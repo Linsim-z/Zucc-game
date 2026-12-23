@@ -1,6 +1,5 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { Actor, Cmd, Level, NO_CMD, Solid } from '../characters/actor';
-import { hero } from '../characters/roster';
 import { Scene, VH, game } from '../engine/app';
 import { characterTexture, loadTexture } from '../engine/assets';
 import type { Btn } from '../engine/input';
@@ -119,7 +118,7 @@ class Hub implements Scene {
     for (const w of [...this.tweens]) { w.t += dt; w.f(clamp(w.t / w.T)); if (w.t >= w.T) { this.tweens.splice(this.tweens.indexOf(w), 1); w.ok(); } }
     if (this.free) { if (I.hit('pause')) { this.pause.toggle(true); I.eat(); return; } if (I.hit('use') && this.near && m.grounded) { const s = this.near; I.eat(); if (s.id !== 'ascensore' && Math.abs(s.x - m.x) > 26 && s.id !== 'portineria') m.face(Math.sign(s.x - m.x)); s.use(); } }
     // personaggio: passo fisso, disegno interpolato
-    if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; if (!this.free) this.jumpP = this.dashP = false; const cmd: Cmd = this.script ? this.script(dt) : this.free ? { x: I.axis, down: I.held('down'), jump: I.held('jump'), jumpP: false, dashP: false } : NO_CMD; this.boost = Math.max(0, this.boost - dt); m.boost = this.boost > 0 ? 1.34 : 1;
+    if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; if (!this.free) this.jumpP = this.dashP = false; const cmd: Cmd = this.script ? this.script(dt) : this.free ? { x: I.axis, down: I.held('down'), jump: I.held('jump'), jumpP: false, dashP: false } : NO_CMD; if (this.free) this.boost = Math.max(0, this.boost - dt); m.boost = this.boost > 0 ? 1.34 : 1;
     this.acc += dt; const x0 = m.x; while (this.acc >= STEP) { this.acc -= STEP; const g = m.ground; m.step(STEP, { ...cmd, jumpP: this.jumpP, dashP: this.dashP }, this.lvl); if (this.jumpP && g?.oneWay && !m.ground && m.vy > 0) this.mark('scendi'); this.jumpP = this.dashP = false; } this.walked += Math.abs(m.x - x0); if (this.walked > 420) this.mark('cammina');
     if (this.dim === 0) m.view.pivot.y = 0; m.animate(dt, this.acc / STEP); if (this.boost > 0 && Math.abs(m.vx) > 200) { this.trail -= dt; if (this.trail <= 0) { this.trail = .06; this.fx.ghost(m, 0xe0a04e, .22, .26); } } this.fx.update(dt);
     // telecamera
@@ -159,4 +158,3 @@ class Hub implements Scene {
   /** usati dai test */
   get info() { return { x: Math.round(this.me.x), y: Math.round(this.me.y), state: this.me.state, near: this.near?.id ?? null, talk: this.talk.on, free: this.free, floor: this.floorQ, door: this.doorQ, done: [...done], cam: Math.round(this.x) }; }
 }
-void hero;
