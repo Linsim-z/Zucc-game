@@ -11,8 +11,9 @@
   html, body { margin: 0; height: 100%; background: #0d0c0f; color: #dfd2c7; overflow: hidden; overscroll-behavior: none; font: 18px/1.4 'Barlow Condensed', 'Arial Narrow', sans-serif; }
   #game { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #game canvas { display: block; outline: none; }
-  #boot { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; transition: opacity .5s; pointer-events: none; }
+  #boot { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; padding: 0 24px; transition: opacity .5s; pointer-events: none; }
   #boot b { font-size: 30px; letter-spacing: .04em; }
+  #bootmsg { max-width: 28em; margin: 0 auto; text-wrap: balance; }
   #boot i { display: block; width: 220px; height: 3px; margin: 6px auto 0; background: linear-gradient(90deg, #d9a85c, #d9a85c) no-repeat 0 0 / var(--p, 6%) 100% #2a262d; transition: background-size .3s; }
   #boot.off { opacity: 0; }
   #rotate { display: none; }
