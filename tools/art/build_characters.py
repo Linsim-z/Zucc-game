@@ -7,7 +7,7 @@ Ritaglia i personaggi in parti animabili e impacchetta gli atlas del gioco.
 Ingresso : art/characters/<id>.webp  (figura intera scontornata, 4x la tavola)
 Ritocchi : art/override/<id>/<parte>.png  (facoltativo: se esiste sostituisce la parte generata,
            stesse dimensioni del file che trovi in art/parts/<id>/<parte>.png dopo --parts)
-Uscita   : public/assets/characters/<id>.webp + <id>.json
+Uscita   : public/assets/characters/<id>.webp  (immagine) e src/characters/atlas/<id>.json (misure)
 """
 import json, os, sys
 import cv2, numpy as np

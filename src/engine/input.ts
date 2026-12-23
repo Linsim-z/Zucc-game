@@ -14,6 +14,8 @@ export class Input {
   device: Device = 'keys';
   /** tasti premuti in questo fotogramma */
   readonly pressed = new Set<Btn>();
+  /** in questo fotogramma si è toccato (o cliccato) da qualche parte */
+  tapped = false; private taps = 0;
   private keys = new Set<string>(); private queue: Btn[] = []; private touch = new Map<number, Btn>(); private padHeld = new Set<Btn>(); private padX = 0;
   private repeatT = 0; private repeatB: Btn | null = null; private script = new Set<Btn>();
   onDevice: (d: Device) => void = () => {}; onGesture: () => void = () => {};
@@ -25,7 +27,7 @@ export class Input {
     });
     addEventListener('keyup', e => { this.keys.delete(e.code); });
     const drop = () => { this.keys.clear(); this.touch.clear(); this.drawTouch(); }; addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
-    addEventListener('pointerdown', e => { window.focus(); this.onGesture(); if (e.pointerType === 'touch') this.setDevice('touch'); else if (this.device === 'touch') this.setDevice('keys'); });
+    addEventListener('pointerdown', e => { this.taps++; window.focus(); this.onGesture(); if (e.pointerType === 'touch') this.setDevice('touch'); else if (this.device === 'touch') this.setDevice('keys'); });
     addEventListener('pointerup', () => this.onGesture()); host.addEventListener('contextmenu', e => e.preventDefault());
   }
   private setDevice(d: Device) { if (d !== this.device) { this.device = d; this.onDevice(d); } }
@@ -41,7 +43,7 @@ export class Input {
   simulate(b: Btn, down: boolean) { if (down) { if (!this.script.has(b)) this.queue.push(b); this.script.add(b); } else this.script.delete(b); }
 
   poll(dt: number) {
-    this.pressed.clear(); for (const b of this.queue) this.pressed.add(b); this.queue.length = 0; this.pollPad();
+    this.tapped = this.taps > 0; this.taps = 0; this.pressed.clear(); for (const b of this.queue) this.pressed.add(b); this.queue.length = 0; this.pollPad();
     // ripetizione per i menu: tenendo premuto si scorre
     const dir = (['left', 'right', 'up', 'down'] as Btn[]).find(b => this.held(b)) ?? null;
     if (dir !== this.repeatB) { this.repeatB = dir; this.repeatT = .38; } else if (dir) { this.repeatT -= dt; if (this.repeatT <= 0) { this.repeatT = .13; this.repeated = dir; return; } } this.repeated = null;
@@ -73,5 +75,7 @@ export class Input {
       n.addEventListener('pointermove', e => { const cur = this.touch.get(e.pointerId); if (cur !== 'left' && cur !== 'right') return; const o = document.elementFromPoint(e.clientX, e.clientY), q = this.pads.find(p => p[0] === o)?.[1]; if (q && q !== cur && (q === 'left' || q === 'right')) { this.touch.set(e.pointerId, q); this.drawTouch(); } });
     }
   }
+  /** i pulsanti a schermo spariscono: nessuno resta premuto */
+  release() { this.touch.clear(); this.drawTouch(); }
   private drawTouch() { for (const [n, b] of this.pads) n.classList.toggle('hit', [...this.touch.values()].includes(b)); }
 }

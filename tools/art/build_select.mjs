@@ -1,7 +1,8 @@
 /**
  * Disegna la SALA DI SELEZIONE (e le porte dell'ascensore usate come transizione).
  *   npm run art:select  [-- sky hall plinth niche door tv]
- * Risultato in public/assets/select/: ogni file si può sostituire con un disegno proprio della stessa misura.
+ * Risultato in public/assets/select/. Un proprio disegno in art/override/select/ (hall.png, sky.png…) prende il
+ * posto di quello generato: vedi docs/IMMAGINI.md.
  */
 import { fileURLToPath } from 'node:url';
 import { GlobalFonts } from '@napi-rs/canvas';

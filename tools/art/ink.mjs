@@ -3,9 +3,14 @@
  * masse scure e spigolose, toni piatti, pennellate asciutte e una luce di taglio color crema.
  * Le forme sono poligoni [[x,y],...]; le coordinate sono in pixel di gioco (altezza schermo = 1080).
  */
-import { createCanvas } from '@napi-rs/canvas';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** un disegno proprio in art/override/<cartella>/<nome>.png (o .webp, .jpg) prende il posto di quello generato */
+const OVERRIDE = fileURLToPath(new URL('../../art/override/', import.meta.url));
+const own = path => ['png', 'webp', 'jpg'].map(e => join(OVERRIDE, basename(dirname(path)), basename(path, '.webp') + '.' + e)).find(f => existsSync(f));
 
 export const TAU = Math.PI * 2;
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -84,6 +89,7 @@ export class Ink {
   text(s, x, y, font, color, { alpha = 1, align = 'center', rot = 0, spacing = 0 } = {}) { const g = this.g; g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(rot); g.font = font; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; if (spacing) g.letterSpacing = spacing + 'px'; g.fillText(s, 0, 0); g.restore(); return this; }
   /** salva; se l'immagine è più larga di `max` la divide in fette (limite delle texture) */
   async save(path, { q = 88, max = 2048 } = {}) {
+    const mine = own(path); if (mine) { const im = await loadImage(mine), g = this.g; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, this.c.width, this.c.height); g.drawImage(im, 0, 0, this.c.width, this.c.height); g.restore(); console.log(`  ${basename(path)}: uso il disegno in ${mine.slice(OVERRIDE.length - 13)} (${im.width}×${im.height}, previsto ${this.c.width}×${this.c.height})`); }
     mkdirSync(dirname(path), { recursive: true }); const W = this.c.width, H = this.c.height, n = Math.ceil(W / max), out = [];
     for (let i = 0; i < n; i++) { const x = i * max, w = Math.min(max, W - x); let c = this.c; if (n > 1) { c = createCanvas(w, H); c.getContext('2d').drawImage(this.c, x, 0, w, H, 0, 0, w, H); } const f = n > 1 ? path.replace('.webp', `-${i}.webp`) : path, buf = await c.encode('webp', q); writeFileSync(f, buf); out.push([f.split('/').pop(), w, H, Math.round(buf.length / 1024) + 'KB']); }
     return out;

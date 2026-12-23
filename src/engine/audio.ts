@@ -5,6 +5,8 @@ import { clamp, lerp } from './math';
  * Pioggia, un carillon malinconico in 3/4 e i rumori di chi si muove.
  */
 type Sfx = 'step' | 'jump' | 'djump' | 'dash' | 'land' | 'turn' | 'tick' | 'pick' | 'stamp' | 'ding' | 'doors' | 'doorsEnd' | 'blip' | 'coffee' | 'thunder' | 'paper' | 'clock' | 'lift' | 'no';
+/** equilibrio fra i suoni, misurato: chi si muove resta sopra la musica, i colpi non saturano */
+const MIX: Partial<Record<Sfx, number>> = { step: 1.15, jump: 1.6, djump: 1.7, dash: 1.1, turn: 1.6, pick: 1.2, stamp: .8, doors: 2.6, lift: 2.6, blip: 1.4, coffee: 1.6, thunder: 1.7, clock: 1.6, ding: .85 };
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
 // valzer in re minore: [accordo], melodia [nota, quarti]
@@ -65,7 +67,7 @@ export class Sound {
   }
   private hiss(t: number, d: number, v: number, type: BiquadFilterType, f0: number, f1: number, to: AudioNode, a = .005, q = 1) { const s = this.ac!.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = .8 + Math.random() * .4; const f = this.ac!.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + a + d); s.connect(f); f.connect(this.env(t, a, v, d, to)); s.start(t, Math.random() * 1.2, a + d + .1); }
   fire(name: Sfx, t: number, v: number, p: number, to: AudioNode) {
-    const r = 1 + (Math.random() - .5) * .16;
+    const r = 1 + (Math.random() - .5) * .16; v *= MIX[name] ?? 1;
     switch (name) {
       case 'step': this.hiss(t, .055, .22 * v, 'lowpass', 900 * r, 300, to, .002); this.osc('sine', 95 * r / p, t, .06, this.env(t, .002, .16 * v * p, .055, to), 55); break;
       case 'turn': this.hiss(t, .16, .2 * v, 'bandpass', 1500 * r, 700, to, .02, 1.4); break;

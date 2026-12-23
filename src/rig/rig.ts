@@ -293,6 +293,7 @@ export class Rig {
       const gx = -(-s) * cy + (-s) * ty0, gy = cy - c * cy + c * ty0;
       const m = this.bones;
       for (let i = 0; i < BONES.length; i++) {
+        if (P.legs !== 'ref' && i >= BI.tN && i <= BI.oF) continue;   // gambe nascoste: non sono state ricalcolate
         const o = i * 6, A = m[o], B = m[o + 1], C = m[o + 2], D = m[o + 3], X = m[o + 4], Y = m[o + 5];
         m[o] = ga * A + gc * B; m[o + 1] = gb * A + gd * B; m[o + 2] = ga * C + gc * D; m[o + 3] = gb * C + gd * D;
         m[o + 4] = ga * X + gc * Y + gx; m[o + 5] = gb * X + gd * Y + gy;

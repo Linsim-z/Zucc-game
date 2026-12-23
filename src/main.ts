@@ -18,9 +18,10 @@ async function start(saved?: { scene?: string; id?: string }) {
   await game.init(document.getElementById('game')!, params); game.input.buildTouch(document.getElementById('pad')!);
   const id = hero(params.get('id') ?? saved?.id ?? kept() ?? 'linsim').id, sc = params.get('scene') ?? saved?.scene;
   if (sc === 'hub') { const { makeHub } = await import('./scenes/hub'); game.mount(await makeHub({ id, onSwitch: toSelect })); } else game.mount(await makeSelect({ title: !params.has('skip') && sc !== 'select', id, onPick: toHub }));
-  game.scene!.ready?.(); boot.classList.add('off'); setTimeout(() => boot.remove(), 700); game.app.canvas.focus();
+  game.scene!.ready?.(); boot.classList.add('off'); setTimeout(() => boot.remove(), 700); if (self === top) game.app.canvas.focus();
 }
-const fail = (e: unknown) => { console.error(e); document.getElementById('bootmsg')!.textContent = 'Qualcosa non si è caricato. Ricarica la pagina; se non basta, prova un browser aggiornato.'; };
+const webgl = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
+const fail = (e: unknown) => { console.error(e); bar.remove(); document.getElementById('bootmsg')!.textContent = webgl() ? 'Qualcosa non si è caricato. Ricarica la pagina; se non basta, prova un browser aggiornato.' : "Qui l'accelerazione grafica (WebGL) è spenta e il gioco non può disegnare. Attivala nelle impostazioni del browser oppure provane un altro."; };
 // se la pagina pubblicata si aggiorna mentre qualcuno gioca, si riparte dalla stessa scena
 const hot = (window as any).claude?.hot;
 try { hot?.snapshot?.(() => ({ scene: game.scene?.name, ...(game.scene?.snapshot?.() ?? {}) })); } catch { /* fuori dagli artifact non esiste */ }

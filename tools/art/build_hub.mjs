@@ -1,8 +1,8 @@
 /**
  * Disegna gli strati dell'ATRIO DELLA TORRE.   npm run art:hub  [-- far wall mid front props]
  *
- * Ogni strato finisce in public/assets/hub/ come immagine: per usare un proprio disegno basta
- * sostituire il file mantenendo le stesse proporzioni (misure in src/scenes/hub.layout.json).
+ * Ogni strato finisce in public/assets/hub/ come immagine. Per usare un proprio disegno al posto di quello
+ * generato si mette in art/override/hub/ (wall.png, mid.png, desk.png…) e si rilancia: vedi docs/IMMAGINI.md.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -173,4 +173,4 @@ async function front() {
 
 import { writeFileSync } from 'node:fs';
 export const JOBS = { far, wall, mid, props, front };
-if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [n, f] of Object.entries(JOBS)) if (want(n)) { const t = Date.now(); const r = await f(); console.log(n, JSON.stringify(r).slice(0, 260), Date.now() - t + 'ms'); if (n === 'mid' || n === 'props') { const F = ROOT + 'src/scenes/hub.generated.json'; let o = {}; try { o = JSON.parse(readFileSync(F, 'utf8')); } catch { /* prima volta */ } if (n === 'mid') Object.assign(o, { lamps: LAMPS, flames: P.FLAMES, leds: P.LEDS }); else o.sprites = r; writeFileSync(F, JSON.stringify(o)); } }
+if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [n, f] of Object.entries(JOBS)) if (want(n)) { const t = Date.now(); const r = await f(); console.log(n, JSON.stringify(r).slice(0, 260), Date.now() - t + 'ms'); if (n === 'mid' || n === 'props') { const F = ROOT + 'src/scenes/hub.generated.json'; let o = {}; try { o = JSON.parse(readFileSync(F, 'utf8')); } catch { /* prima volta */ } if (n === 'mid') Object.assign(o, { lamps: LAMPS, flames: P.FLAMES, leds: P.LEDS }); else Object.assign(o, { sprites: r, arch: arch(0, 0, P.EL.w, P.EL.h, 1.05).flat().map(Math.round) }); writeFileSync(F, JSON.stringify(o)); } }

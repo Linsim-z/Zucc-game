@@ -208,7 +208,7 @@ const becale = make(P({ speed: 455, accel: 3600, jump: 222, dash: 1160, dashT: .
     foot(p, 'N', -30, -30, 56, k); foot(p, 'F', 32, -42, 0, k); arm(p, 'F', lerp(c.rest.aF0, 20, k), lerp(c.rest.aF1, 52, k), lerp(c.rest.aF2, -20, k)); arm(p, 'N', -120, -140); p.armFz = 1; p.e1 = k;
   },
   dash: (p, c) => {                                        // capitombolo (la bottiglia non si rovescia)
-    const k = Math.sin(clamp(c.q) * Math.PI); flip(p, c, 1, 1.15); p.y += 62 * k; armAdd(p, 'F', 20 * k, 40 * k, 50 * k);
+    const k = Math.sin(clamp(c.q) * Math.PI); flip(p, c, 1, 1.15); const r = p.rot * Math.PI / 180, up = 66 * k; p.x -= Math.sin(r) * up; p.y -= Math.cos(r) * up; armAdd(p, 'F', 20 * k, 40 * k, 50 * k);
   },
   crouch: (p, c) => { crouch(p, c); p.tor += 4 * drunk(c); arm(p, 'N', -10, 30); arm(p, 'F', c.rest.aF0 + 14, c.rest.aF1 + 10, c.rest.aF2 + 8); },
   land: (p, c) => { land(p, c); const k = 1 - c.q; arm(p, 'F', c.rest.aF0 + 20 * k, c.rest.aF1 + 14 * k, c.rest.aF2 + 18 * k); p.tor += 8 * Math.sin(c.t * 22) * k; },
