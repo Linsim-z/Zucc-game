@@ -60,10 +60,10 @@ async function turns(id) {
   const spins = !['madste', 'becale', 'fraiva'].includes(id);   // loro tre, nel doppio salto, non girano su se stessi
   check(!errors.length && r.gira[0] > .5 && r.risalta[0] > .45 && r.scatta[0] > .4 && r.gira[1].includes('fronte') && !r.gira[1].includes('schiena') && (!spins || r.risalta[1].includes('schiena')) && r.verso + '' === '-1,40' && r.fine[0] === r.fine[2] && r.fine[1] === 40, `${id}: si gira con il corpo, senza ribaltarsi come un foglio`, JSON.stringify({ errors, ...r })); await page.close();
 }
-/** il sorso: il collo della bottiglia sta sulle labbra, il braccio dietro al corpo */
+/** il sorso: il collo della bottiglia sta sulle labbra, il braccio dietro al corpo. La distanza da fermo oscilla fra 50 e 97 con il respiro, che parte da un punto a caso; nel sorso è zero */
 async function drink() {
   const { page, errors } = await open('scene=hub&id=becale'); const r = await page.evaluate(async () => { const g = window.__game, m = g.scene.me, R = m.rig, d = R.def.sip, at = () => { const a = R.point('hF', d.tip), b = R.point('head', d.mouth); return Math.hypot(a[0] - b[0], a[1] - b[1]); }; const see = n => R.parts.find(p => p.name === n).visible; await run(.5); const out = { fermo: at(), manica: see('armF') && !see('armUp') }; m.playFlair(); await run(1.6); out.sorso = at(); out.braccio = see('armUp') && see('grip') && !see('armF'); await run(2.4); out.dopo = see('armF') && !see('armUp'); return out; });
-  check(!errors.length && r.manica && r.fermo > 60 && r.sorso < 1 && r.braccio && r.dopo, 'becale: la bottiglia arriva alla bocca', JSON.stringify({ errors, ...r })); await page.close();
+  check(!errors.length && r.manica && r.fermo > 25 && r.sorso < 1 && r.braccio && r.dopo, 'becale: la bottiglia arriva alla bocca', JSON.stringify({ errors, ...r })); await page.close();
 }
 async function menu() {
   const { page, errors } = await open(''); const r = await page.evaluate(async () => { const g = window.__game, out = {}; await run(.5); out.title = g.scene.stateName; await tap('ok'); await run(1.6); out.select = g.scene.stateName; const a = []; for (let i = 0; i < 10; i++) { a.push(g.scene.current.id); await tap('right'); await run(.4); } out.all = new Set(a).size; out.loop = g.scene.current.id === a[0]; const id = g.scene.current.id; await tap('ok'); for (let i = 0; i < 60 && g.scene?.name !== 'hub'; i++) { await run(.1); await new Promise(r => setTimeout(r, 30)); } await run(1.5); out.hub = g.scene?.name === 'hub' && g.scene.info.free; out.same = g.scene?.snapshot().id === id; return out; });
