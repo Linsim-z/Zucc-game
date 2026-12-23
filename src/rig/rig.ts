@@ -454,11 +454,11 @@ export class Rig {
   private layers(P: Pose, ref: boolean) {
     const own = this.order.includes('runArmF'), zone = this.tb < 22 ? 1 : this.tb > 150 ? 3 : this.tb > 115 ? 2 : 0, back = this.th > 100;
     const seen = (n: string) => { const v = viewOf(n), t = n[0] === 't' ? this.tb : this.th; return !v || (this.plain ? v.kind === 'Q' : this.views.get(n)!.shown(t)); };
-    const up = !!this.def.sip && (P.sip > .1 || zone === 1), lips = P.sip > .3;
-    let key = `${ref}${P.armFz}${zone}${this.lat}${back}${up}${lips}`; for (const n of this.views.keys()) key += seen(n) ? 1 : 0;
+    const sips = !!this.def.sip && P.sip > .1, up = sips || (!!this.def.sip && zone === 1), lips = P.sip > .3;
+    let key = `${ref}${P.armFz}${zone}${this.lat}${back}${up}${sips}${lips}`; for (const n of this.views.keys()) key += seen(n) ? 1 : 0;
     if (key === this.orderKey) return; this.orderKey = key; this.runArm = own && !ref; this.up = up;
     let names = this.order.filter(n => ref ? n !== 'runN' && n !== 'runF' && n !== 'runArmF' : n !== 'legN' && n !== 'legF' && !(own && n === 'armF'));
-    if (this.def.sip) names = names.filter(n => up ? n !== 'armF' : !UP.has(n));
+    if (this.def.sip) names = names.filter(n => up ? n !== 'armF' && (sips || n !== 'palm') : !UP.has(n));   // di fronte il palmo è dietro alla bottiglia: si vedono solo le dita
     const held = this.def.bind?.emblem === 'hF', ofN = (n: string) => n === 'armN' || n === 'gloveN', ofF = (n: string) => (FAR.has(n) && n !== 'mega' && n !== 'megaF') || (n === 'emblem' && held);
     if (!zone && this.lat > 0) {
       if (P.armFz) {
@@ -493,12 +493,12 @@ export class Rig {
       if (!p.visible) continue;
       const bends = p.bend.filter(b => Math.abs(b.b.phi) > 1e-4), V = p.view, th = p.head ? this.th : this.tb, c = p.head ? this.ch : this.cb, swap = p.coat && this.lat < 0;
       const px = this.bind0[BI.hF * 2], flat = p.horn === 'Q' ? lerp(.45, 1, c) : p.horn ? lerp(1, .6, c) : 1;
-      const fade = plain ? 1 : p.horn ? (p.horn === 'Q' ? sstep(5, 15, th) : 1 - sstep(8, 22, th)) : p.fade ? 1 - sstep(p.fade[0], p.fade[1], th) : 1, dx = p.cx * (lerp(p.center, 1, c) - 1);
+      const fade = plain ? 1 : p.horn ? (p.horn === 'Q' ? sstep(8, 12, th) : 1 - sstep(11, 16, th)) : p.fade ? 1 - sstep(p.fade[0], p.fade[1], th) : 1, dx = p.cx * (lerp(p.center, 1, c) - 1);
       for (let i = 0; i < p.count; i++) {
         let x = p.bx[i], y = p.by[i];
         const X0 = V ? V.ex[i] : x, v = p.first + i; let ddx = 0, ddy = 0;
         for (const { b, s } of bends) { const q = s[i]; if (!q) continue; const a = b.phi * q, co = Math.cos(a) - 1, sn = Math.sin(a), rx = X0 - b.ax, ry = y - b.ay; ddx += rx * co - ry * sn; ddy += rx * sn + ry * co; }
-        if (!plain) { if (V) { x = V.x(i, th, c); ddx *= V.mir[i]; al[v * 2] = V.alpha(i, th); al[v * 2 + 1] = V.dim(i, th); } else { al[v * 2] = fade; if (flat !== 1) x = px + (x - px) * flat; } }
+        if (!plain) { if (V) { x = V.x(i, th, c); ddx *= V.sway(i, th); al[v * 2] = V.alpha(i, th); al[v * 2 + 1] = V.dim(i, th); } else { al[v * 2] = fade; if (flat !== 1) x = px + (x - px) * flat; } }
         x += ddx; y += ddy;
         if (p.unflip && this.facing < 0) x = 2 * p.cx - x;
         x += dx;

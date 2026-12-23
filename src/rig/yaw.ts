@@ -37,15 +37,15 @@ const row = (v: number[], t: number) => { const i = clamp(Math.floor(t), 0, v.le
 export class View {
   private x0: Float32Array; private x1: Float32Array;      // posizione nella propria vista e in quella accanto
   private az: Float32Array; private v: Float32Array; private over: Float32Array;
-  private X: Float32Array; private Rq: Float32Array; private R: Float32Array;
+  private X: Float32Array; private Rq: Float32Array; private R: Float32Array; private tail: Float32Array;   // tail: quanto sporge oltre il bordo lontano
   /** punto della tavola a cui corrisponde ogni vertice, e se sta sulla metà specchiata: servono alle zone morbide */
-  readonly ex: Float32Array; readonly mir: Int8Array;
+  readonly ex: Float32Array; private mir: Int8Array;
   readonly hair: ViewTable['hair']; private wrapAround: boolean;
 
   constructor(readonly kind: Kind, t: ViewTable, bx: Float32Array, by: Float32Array, head: boolean) {
     this.hair = t.hair; this.wrapAround = !head || !!t.hair;
     const n = bx.length, F = () => new Float32Array(n);
-    this.x0 = bx; this.x1 = F(); this.az = F(); this.v = F(); this.over = F(); this.X = F(); this.Rq = F(); this.R = F(); this.ex = F(); this.mir = new Int8Array(n).fill(1);
+    this.x0 = bx; this.x1 = F(); this.az = F(); this.v = F(); this.over = F(); this.X = F(); this.Rq = F(); this.R = F(); this.tail = F(); this.ex = F(); this.mir = new Int8Array(n).fill(1);
     const sL = soften(t.L), sT = soften(t.T.map((x, i) => Math.max(x, t.C[i] + 6))), sR = soften(t.C.map((c, i) => Math.max((c - t.L[i]) * t.k, 2)));
     for (let i = 0; i < n; i++) {
       const q = (by[i] - t.y) / STEP, l = row(sL, q), e = row(sT, q), w = row(sR, q), C = row(t.C, q), L = row(t.L, q), T = Math.max(row(t.T, q), C + 6), R = Math.max((C - L) * t.k, 2), x = bx[i];
@@ -55,7 +55,7 @@ export class View {
       if (kind === 'Q') {
         this.ex[i] = x;
         if (x <= C) { const s = (C - x) / Math.max(C - L, 1); this.x1[i] = s <= 1 ? -R * (-t.a + Math.sqrt(t.a * t.a + 4 * (1 - t.a) * s)) / (2 * (1 - t.a)) : -R - (L - x); }
-        else { const s = (x - C) / (T - C); this.x1[i] = s <= 1 ? R * (1 - Math.pow(1 - s, 1 / FAR)) : R + (x - T); }
+        else { const s = (x - C) / (T - C); this.tail[i] = Math.max(0, x - T); this.x1[i] = s <= 1 ? R * (1 - Math.pow(1 - s, 1 / FAR)) : R; }
         this.set(i, (x - this.X[i]) / this.Rq[i], x < l ? x - l : x > e ? x - e : 0);
       } else {
         const u = Math.abs(x) / R; this.ex[i] = near(u); if (x > 0) this.mir[i] = -1;
@@ -66,13 +66,23 @@ export class View {
   }
   private set(i: number, v: number, over: number) { v = clamp(v, -1, 1); this.v[i] = v; this.az[i] = Math.asin(v) / DEG; this.over[i] = over; }
 
+  /**
+   * Verso in cui ondeggiano capelli e stoffa: le due metà di fronte (o di schiena) si muovono a specchio, ma prima di
+   * sfumare nel tre quarti tornano a muoversi insieme, altrimenti i bordi delle due viste non coincidono.
+   */
+  sway(i: number, th: number) {
+    if (this.mir[i] < 0) return this.kind === 'F' ? 2 * sstep(4, 17, th) - 1 : -1;
+    return this.tail[i] && th < REST ? 1 - .75 * clamp(this.tail[i] / 14) * (1 - sstep(12, 34, th)) : 1;
+  }
+
   /** si vede, a questo angolo? */
-  shown(th: number) { return this.kind === 'F' ? th < 29 : this.kind === 'B' ? th > 41 : th > 11 && th < 168; }
+  shown(th: number) { return this.kind === 'F' ? th < 26 : this.kind === 'B' ? th > 41 : th > 14 && th < 168; }
 
   /** x del vertice i con il corpo girato di th gradi (c = side(th)) */
   x(i: number, th: number, c: number) {
     if (this.kind === 'F') return lerp(this.x0[i], this.x1[i], c);
-    if (this.kind === 'Q' && th <= REST) return lerp(this.x1[i], this.x0[i], c);
+    // maniche, occhiali, ciuffi che sporgono dal lato lontano si raccolgono prima di arrivare di fronte
+    if (this.kind === 'Q' && th <= REST) { const o = this.tail[i]; return lerp(this.x1[i], this.x0[i] - o, c) + o * lerp(.12, 1, sstep(12, 34, th)); }
     const s = th <= 180 - REST ? 1 : c, X = this.X[i] * s, W = lerp(this.R[i], this.Rq[i], s), o = this.over[i], v = this.v[i], az = this.az[i];
     if (o < 0) return X - W + o;                                                                               // ciocche dietro: restano sul bordo
     if (v < -EDGE) return X + W * v;                                                                           // anche la luce di taglio resta sul bordo
@@ -85,8 +95,9 @@ export class View {
     return X + W * Math.max(sin(clamp(a - (180 - th), -90, 90)), -EDGE) + (o > 0 ? o * sstep(145, 178, th) : 0);
   }
   alpha(i: number, th: number) {
-    if (this.kind === 'F') return 1 - sstep(18, 29, th);
-    if (this.kind === 'Q') return th <= REST ? sstep(11, 19, th) : 1 - sstep(152, 168, th);
+    // fra fronte e tre quarti il passaggio è breve (un fotogramma o due): la vista che arriva è già piena quando l'altra se ne va
+    if (this.kind === 'F') return 1 - sstep(18, 26, th);
+    if (this.kind === 'Q') return th <= REST ? sstep(14, 18, th) * (1 - clamp(this.tail[i] / 10) * (1 - sstep(16, 22, th))) : 1 - sstep(152, 168, th);   // quel che sporge sparisce prima, a bordi netti
     const e = this.wrapAround ? 1 - sstep(55, 65, this.az[i]) : 1 - sstep(50 + 24 * sstep(80, 130, th), 86, this.az[i]);
     return lerp(e, 1, sstep(140, 165, th)) * sstep(41, 52, th);
   }
