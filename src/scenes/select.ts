@@ -1,0 +1,132 @@
+import { Container, Graphics, RenderTexture, Sprite, Text, Texture } from 'pixi.js';
+import { Actor, NO_CMD } from '../characters/actor';
+import { RIGS } from '../characters/rigs';
+import { Hero, ROSTER, STATS, hero } from '../characters/roster';
+import { Scene, VH, game } from '../engine/app';
+import { ATLAS, characterTexture, loadTexture } from '../engine/assets';
+import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
+import { Flames, Motes, Rain, Storm, halo } from '../fx/ambient';
+import { Fx, shapes } from '../fx/fx';
+import { Rig } from '../rig/rig';
+import { COL, GOTH, gradTex, hints, keycap, slab, spr, txt } from '../ui/ui';
+import { Demo } from './demo';
+
+/** SALA DI SELEZIONE: prima il titolo sulla Torre, poi il piedistallo con chi timbra oggi. */
+const FLOOR = 812, K = 2.08, PLINTH = 806, N = ROSTER.length;
+const CANDLES = [[-262, 14], [-236, 38], [-286, 72], [-314, 92], [252, 28], [276, 52], [302, 84]].map(([x, y]) => [x, PLINTH + y]);
+const SHAFT = [[956, 823], [958, 769], [960, 716], [962, 662], [963, 608], [964, 554], [964, 500], [964, 447]];
+const lvl = { solids: [{ x0: -1e5, x1: 1e5, y0: FLOOR, y1: 2000 }], left: -1e5, right: 1e5 };
+
+export async function makeSelect(o: { title?: boolean; id?: string; onPick: (id: string) => void }): Promise<Scene> {
+  const [sky, h0, h1, plinth, niche, nicheOn, mask, tv] = await Promise.all(['sky', 'hall-0', 'hall-1', 'plinth', 'niche', 'niche-on', 'niche-mask', 'tv'].map(n => loadTexture(`./assets/select/${n}.webp`))); const chars = await Promise.all(ROSTER.map(h => characterTexture(h.id)));
+  return new SelectScene(o, { sky, h0, h1, plinth, niche, nicheOn, mask, tv }, chars);
+}
+type Tex = Record<'sky' | 'h0' | 'h1' | 'plinth' | 'niche' | 'nicheOn' | 'mask' | 'tv', Texture>;
+
+class SelectScene implements Scene {
+  readonly name = 'select'; readonly root = new Container();
+  private sky = new Container(); private hall = new Container(); private stand = new Container(); private panel = new Container(); private row = new Container(); private title = new Container(); private head = new Container(); private corner = new Container(); private foot = new Container();
+  private rain = new Rain(1000, 800, .9); private flames = new Flames(CANDLES, 1.35); private motes = new Motes(1200, 800, 46); private storm = new Storm(); private flash: Sprite; private lift = new Container(); private beam: Graphics; private shade: Sprite;
+  private fx = new Fx(); private spot = new Container(); private cache = new Map<string, Actor>(); private actor: Actor | null = null; private demo: Demo; private flare = halo(0, 560, 520, COL.gold, 0);
+  private i: number; private s: number; private phase: 'title' | 'select' | 'done'; private W = 1920; private t = 0; private acc = 0; private look = 0; private lookTo = 0; private stageX = 960; private px = 0; private open = false; private spin = 0;
+  private nameT = txt('', { size: 136, bold: true, color: COL.white, shadow: .7 }); private roleT = txt('', { size: 43, italic: true }); private quoteT = txt('', { size: 35, italic: true, color: COL.pale, lh: 42 }); private rule = new Graphics(); private stats: { g: Graphics; v: number; to: number; w: number }[] = []; private swap = 1; private plate = new Container(); private press!: Text; private pressC = new Container();
+  private cells: { c: Container; off: Sprite; on: Sprite; face: Sprite; name: Text; k: number }[] = []; private stamp = new Container(); private stampT = -1; private hover = -1; private capL = new Container(); private capR = new Container(); private sound = new Graphics();
+
+  constructor(private o: { title?: boolean; id?: string; onPick: (id: string) => void }, private tex: Tex, private chars: Texture[]) {
+    this.i = Math.max(0, ROSTER.findIndex(h => h.id === (o.id ?? 'linsim'))); this.phase = o.title ? 'title' : 'select'; this.s = o.title ? 0 : 1; const r = this.root;
+    // fuori: cielo, torre, pioggia, cabina che sale e scende
+    const sk = spr(tex.sky, 1 / 1.25); this.flash = new Sprite(Texture.WHITE); this.flash.width = 1500; this.flash.height = 900; this.flash.tint = 0xfff6e6; this.flash.alpha = 0; this.flash.blendMode = 'add'; this.lift.addChild(halo(0, 0, 34, 0xffc873, .9), new Graphics().rect(-5, -9, 10, 15).fill(0xffe2a6)); this.sky.addChild(sk, this.lift, this.flash); this.rain.c.position.set(-500, 20);
+    const a = spr(tex.h0, 1 / 1.25), b = spr(tex.h1, 1 / 1.25); b.x = 2048 / 1.25; this.hall.addChild(a, b);
+    this.beam = new Graphics().poly([-430, 0, 430, 0, 900, 274, -900, 274]).fill({ color: 0xf3e6d2, alpha: .07 }); this.beam.y = PLINTH; this.beam.blendMode = 'add'; const pl = spr(tex.plinth, 1 / 1.5); pl.position.set(-380, PLINTH - 60);
+    this.stand.addChild(this.beam, this.flare, pl, this.fx.back, this.spot, this.fx.front, this.flames.c, this.plate); this.shade = spr(gradTex([[0, 'rgba(19,17,22,0)'], [.3, 'rgba(19,17,22,.55)'], [1, 'rgba(19,17,22,.82)']], true));
+    r.addChild(this.sky, this.rain.c, this.hall, this.shade, this.stand, this.motes.c, this.panel, this.row, this.head, this.corner, this.title, this.stamp);
+    // targa sul piedistallo
+    this.plate.position.set(0, 850); this.plate.eventMode = 'static'; this.plate.cursor = 'pointer'; this.plate.on('pointertap', () => this.confirm());
+    // pannello
+    this.demo = new Demo(tex.tv); this.panel.addChild(this.nameT, this.roleT, this.rule, this.quoteT, this.demo.c); for (const [label] of STATS) { const t = txt(label, { size: 32 }), g = new Graphics(); this.panel.addChild(t, g); this.stats.push({ g, v: 0, to: 0, w: 300 }); (g as any).label = t; }
+    this.portraits(); this.buildTitle(); this.buildStamp(); this.device(); this.fill(true);
+    game.app.canvas.addEventListener('pointermove', this.onMove);
+    if (this.s === 1) this.drop();
+  }
+  private onMove = (e: PointerEvent) => { this.lookTo = clamp((game.toView(e.clientX, e.clientY).x / this.W - .5) * 2, -1, 1); };
+  destroy() { game.app.canvas.removeEventListener('pointermove', this.onMove); this.demo.destroy(); this.fx.clear(); for (const a of this.cache.values()) a.destroy(); for (const c of this.cells) c.face.texture.destroy(true); this.root.destroy({ children: true }); }
+  snapshot() { return { id: ROSTER[this.i].id }; }
+  ready() { this.open = true; }
+
+  // ------------------------------------------------------------------ costruzione
+  private portraits() {
+    ROSTER.forEach((h, i) => {
+      const rig = new Rig(this.chars[i], ATLAS[h.id], RIGS[h.id]); rig.boil = 0; rig.solve(rig.rest, 0); const A = ATLAS[h.id], f = A.frames.head, [dx, dy, z] = PORTRAIT[h.id] ?? [0, 0, 1], hw = f.w / A.scale, hx = f.ox + hw / 2, hy = f.oy, k = Math.min(.8, 112 / hw) * z, c = new Container(), m = spr(this.tex.mask, .5); rig.mesh.scale.set(k); rig.mesh.position.set(68 - hx * k + dx, 44 - hy * k + dy); c.addChild(rig.mesh, m); rig.mesh.mask = m;
+      const rt = RenderTexture.create({ width: 136, height: 188, resolution: 2, antialias: true }); game.app.renderer.render({ container: c, target: rt, clear: true }); rig.mesh.mask = null; c.destroy({ children: true });
+      const cell = new Container(), off = spr(this.tex.niche, .5, .5, 1), on = spr(this.tex.nicheOn, .5, .5, 1), face = spr(rt, 1, .5, 1), name = txt(h.name, { size: 25, bold: true, anchor: [.5, 0], shadow: .9 }); name.position.set(0, -12); cell.addChild(off, on, face, name); cell.eventMode = 'static'; cell.cursor = 'pointer';
+      cell.on('pointertap', () => { if (this.phase === 'title') return this.enter(); if (i === this.i) this.confirm(); else this.pick(i); }); cell.on('pointerover', () => { this.hover = i; }); cell.on('pointerout', () => { if (this.hover === i) this.hover = -1; }); this.row.addChild(cell); this.cells.push({ c: cell, off, on, face, name, k: 0 });
+    }); this.row.addChild(this.capL, this.capR);
+  }
+  private buildTitle() {
+    const a = txt("L'Ultimo Piano", { font: GOTH, size: 212, color: COL.white, anchor: [.5, .5], shadow: .95 }), veil = spr(gradTex([[0, 'rgba(13,12,15,0)'], [.45, 'rgba(13,12,15,.78)'], [1, 'rgba(13,12,15,.96)']])); veil.position.set(-1400, -210); veil.width = 2800; veil.height = 660;
+    const sub = txt('Sono le 17:59. Per uscire bisogna salire.', { size: 44, italic: true, anchor: [.5, .5], shadow: .9 }), note = txt('Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.', { size: 27, color: COL.fog, anchor: [.5, .5] }); sub.y = 128; note.y = 388; this.pressC.y = 298; this.title.addChild(veil, a, sub, note, this.pressC); this.title.eventMode = 'static'; this.title.cursor = 'pointer'; this.title.hitArea = { contains: () => this.phase === 'title' }; this.title.on('pointertap', () => this.enter());
+    const t = txt("L'Ultimo Piano", { font: GOTH, size: 62, color: COL.white, shadow: .9 }), q = txt('Chi timbra oggi?', { size: 34, italic: true, color: COL.pale, shadow: .9 }); q.position.set(4, 66); this.head.addChild(t, q); this.head.position.set(46, 26);
+    const snd = new Container(), ful = new Container(); snd.addChild(this.sound); snd.eventMode = ful.eventMode = 'static'; snd.cursor = ful.cursor = 'pointer'; const f = new Graphics(); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) f.moveTo(x * 17, y * 6).lineTo(x * 17, y * 15).lineTo(x * 7, y * 15); f.stroke({ color: COL.pale, width: 4 }); ful.addChild(f); snd.x = -128; ful.x = -56; snd.y = ful.y = 56; for (const b of [snd, ful]) b.hitArea = { contains: (x: number, y: number) => Math.abs(x) < 34 && Math.abs(y) < 34 }; snd.on('pointertap', () => { game.audio.unlock(); game.toggleMute(); }); ful.on('pointertap', () => game.fullscreen()); this.corner.addChild(snd, ful);
+  }
+  private buildStamp() {
+    const g = new Graphics(), w = 640, h = 212; g.roundRect(-w / 2, -h / 2, w, h, 10).stroke({ color: COL.red, width: 13 }).roundRect(-w / 2 + 20, -h / 2 + 20, w - 40, h - 40, 4).stroke({ color: COL.red, width: 4 }); const t = txt('TIMBRATO', { size: 132, bold: true, color: COL.red, anchor: [.5, .5], spacing: 8 }); t.y = -24; const d = txt('ORE 08:59   IN ORARIO, PER UN SOFFIO', { size: 26, bold: true, color: COL.red, anchor: [.5, .5], spacing: 1 }); d.y = 58; this.stamp.addChild(g, t, d); this.stamp.visible = false;
+  }
+  device() {
+    const d = game.input.device; this.pressC.removeChildren().forEach(c => c.destroy({ children: true })); if (d === 'keys') { this.press = txt('Premi un tasto', { size: 48, bold: true, color: COL.gold, anchor: [.5, .5], shadow: .8 }); } else this.press = txt(d === 'touch' ? 'Tocca per entrare' : 'Premi A', { size: 48, bold: true, color: COL.gold, anchor: [.5, .5], shadow: .8 }); this.pressC.addChild(this.press);
+    this.plate.removeChildren().forEach(c => c.destroy({ children: true })); const k = keycap('ok', d, 38), t = txt('Timbra il cartellino', { size: 33, bold: true, color: COL.white }), w = (k as any).w + t.width + 52, bg = slab(w, 62, { fill: 0x5a4636, rim: 0xe8c99a, seed: 9, cut: 9 }); bg.x = -w / 2; bg.y = -31; k.position.set(-w / 2 + 20, -20); t.position.set(-w / 2 + (k as any).w + 32, -21); this.plate.addChild(bg, k, t);
+    for (const [c, b] of [[this.capL, 'left'], [this.capR, 'right']] as const) { c.removeChildren().forEach(x => x.destroy({ children: true })); const q = keycap(b, d, 44); q.x = -22; c.addChild(q); c.eventMode = 'static'; c.cursor = 'pointer'; c.removeAllListeners(); c.on('pointertap', () => this.pick(this.i + (b === 'left' ? -1 : 1))); }
+    const s = this.sound, m = game.audio.muted; s.clear().poly([-19, -6, -9, -6, 2, -15, 2, 15, -9, 6, -19, 6]).fill(COL.pale); if (m) s.moveTo(9, -8).lineTo(22, 8).moveTo(22, -8).lineTo(9, 8).stroke({ color: COL.red, width: 4 }); else s.arc(3, 0, 11, -.8, .8).stroke({ color: COL.pale, width: 3.4 }).moveTo(3 + 19 * Math.cos(-.8), 19 * Math.sin(-.8)).arc(3, 0, 19, -.8, .8).stroke({ color: COL.pale, width: 3.4 });
+    this.layout(this.W);
+  }
+  layout(W: number) {
+    this.W = W; this.px = W < 1920 ? lerp(392, 640, (W - 1440) / 480) : lerp(640, 900, (W - 1920) / 600); const x0 = this.px + 556, free = W - x0 - 56, w = Math.min(free, 700); this.panel.position.set(x0 + (free - w) * .35, 0); const P = this.panel as any; P.w = w;
+    this.nameT.position.set(-4, 62); this.nameT.style.fontSize = w < 520 ? 118 : 136; this.roleT.position.set(0, w < 520 ? 196 : 212); this.rule.clear().poly([0, 0, w * .6, -2, w, 1, w * .5, 3]).fill({ color: COL.pale, alpha: .6 }); this.rule.y = 272; this.quoteT.position.set(0, 290); this.quoteT.style.wordWrap = true; this.quoteT.style.wordWrapWidth = w; const k = Math.min(1, w / 560);
+    this.stats.forEach((s, i) => { const l = (s.g as any).label as Text; l.position.set(0, 392 + i * 41); s.g.position.set(104, 414 + i * 41); s.w = Math.min(456, w - 108); }); this.demo.c.scale.set(k); this.demo.c.position.set(0, 852 - 316 * k - (1 - k) * 60);
+    this.shade.position.set(this.px + 470, 0); this.shade.width = W - this.px - 470; this.shade.height = VH; const gap = Math.min(124, (W - 200) / N); this.row.position.set(W / 2, 1052); this.cells.forEach((c, i) => { c.c.x = (i - (N - 1) / 2) * gap; }); this.capL.position.set(-(N / 2) * gap - 38, -118); this.capR.position.set((N / 2) * gap + 38, -118); this.corner.position.set(W, 0); this.head.scale.set(W < 1640 ? .8 : 1); this.motes.size(W, 820); this.stamp.position.set(this.px, 560); this.title.position.set(W / 2, 640);
+  }
+
+  // ------------------------------------------------------------------ comportamento
+  private enter() { if (this.phase !== 'title') return; this.phase = 'select'; game.audio.play('pick'); }
+  private pick(i: number) { if (this.phase !== 'select' || this.s < .5) return; const n = ((i % N) + N) % N; if (n === this.i) return; this.i = n; game.audio.play('tick', 1, (n - 4.5) / 6, .9 + n * .03); this.fill(); this.drop(); }
+  private fill(first = false) {
+    const h = ROSTER[this.i]; this.nameT.text = h.name; this.roleT.text = h.role.toUpperCase(); this.roleT.style.fill = h.accent; this.quoteT.text = `«${h.quote}»`; STATS.forEach(([, f], i) => { this.stats[i].to = f(h.id); }); this.swap = first ? 1 : 0; this.demo.show(h);
+  }
+  private drop() {
+    const old = this.actor, h = ROSTER[this.i]; if (old) { this.fx.ghost(old, h.accent, .55, .34); this.fx.ghost(old, 0x17151a, .5, .22); } let a = this.cache.get(h.id); if (!a) { a = new Actor(h.id, this.chars[this.i], this.fx, K); a.treadmill = true; a.onEvent = (e, p) => { if (e === 'land') { game.audio.play('land', .9, -.3, .9); game.shake(.16 + .22 * a!.mv.par.weight); for (const d of [-1, 1]) this.fx.dust(d * 60, FLOOR, d, 7, 2.1 + p); } }; this.cache.set(h.id, a); }
+    this.spot.removeChildren(); this.spot.addChild(a.view); this.actor = a; a.vx = 0; a.setPos(0, FLOOR - 250); a.face(1); a.grounded = false; a.vy = 1150;
+  }
+  private confirm() {
+    if (this.phase !== 'select' || this.s < .9) return; this.phase = 'done'; this.stampT = 0; const id = ROSTER[this.i].id; this.actor?.playFlair(); game.wait(1.35).then(() => this.o.onPick(id));
+  }
+  /** usata dai test */
+  get current(): Hero { return ROSTER[this.i]; } get stateName() { return this.phase; }
+
+  update(dt: number) {
+    this.t += dt; const I = game.input, T = this.t;
+    if (this.phase === 'title') { if (this.open && I.pressed.size && !I.hit('mute') && !I.hit('full')) this.enter(); }
+    else if (this.phase === 'select' && this.open) { if (I.menu('left')) this.pick(this.i - 1); if (I.menu('right')) this.pick(this.i + 1); if (I.hit('ok') && this.s > .9) this.confirm(); if (I.hit('back') && !I.hit('dash')) { this.phase = 'title'; } }
+    const s0 = this.s; this.s = clamp(this.s + dt / 1.05 * (this.phase === 'title' ? -1 : 1)); if (s0 < .52 && this.s >= .52) this.drop(); if (this.s < .5 && this.actor) { this.fx.ghost(this.actor, 0x17151a, .5, .3); this.spot.removeChildren(); this.actor = null; }
+    const e = ease.io3(this.s); this.look = damp(this.look, this.lookTo + noise1(T * .12, 2) * .35, 2.4, dt); const c = this.look, sx = this.stageX = lerp(this.W / 2, this.px, e);
+    this.hall.x = sx - 1320 - c * 7; this.sky.x = sx - lerp(955, 750, e) - c * 2.5; this.rain.c.x = sx - 500; this.stand.x = sx - c * 13; this.shade.alpha = e; this.shade.x = lerp(this.W, this.px + 470, e);
+    this.storm.update(dt); this.flash.alpha = this.storm.v * .34; this.rain.update(dt); this.motes.update(dt, -c * 20); this.flames.update(dt); this.beam.alpha = .8 + .2 * noise1(T * .5, 7) + this.storm.v * 2;
+    { const q = (T / 34) % 1, z = (q < .5 ? smooth(clamp(q * 2.3 - .08)) : 1 - smooth(clamp((q - .5) * 2.3 - .08))) * (SHAFT.length - 1), n = Math.min(SHAFT.length - 2, Math.floor(z)), u = z - n; this.lift.position.set(lerp(SHAFT[n][0], SHAFT[n + 1][0], u), lerp(SHAFT[n][1], SHAFT[n + 1][1], u)); }
+    // titolo
+    const o = clamp(1 - this.s * 2.6); this.title.visible = o > 0; this.title.alpha = o; this.title.y = 640 - (1 - o) * 60; this.press.alpha = .55 + .45 * Math.sin(T * 3); this.head.alpha = clamp(this.s * 3 - 2); this.head.x = lerp(-40, 46, ease.out3(clamp(this.s * 3 - 2)));
+    // pannello
+    const p = ease.out3(clamp(this.s * 2.2 - 1.2)), base = this.px + 556; this.panel.alpha = p; const w = (this.panel as any).w as number, free = this.W - base - 56; this.panel.x = base + (free - w) * .35 + (1 - p) * 140; this.swap = Math.min(1, this.swap + dt / .26); const q = ease.out3(this.swap); this.nameT.x = -4 + (1 - q) * 46; this.nameT.alpha = q; this.roleT.x = (1 - q) * 30; this.roleT.alpha = q; this.quoteT.alpha = clamp(q * 1.6 - .6); this.quoteT.x = (1 - q) * 18;
+    const H = ROSTER[this.i]; for (const [i, st] of this.stats.entries()) { st.v = damp(st.v, st.to * p, 9 - i, dt); const W = st.w, x = W * st.v; st.g.clear().poly([0, -5, W, -4, W - 3, 5, 2, 6]).fill({ color: 0x4a434d, alpha: .75 }).poly([0, -7, x * .5, -8, x, -5, x - 7, 7, x * .4, 8, 2, 7]).fill(H.accent); for (let j = 1; j < 10; j++) st.g.rect(W * j / 10 - 1.5, -9, 3, 18).fill({ color: 0x1d1a20, alpha: .85 }); }
+    if (p > 0 && this.s > .5) this.demo.update(dt);
+    // nicchie
+    const rr = ease.out3(clamp(this.s * 2 - 1)); this.row.y = 1052 + (1 - rr) * 260; this.cells.forEach((n, i) => { const on = i === this.i ? 1 : 0; n.k = damp(n.k, on, 16, dt); const hv = this.hover === i && !on ? .5 : 0; n.c.y = -n.k * 15 - hv * 8; n.c.scale.set(1 + n.k * .07); n.on.alpha = n.k; n.face.tint = tone(lerp(.46 + hv * .5, 1, n.k)); n.name.style.fill = on ? COL.gold : COL.pale; }); this.capL.alpha = this.capR.alpha = .9;
+    this.plate.alpha = this.phase === 'done' ? 1 - clamp(this.stampT * 4) : clamp(this.s * 4 - 3); this.plate.y = 850 + Math.sin(T * 2.2) * 1.5; this.plate.scale.set(1 + .012 * Math.sin(T * 4.4)); this.plate.visible = this.plate.alpha > .01;
+    // personaggio
+    this.acc += dt; while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.actor?.step(1 / 120, NO_CMD, lvl); } this.actor?.animate(dt, 1); this.fx.update(dt); this.flare.tint = H.accent; this.flare.alpha = damp(this.flare.alpha, (.1 + .02 * noise1(T, 3)) * e, 5, dt);
+    // timbro
+    if (this.stampT >= 0) { this.stampT += dt; const u = clamp((this.stampT - .12) / .13); if (u > 0 && !this.stamp.visible) this.stamp.visible = true; if (u >= 1 && !this.hit) { this.hit = true; game.audio.play('stamp'); game.shake(.62); this.fx.dust(0, 640, -1, 6, 3); this.fx.dust(0, 640, 1, 6, 3); } const k = lerp(2.5, 1, ease.in3(u)) + (this.hit ? .05 * Math.exp(-(this.stampT - .25) * 16) * Math.sin((this.stampT - .25) * 60) : 0); this.stamp.scale.set(k); this.stamp.alpha = clamp(u * 1.6); this.stamp.rotation = -.17; this.stamp.position.set(this.stageX, 545); }
+  }
+  private hit = false;
+}
+const tone = (v: number) => { const c = Math.round(clamp(v) * 255); return (c << 16) | (c << 8) | c; };
+/** ritocchi all'inquadratura dei ritratti (di base centrata sulla testa): x, y, ingrandimento */
+const PORTRAIT: Record<string, [number, number, number]> = {};
+void hero; void hints; void shapes;

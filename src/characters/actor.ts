@@ -1,0 +1,189 @@
+import { Container, Sprite, Texture } from 'pixi.js';
+import { ATLAS } from '../engine/assets';
+import { Spring, approach, clamp, lerp, noise1, sstep } from '../engine/math';
+import { Fx, shapes } from '../fx/fx';
+import { Pose, PoseBlender, copyPose, zeroPose } from '../rig/pose';
+import { Rig } from '../rig/rig';
+import { Ctx, clear, cycleLength } from './clips';
+import { MOVES, MoveSet } from './moves';
+import { Prop, makeProp } from './props';
+import { RIGS } from './rigs';
+
+export interface Solid { x0: number; x1: number; y0: number; y1: number; oneWay?: boolean }
+export interface Level { solids: Solid[]; left: number; right: number }
+/** quello che il giocatore (o un copione) chiede al personaggio */
+export interface Cmd { x: number; down: boolean; jump: boolean; jumpP: boolean; dashP: boolean }
+export const NO_CMD: Cmd = { x: 0, down: false, jump: false, jumpP: false, dashP: false };
+
+export type State = 'idle' | 'run' | 'air' | 'djump' | 'dash' | 'land' | 'crouch' | 'skid' | 'flair';
+export type ActorEvent = 'step' | 'jump' | 'djump' | 'dash' | 'land' | 'turn';
+/** quanto dura il passaggio verso ogni stato: brevi dove serve prontezza */
+const BLEND: Record<State, number> = { idle: .24, run: .13, air: .11, djump: .06, dash: .05, land: .05, crouch: .11, skid: .07, flair: .16 };
+const HW = 30, TALL = 200, STEP_UP = 30;
+
+export class Actor {
+  readonly view = new Container(); readonly body = new Container();
+  readonly behind = new Container(); readonly infront = new Container();
+  readonly shadow: Sprite;
+  readonly rig: Rig; readonly mv: MoveSet; readonly prop: Prop | null;
+  x = 0; y = 0; vx = 0; vy = 0; facing = 1; grounded = true; state: State = 'idle';
+  /** sul posto: corre ma non avanza (anteprima nel menu) */
+  treadmill = false;
+  autoFlair = true; frozen = false;
+  /** moltiplicatore di velocità (il caffè dell'atrio) */
+  boost = 1;
+  onEvent: (e: ActorEvent, power: number) => void = () => {};
+  readonly ctx: Ctx; readonly pose: Pose = zeroPose();
+  private blend = new PoseBlender();
+  private px = 0; private py = 0; private coyote = 0; private buffer = 0; private dashCd = 0; private dashLeft = 0; private dashDir = 1; private airDash = true; private airJump = true;
+  private dropT = 0; private dropS: Solid | null = null; private skidT = 0; private landQ = 1; private djQ = 1; private flairLeft = 0; private idleT = 0; private nextFlair = 5; private crouching = false;
+  private turn = 1; private squash = new Spring(0, 420, 20); private lean = new Spring(0, 260, 21); private lvx = 0; private stepOff = 0; private ghostT = 0; private groundY = 0; private lastPh = 0;
+  ground: Solid | null = null;
+
+  constructor(readonly id: string, readonly texture: Texture, readonly fx: Fx | null, public k = .68) {
+    this.mv = MOVES[id]; this.rig = new Rig(texture, ATLAS[id], RIGS[id]);
+    this.ctx = { rest: this.rig.rest, H: this.rig.H, L: this.rig.L, t: 0, T: Math.random() * 20, q: 0, ph: 0, v: 0, u: 0 };
+    this.shadow = new Sprite(shapes().glow); this.shadow.anchor.set(.5); this.shadow.tint = 0x050405; this.shadow.scale.set(1.5 * k * 1.4, .2 * k * 1.4);
+    this.view.addChild(this.shadow, this.behind, this.body, this.infront); this.body.addChild(this.rig.mesh); this.body.scale.set(k);
+    this.prop = makeProp(this);
+    this.nextFlair = 4 + Math.random() * 4;
+  }
+  destroy() { this.view.destroy({ children: true }); }
+  setPos(x: number, y: number) { this.x = this.px = x; this.y = this.py = this.groundY = y; this.rig.settle(); }
+  setScale(k: number) { this.k = k; this.body.scale.y = k; }
+
+  /** forza il verso, senza giravolta */
+  face(d: number) { this.facing = this.turn = d; }
+  playFlair() { if (this.grounded && this.state !== 'dash') { this.flairLeft = this.mv.flairT; this.enter('flair', true); } }
+  get flairing() { return this.flairLeft > 0; }
+
+  // ============================================================== fisica (passo fisso)
+  step(dt: number, cmd: Cmd, lvl: Level) {
+    const P = this.mv.par; this.px = this.x; this.py = this.y; if (this.frozen) return;
+    this.coyote = this.grounded ? .09 : this.coyote - dt; this.buffer = cmd.jumpP ? .13 : this.buffer - dt; this.dashCd -= dt; this.dropT -= dt; this.skidT -= dt;
+    if (this.grounded) { this.airDash = true; this.airJump = true; }
+    const want = Math.abs(cmd.x) > .2 ? Math.sign(cmd.x) : 0;
+
+    if (cmd.dashP && this.dashCd <= 0 && this.dashLeft <= 0 && (this.grounded || this.airDash)) {
+      if (!this.grounded) this.airDash = false;
+      this.dashDir = want || this.facing; this.setFacing(this.dashDir); this.dashLeft = P.dashT; this.dashCd = P.dashT + .22; this.crouching = false; this.flairLeft = 0;
+      this.enter('dash', true); this.onEvent('dash', 1); this.ghostT = 0;
+      this.fx?.streaks(this.x, this.y - 105, this.dashDir, 5); if (this.grounded) this.fx?.dust(this.x - this.dashDir * 16, this.y, -this.dashDir, 5, 1.1);
+    }
+    if (this.dashLeft > 0) {
+      this.dashLeft -= dt; const q = 1 - this.dashLeft / P.dashT;
+      this.vx = this.dashDir * P.dash * (q < .7 ? 1 : lerp(1, .5, (q - .7) / .3)); this.vy = 0;
+      if (this.buffer > 0 && (this.coyote > 0) && q > .35) this.dashLeft = 0;
+      if (this.dashLeft <= 0) this.vx = this.dashDir * P.speed * (want === this.dashDir ? 1.05 : .55);
+    } else {
+      this.crouching = this.grounded && cmd.down && Math.abs(this.vx) < 160;
+      const top = P.speed * this.boost, target = this.crouching ? 0 : cmd.x * top, over = Math.abs(this.vx) > top && want === Math.sign(this.vx);
+      const acc = (this.grounded ? (want === 0 ? 1.15 : want !== Math.sign(this.vx || want) ? 1.5 : 1) : want === 0 ? .42 : .8) * P.accel * (over ? .35 : 1);
+      if (this.grounded && want && want !== Math.sign(this.vx) && Math.abs(this.vx) > P.speed * .62 && this.skidT <= 0) { this.skidT = .1; this.fx?.dust(this.x + Math.sign(this.vx) * 26, this.y, Math.sign(this.vx), 4, .9); this.onEvent('turn', 1); }
+      this.vx = approach(this.vx, target, acc * dt);
+      if (want && (this.skidT <= 0 || Math.sign(this.vx) === want)) this.setFacing(want);
+      if (this.buffer > 0) {
+        if (this.crouching && this.ground?.oneWay) { this.dropS = this.ground; this.dropT = .25; this.buffer = 0; this.grounded = false; this.coyote = 0; this.vy = 60; this.crouching = false; }
+        else if (this.coyote > 0) this.doJump(1);
+        else if (this.airJump) { this.airJump = false; this.doJump(.86, true); }
+      }
+      if (!this.grounded) {
+        let g = P.grav; if (this.vy < 0 && !cmd.jump) g *= 2.1; else if (Math.abs(this.vy) < 110 && cmd.jump) g *= .62; else if (this.vy > 0) g *= 1.1;
+        this.vy = Math.min(this.vy + g * dt, P.fall);
+      }
+    }
+    this.move(dt, lvl);
+  }
+  private doJump(k: number, second = false) {
+    const P = this.mv.par; this.vy = -Math.sqrt(2 * P.grav * P.jump) * k; this.buffer = 0; this.coyote = 0; this.grounded = false; this.crouching = false; this.flairLeft = 0; this.ground = null;
+    if (second) { this.djQ = 0; this.enter('djump', true); this.squash.kick(2.4); this.onEvent('djump', 1); if (!this.prop?.ownDouble) { this.fx?.ring(this.x, this.y - 6, 74); this.fx?.dust(this.x, this.y, 0, 4, .8); } }
+    else { this.squash.kick(2.8); this.rig.shake(1.5); this.fx?.dust(this.x, this.y, -Math.sign(this.vx) * .5, 5, .95); this.onEvent('jump', 1); this.enter('air'); }
+  }
+  private setFacing(d: number) { if (d !== this.facing) { this.facing = d; this.rig.shake(this.grounded ? 3 : 2); } }
+
+  private move(dt: number, lvl: Level) {
+    const was = this.grounded, y0 = this.y; let nx = this.x + (this.treadmill ? 0 : this.vx * dt);
+    for (const s of lvl.solids) {
+      if (s.oneWay || this.y <= s.y0 + .5 || this.y - TALL * .6 >= s.y1) continue;
+      if (nx + HW > s.x0 && nx - HW < s.x1) {
+        if (was && this.y - s.y0 <= STEP_UP) { this.stepOff += this.y - s.y0; this.y = s.y0; continue; }  // gradino: sale da solo
+        if (this.x + HW <= s.x0 + 8) { nx = s.x0 - HW; if (this.vx > 0) this.vx = 0; } else if (this.x - HW >= s.x1 - 8) { nx = s.x1 + HW; if (this.vx < 0) this.vx = 0; }
+      }
+    }
+    if (nx < lvl.left + HW) { nx = lvl.left + HW; if (this.vx < 0) this.vx = 0; } if (nx > lvl.right - HW) { nx = lvl.right - HW; if (this.vx > 0) this.vx = 0; }
+    this.x = nx;
+    const reach = HW * .55; let hit: Solid | null = null;
+    if (this.vy >= 0) {
+      const ny = this.y + this.vy * dt, look = was ? STEP_UP : 0;
+      for (const s of lvl.solids) {
+        if (s === this.dropS && this.dropT > 0) continue;
+        if (this.x + reach < s.x0 || this.x - reach > s.x1) continue;
+        if (Math.min(y0, this.y) <= s.y0 + .5 && ny + look >= s.y0 && (!hit || s.y0 < hit.y0)) hit = s;
+      }
+      if (hit && was && hit.y0 > this.y + .5) this.stepOff += this.y - hit.y0;   // scende un gradino senza "cadere"
+      if (hit) { const imp = this.vy; this.y = hit.y0; if (!was) this.landed(imp); this.vy = 0; this.grounded = true; this.ground = hit; }
+      else { this.y = ny; this.grounded = false; this.ground = null; }
+    } else {
+      let ny = this.y + this.vy * dt;
+      for (const s of lvl.solids) if (!s.oneWay && this.x + reach > s.x0 && this.x - reach < s.x1 && ny - TALL < s.y1 && this.y - TALL >= s.y1 - 4) { ny = s.y1 + TALL; this.vy = 0; }
+      this.y = ny; this.grounded = false; this.ground = null;
+    }
+    this.groundY = this.y; if (!this.grounded) { let g = Infinity; for (const s of lvl.solids) if (this.x + reach >= s.x0 && this.x - reach <= s.x1 && s.y0 >= this.y - 1 && s.y0 < g) g = s.y0; this.groundY = g; }
+  }
+  private landed(v: number) {
+    const p = clamp(v / 1100, .15, 1.1); this.squash.kick(-3.6 * p); this.rig.shake(2.2 * p); this.landQ = 0; this.djQ = 1; this.onEvent('land', p);
+    this.fx?.dust(this.x - 14, this.y, -1, 3 + Math.round(p * 3), .7 + p * .5); this.fx?.dust(this.x + 14, this.y, 1, 3 + Math.round(p * 3), .7 + p * .5);
+  }
+
+  // ============================================================== animazione (una volta per fotogramma)
+  private enter(s: State, restart = false) { if (this.state === s && !restart) return; this.state = s; this.ctx.t = 0; this.fresh = true; }
+  private fresh = true;
+
+  private pick(dt: number) {
+    const M = this.mv, sp = Math.abs(this.vx);
+    if (this.dashLeft > 0) return this.enter('dash');
+    if (!this.grounded) { this.idleT = 0; if (this.djQ < 1) return this.enter('djump'); return this.enter('air'); }
+    if (this.skidT > 0) return this.enter('skid');
+    if (this.crouching) { this.idleT = 0; return this.enter('crouch'); }
+    if (sp > 24) { this.idleT = 0; this.landQ = 1; this.flairLeft = 0; return this.enter('run'); }
+    if (this.landQ < 1) return this.enter('land');
+    if (this.flairLeft > 0) { this.flairLeft -= dt; this.idleT = 0; if (this.flairLeft > 0) return this.enter('flair'); }
+    this.idleT += dt; if (this.autoFlair && this.idleT > this.nextFlair) { this.idleT = 0; this.nextFlair = 6 + Math.random() * 5; this.flairLeft = M.flairT; return this.enter('flair'); }
+    this.enter('idle');
+  }
+
+  /** alpha: frazione di passo fisico, per un movimento liscio a qualsiasi frequenza di schermo */
+  animate(dt: number, alpha = 1) {
+    const M = this.mv, P = M.par, c = this.ctx, r = this.rig, k = this.k, sp = Math.abs(this.vx);
+    if (this.frozen) dt = 0;
+    this.pick(dt); c.t += dt; c.T += dt;
+    if (this.landQ < 1) this.landQ = Math.min(1, this.landQ + dt / .3); if (this.djQ < 1) this.djQ = Math.min(1, this.djQ + dt / P.djT);
+    c.v = clamp(sp / P.speed, 0, 1.15); c.u = clamp(this.vy < 0 ? this.vy / 820 : this.vy / 760, -1, 1);
+    c.ph = (c.ph + sp * dt / k / cycleLength(M.gait, c.v)) % 1;
+    c.q = this.state === 'dash' ? clamp(c.t / P.dashT) : this.state === 'djump' ? this.djQ : this.state === 'land' ? this.landQ : this.state === 'flair' ? clamp(c.t / M.flairT) : 0;
+    if (this.state === 'run' && c.v > .5) { const a = Math.floor(this.lastPh * 2), b = Math.floor(c.ph * 2); if (a !== b) { this.onEvent('step', c.v); if (M.gait.lift > 0 && this.fx) this.fx.dust(this.x - this.facing * 12, this.y, -this.facing * .6, 2, .55 + P.weight * .35); } } this.lastPh = c.ph;
+
+    const p = this.pose; copyPose(p, r.rest); M[this.state](p, c);
+    // inerzia: il busto anticipa le partenze e "arriva dopo" nelle frenate
+    const ax = dt > 0 ? (this.vx - this.lvx) / dt * this.facing : 0; this.lvx = this.vx;
+    const ln = this.lean.step(this.state === 'dash' || this.state === 'djump' ? 0 : clamp(ax / 5200, -1, 1) * 8, dt); p.tor += ln; p.hip += ln * .3; p.head -= ln * .25;
+    if (this.grounded && p.legs === 'run') { p.fNy = Math.min(p.fNy, -clear(p.fNr)); p.fFy = Math.min(p.fFy, -clear(p.fFr)); }  // le suole non bucano il pavimento
+    if (this.fresh) { this.blend.begin(p, BLEND[this.state], dt); this.fresh = false; }
+    this.blend.apply(p, dt);
+    const sq = clamp(this.squash.step(0, dt), -.22, .2); p.sy *= 1 + sq; p.sx *= 1 - sq * .62;
+
+    // giro su se stesso, veloce ma leggibile
+    this.turn = approach(this.turn, this.facing, dt / .055); const tw = Math.abs(this.turn) < .16 ? .16 * Math.sign(this.turn || this.facing) : this.turn;
+    r.facing = Math.sign(tw); r.vx = this.vx * r.facing / k; r.vy = this.vy / k; r.wind = noise1(c.T * .35, 4) * 26;
+    r.solve(p, dt);
+    this.stepOff = this.stepOff * Math.exp(-14 * dt); const x = lerp(this.px, this.x, alpha), y = lerp(this.py, this.y, alpha) - 0;
+    this.view.position.set(x, y); this.body.scale.set(k * tw, k); this.body.position.y = this.stepOff;
+    const h = clamp((this.groundY - y) / 420), sh = this.shadow; sh.visible = isFinite(this.groundY); if (sh.visible) { sh.position.y = this.groundY - y + 2; sh.scale.set(lerp(2.1, 1.1, h) * k, lerp(.26, .14, h) * k); sh.alpha = lerp(.8, .22, h); }
+
+    if (this.state === 'dash' && this.fx) { this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = .034; this.fx.ghost(this, this.prop?.trail ?? 0xdfd2c7, .42, .24); } }
+    this.prop?.update(dt);
+  }
+  /** punto dello scheletro in coordinate "view" (px schermo rispetto ai piedi) */
+  at(bone: Parameters<Rig['point']>[0], v: [number, number]) { const q = this.rig.point(bone, v); return { x: q[0] * this.body.scale.x, y: q[1] * this.k + this.body.position.y }; }
+}
+void sstep;

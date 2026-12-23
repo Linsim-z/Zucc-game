@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>L'Ultimo Piano</title>
+<meta name="claude:search" content="Videogioco 2D da giocare nel browser: si sceglie uno dei dieci personaggi del team HRIF e si esplora l'atrio gotico e piovoso di una Torre di uffici, con corsa, salto, doppio salto e scatto animati per ciascuno. Roguelite platformer parodistico, disegnato a inchiostro, con ascensore, portineria e orologio fermo alle 17:59. Prototipo non ufficiale.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0c0f; color: #dfd2c7; overflow: hidden; overscroll-behavior: none; font: 18px/1.4 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+  #game { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #game canvas { display: block; outline: none; }
+  #boot { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; transition: opacity .5s; pointer-events: none; }
+  #boot b { font-size: 30px; letter-spacing: .04em; }
+  #boot i { display: block; width: 220px; height: 3px; margin: 6px auto 0; background: linear-gradient(90deg, #d9a85c, #d9a85c) no-repeat 0 0 / var(--p, 6%) 100% #2a262d; transition: background-size .3s; }
+  #boot.off { opacity: 0; }
+  #rotate { display: none; }
+  /* comandi a schermo: compaiono solo quando si tocca */
+  #pad { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #pad.on { display: block; }
+  #pad button { position: absolute; width: var(--b); height: var(--b); --b: clamp(54px, 15vmin, 92px); border: 2px solid #dfd2c788; border-radius: 50%; background: #17151a99; color: #dfd2c7; font: 600 clamp(13px, 3.4vmin, 19px)/1 'Barlow Condensed', sans-serif; pointer-events: auto; touch-action: none; padding: 0; -webkit-tap-highlight-color: transparent; }
+  #pad button.hit { background: #d9a85ccc; color: #17151a; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { position: fixed; left: 0; right: 0; bottom: 5vh; display: block; text-align: center; font-size: 19px; color: #d9a85c; pointer-events: none; } }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="boot"><b>L'Ultimo Piano</b><span id="bootmsg">L'ascensore sta arrivando…</span><i></i></div>
+<div id="pad" aria-hidden="true"></div>
+<div id="rotate">Gira il telefono: la Torre si scala in orizzontale.</div>
+<noscript>Per giocare serve JavaScript attivo.</noscript>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>
