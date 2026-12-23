@@ -42,6 +42,18 @@ python3 tools/art/build_characters.py tacmar --parts
 
 I pezzi compaiono in `art/parts/tacmar/`. Quello corretto si salva con lo stesso nome e la stessa misura in `art/override/tacmar/` e si rilancia il comando senza `--parts`.
 
+Oltre ai pezzi della tavola ci sono quelli che la tavola non mostra, ricavati o dipinti da `tools/art/views.py`. Sono i primi candidati per un ritocco a mano:
+
+| File | Quando si vede |
+|---|---|
+| `headF.png`, `torsoF.png` | di fronte: cambio di direzione, inizio e fine delle piroette |
+| `headB.png`, `torsoB.png` | di schiena: a metà delle piroette |
+| `hairBackF.png`, `hairBackB.png` | i capelli lunghi di CAPFRA, di fronte e di schiena |
+| `megaF.png` | il megafono di MADSTE puntato verso chi guarda |
+| `armUp.png`, `palm.png`, `grip.png` | il braccio alzato di BECALE, il palmo e le dita sulla bottiglia |
+
+Fronte e schiena devono essere simmetrici rispetto al centro, altrimenti a metà del giro si nota lo scambio.
+
 ## Per i prossimi piani
 
 Per i nemici e i colleghi da incontrare funziona bene lo stesso formato della tavola HRIF: figura intera, tre quarti verso destra, braccia staccate dal corpo, sfondo chiaro uniforme, almeno 1000 pixel di altezza. Così si possono animare come i dieci personaggi.

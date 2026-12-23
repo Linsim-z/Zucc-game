@@ -10,6 +10,7 @@
 export const CH = [
   'x', 'y',            // spostamento bacino
   'rot',               // rotazione di tutto il corpo (capriole)
+  'yaw',               // giro su se stesso (piroette): 0 = tre quarti, -40 = di fronte, -220 = di schiena, -360 = giro intero
   'sx', 'sy',          // schiaccia e allunga
   'air',               // 0 = schiaccia dai piedi, 1 = dal centro del corpo
   'hip', 'tor',        // inclinazione bacino / busto
@@ -17,6 +18,8 @@ export const CH = [
   'head', 'hx', 'hy',  // testa (rotazione assoluta) e spostamento
   'aN0', 'aN1', 'aN2', // braccio vicino: omero, avambraccio, mano
   'aF0', 'aF1', 'aF2', // braccio lontano
+  'ab',                // braccia aperte di lato (0 = lungo i fianchi, 90 = a croce)
+  'sip',               // 1 = quello che ha in mano è alla bocca (vedi `sip` in rig.ts)
   'fNx', 'fNy', 'fNr', // piede vicino
   'fFx', 'fFy', 'fFr', // piede lontano
   'e0', 'e1', 'e2', 'e3', // canali liberi per gli accessori (ologrammi, aquilone, ...)
@@ -59,10 +62,10 @@ export class PoseBlender {
     if (!this.started) return;
     for (const c of CH) {
       let d = this.last[c] - target[c];
-      if (c === 'rot') { d = ((d + 180) % 360 + 360) % 360 - 180; }
+      const ang = c === 'rot' || c === 'yaw'; if (ang) d = ((d + 180) % 360 + 360) % 360 - 180;
       this.off[c] = d;
       this.vel[c] = dt > 0 ? (this.last[c] - this.prev[c]) / dt * 0.35 : 0;
-      if (c === 'rot') this.vel[c] = 0;
+      if (ang) this.vel[c] = 0;
     }
     this.t = 0; this.dur = Math.max(0.0001, dur);
   }
@@ -78,6 +81,10 @@ export class PoseBlender {
     this.started = true;
     copyPose(this.last, p);
     return p;
+  }
+  /** a metà di un giro la gamba vicina diventa la lontana e viceversa: anche gli scarti in corso si scambiano */
+  swapLegs() {
+    for (const o of [this.off, this.vel, this.last, this.prev] as Record<string, number>[]) for (const k of ['x', 'y', 'r']) { const a = o['fN' + k]; o['fN' + k] = o['fF' + k]; o['fF' + k] = a; }
   }
   get current() { return this.last; }
   reset() { this.started = false; this.t = 1; }

@@ -14,28 +14,15 @@ import cv2, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from characters_def import C, BOXES
 from legs import leg, SPEC
+from paint import hexc, over, polymask as pmask, unpremul
+import views
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 S = 4           # scala sorgente
 OUT = 3.0       # scala di uscita (pixel atlas per pixel tavola)
-SH = 4          # bit frazionari per cv2
 
-def hexc(h): h = h.lstrip('#'); return np.array([int(h[i:i+2], 16) for i in (4, 2, 0)], np.float32)   # BGR
-
-def polymask(shape, polys, x0, y0, scale=S):
-    m = np.zeros(shape, np.uint8)
-    for p in polys:
-        pts = np.round((np.array(p, np.float64) - [x0, y0]) * scale * (1 << SH)).astype(np.int32)
-        cv2.fillPoly(m, [pts], 255, cv2.LINE_AA, SH)
-    return m.astype(np.float32) / 255
-
+def polymask(shape, polys, x0, y0): return pmask(shape, polys, x0, y0, S)
 def as_list(m): return m if isinstance(m[0], list) else [m]
-
-def over(dst, rgb, a):
-    """compone rgb (non premoltiplicato) con alpha a sopra dst premoltiplicato"""
-    a = a[..., None]
-    dst[..., :3] = rgb * a + dst[..., :3] * (1 - a)
-    dst[..., 3:] = a * 255 + dst[..., 3:] * (1 - a)
 
 def render(polys_fill, src=None, mask=None, cut=None, box=None, paint=()):
     """disegna una parte su una tela che copre box=(x0,y0,x1,y1) in coordinate tavola"""
@@ -69,9 +56,13 @@ def shrink(d):
     h, w = d.shape[:2]
     return cv2.resize(d, (int(round(w * OUT / S)), int(round(h * OUT / S))), interpolation=cv2.INTER_AREA)
 
-def unpremul(d):
-    a = d[..., 3:]; rgb = np.where(a > 0.5, d[..., :3] * 255 / np.maximum(a, 0.5), 0)
-    return np.clip(np.concatenate([rgb, a], 2) + .5, 0, 255).astype(np.uint8)
+def retouch(cid, name, d):
+    """se c'è un disegno in art/override lo usa al posto di quello generato"""
+    ov = f'{ROOT}/art/override/{cid}/{name}.png'
+    if not os.path.exists(ov): return d
+    o = cv2.imread(ov, cv2.IMREAD_UNCHANGED).astype(np.float32)
+    if o.shape[:2] != d.shape[:2]: o = cv2.resize(o, (d.shape[1], d.shape[0]), interpolation=cv2.INTER_AREA)
+    o[..., :3] *= o[..., 3:] / 255; print('   ritocco:', cid, name); return o
 
 def build(cid, dump=False):
     cfg = C[cid]; bx, by, _, _ = BOXES[cid]
@@ -83,12 +74,7 @@ def build(cid, dump=False):
         if flip if do_flip is None else do_flip:
             d = d[:, ::-1]; ox = gx - x1
         else: ox = x0 - gx
-        ov = f'{ROOT}/art/override/{cid}/{name}.png'
-        if os.path.exists(ov):
-            o = cv2.imread(ov, cv2.IMREAD_UNCHANGED).astype(np.float32)
-            if o.shape[:2] != d.shape[:2]: o = cv2.resize(o, (d.shape[1], d.shape[0]), interpolation=cv2.INTER_AREA)
-            o[..., :3] *= o[..., 3:] / 255; d = o; print('   ritocco:', cid, name)
-        parts[name] = (d, ox, y0 - gy)
+        parts[name] = (retouch(cid, name, d), ox, y0 - gy)
 
     em = cfg.get('emblem')
     if em:                            # la Z va staccata: quando il personaggio si gira non deve specchiarsi
@@ -128,6 +114,10 @@ def build(cid, dump=False):
         b = bbox([q for _, q in polys])
         d = render(polys, box=b); parts[name] = (shrink(d), b[0], b[1])
 
+    more, table = views.build(cid, parts, OUT)        # fronte e schiena, per girarsi davvero
+    for name, (d, ox, oy) in more.items(): parts[name] = (retouch(cid, name, d), ox, oy)
+    scale = {n: views.PAINTED.get(cid, {}).get(n, {}).get('s', views.VS) if n in more else OUT for n in parts}
+
     if dump:
         os.makedirs(f'{ROOT}/art/parts/{cid}', exist_ok=True)
         for n, (d, _, _) in parts.items(): cv2.imwrite(f'{ROOT}/art/parts/{cid}/{n}.png', unpremul(d))
@@ -148,16 +138,17 @@ def build(cid, dump=False):
     for n, (d, ox, oy) in parts.items():
         h, w = d.shape[:2]; x, y = pos[n]; atlas[y:y+h, x:x+w] = d
         # celle della mesh: solo quelle che contengono disegno
-        CELL = 30; al = cv2.dilate((d[..., 3] > 4).astype(np.uint8), np.ones((5, 5), np.uint8))
+        CELL = int(10 * scale[n]); al = cv2.dilate((d[..., 3] > 4).astype(np.uint8), np.ones((5, 5), np.uint8))
         cols, rows = -(-w // CELL), -(-h // CELL)
         cells = ''.join('1' if al[j*CELL:(j+1)*CELL, i*CELL:(i+1)*CELL].any() else '0' for j in range(rows) for i in range(cols))
         frames[n] = dict(x=x, y=y, w=w, h=h, ox=round(ox, 3), oy=round(oy, 3), cells=cells)
+        if scale[n] != OUT: frames[n]['s'] = scale[n]
     os.makedirs(f'{ROOT}/public/assets/characters', exist_ok=True)
     os.makedirs(f'{ROOT}/src/characters/atlas', exist_ok=True)
     from PIL import Image
     im = Image.fromarray(cv2.cvtColor(unpremul(atlas), cv2.COLOR_BGRA2RGBA))
     im.save(f'{ROOT}/public/assets/characters/{cid}.webp', quality=90, method=6, alpha_quality=100)
-    json.dump(dict(scale=OUT, width=W, height=H, ground=[gx, gy], flip=flip, leg=L, frames=frames),
+    json.dump(dict(scale=OUT, width=W, height=H, ground=[gx, gy], flip=flip, leg=L, frames=frames, views=table),
               open(f'{ROOT}/src/characters/atlas/{cid}.json', 'w'), separators=(',', ':'))
     return cid, W, H, len(parts)
 

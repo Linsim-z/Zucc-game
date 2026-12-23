@@ -10,7 +10,7 @@ Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.
 
 - **Menu di selezione** con i dieci personaggi della tavola originale e un monitor che mostra dal vivo come si muove ciascuno.
 - **Atrio della Torre**: portineria, timbratrice, bacheca, macchina del caffè, armadietti per cambiare personaggio, altare dei server, ripiani su cui saltare e l'ascensore.
-- **Movimenti** diversi per ogni personaggio: attesa, corsa, frenata, salto, doppio salto, scatto, atterraggio, accucciata e un gesto proprio.
+- **Movimenti** diversi per ogni personaggio: attesa, corsa, frenata, salto, doppio salto, scatto, atterraggio, accucciata e un gesto proprio. Chi cambia direzione si gira con il corpo e chi piroetta mostra la schiena.
 
 Mancano ancora le abilità, i piani e i nemici.
 
@@ -48,6 +48,7 @@ Su telefono compaiono i pulsanti a schermo.
 |---|---|
 | Nomi, ruoli, frasi e nomi delle mosse | `src/characters/roster.ts` |
 | Velocità, altezza del salto, animazioni | `src/characters/moves.ts` |
+| Come sono fatti di fronte e di schiena | `tools/art/views.py`, oppure disegni propri: [docs/IMMAGINI.md](docs/IMMAGINI.md) |
 | Battute della portineria, cartelli, bacheca | `src/scenes/hub.text.ts` |
 | Posizione di oggetti e ripiani nell'atrio | `src/scenes/hub.layout.json` |
 | Comportamento dell'atrio | `src/scenes/hub.ts` |
@@ -61,7 +62,7 @@ Per lavorarci in due, ognuno con il proprio Claude: [docs/COLLABORARE.md](docs/C
 | Comando | A cosa serve |
 |---|---|
 | `npm run build` | controlla i tipi e crea la versione da pubblicare in `dist/` |
-| `npm test` | fa giocare `dist/` a un browser vero: tutti i personaggi, menu, atrio, ascensore |
+| `npm test` | fa giocare `dist/` a un browser vero: tutti i personaggi, come si girano, menu, atrio, ascensore |
 | `npm run art:hub`, `npm run art:select` | ridisegna atrio e sala di selezione |
 | `npm run art:characters` | ricrea i personaggi animabili dalla tavola (serve Python con `opencv-python` e `numpy`) |
 

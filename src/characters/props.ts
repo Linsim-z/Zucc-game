@@ -16,16 +16,16 @@ const ORANGE = 0xf39a3c, ORANGE_L = 0xffc877, TEAL = 0x7fc9c8, TEAL_L = 0xa6dedb
 
 const glow = (tint: number, w: number, h: number, a: number) => { const s = new Sprite(shapes().glow); s.anchor.set(.5); s.tint = tint; s.width = w; s.height = h; s.alpha = a; s.blendMode = 'add'; return s; };
 const poly = (g: Graphics, p: V2[]) => g.poly(p.flat(), true);
-/** contenitore che segue un punto del corpo, si specchia con lui e si apre/chiude con una molla */
+/** contenitore che segue un punto del corpo e si apre/chiude con una molla; quando il corpo si gira si spegne e si riaccende dall'altra parte */
 class Holo {
   readonly c = new Container(); open = 0; private s = new Spring(0, 210, 17); private flick = 0;
   constructor(private a: Actor, readonly o: V2, layer: 'infront' | 'behind' = 'infront') { a[layer].addChild(this.c); this.c.visible = false; }
   /** disegna in coordinate tavola: l'origine è il punto o */
   P(x: number, y: number): V2 { return [this.a.rig.atlas.flip ? this.o[0] - x : x - this.o[0], y - this.o[1]]; }
   place(x: number, y: number, target: number, dt: number, rot = 0) {
-    const v = clamp(this.s.step(target, dt), 0, 1.15); this.open = v; const k = this.a.k, f = Math.sign(this.a.body.scale.x);
-    this.flick = noise1(this.a.ctx.T * 17, 3); this.c.visible = v > .03; this.c.position.set(x, y); this.c.rotation = rot * f;
-    this.c.scale.set(k * f * lerp(.35, 1, v), k * v); this.c.alpha = clamp(v * 1.2) * (.9 + .1 * this.flick);
+    const v = clamp(this.s.step(target, dt), 0, 1.15); this.open = v; const k = this.a.k, d = this.a.rig.side, f = d < 0 ? -1 : 1, on = sstep(.1, .85, Math.abs(d));
+    this.flick = noise1(this.a.ctx.T * 17, 3); this.c.visible = v * on > .03; this.c.position.set(x, y); this.c.rotation = rot * f;
+    this.c.scale.set(k * f * lerp(.35, 1, v * on), k * v * lerp(.6, 1, on)); this.c.alpha = clamp(v * 1.2) * on * (.9 + .1 * this.flick);
   }
 }
 /** nel mondo, con una durata propria */
@@ -59,7 +59,7 @@ function sarluc(a: Actor): Prop {
       // scatto: selezione rettangolare che lo trascina
       bv = damp(bv, p.e2, 26, dt); box.clear();
       if (bv > .04) {
-        const f = Math.sign(a.body.scale.x), k = a.k, x0 = -118 * k * bv * f, x1 = 82 * k * f, y0 = -300 * k, y1 = -2; box.alpha = bv;
+        const f = a.facing, k = a.k, x0 = -118 * k * bv * f, x1 = 82 * k * f, y0 = -300 * k, y1 = -2; box.alpha = bv;
         box.rect(Math.min(x0, x1), y0, Math.abs(x1 - x0), y1 - y0).fill({ color: ORANGE, alpha: .1 }).stroke({ color: ORANGE, width: 2 });
         for (const x of [x0, x1]) for (const y of [y0, y1]) box.rect(x - 4, y - 4, 8, 8).fill(0xfff2dd).stroke({ color: ORANGE, width: 1.6 });
       }
@@ -110,9 +110,9 @@ function capfra(a: Actor): Prop {
 function cicgiu(a: Actor): Prop {
   const back = new Graphics(), front = new Graphics(), tag = new Graphics(); a.behind.addChild(back); a.infront.addChild(front); let g0 = 0, spin = 0, pw = 0; let fired = false, dashed = false;
   tag.moveTo(-14, -16).lineTo(-31, 0).lineTo(-13, 13).stroke({ color: GREEN_L, width: 5.2 }).moveTo(7, -28).lineTo(-7, 20).stroke({ color: GREEN_L, width: 5.2 }).moveTo(16, -20).lineTo(33, -7).lineTo(15, 10).stroke({ color: GREEN_L, width: 5.2 });
-  const tagC = new Container(); tagC.addChild(glow(GREEN, 150, 120, .28), tag); let th = .5;
+  const tagC = new Container(); tagC.addChild(glow(GREEN, 150, 120, .28), tag); let th = .5, fc = a.facing;   // fc: verso ammorbidito, l'orbita non scatta quando ci si gira
   const ring = (cy: number, rx: number, ry: number, ph: number, tilt: number, w: number, al: number) => {
-    const N = 40, k = a.k, f = Math.sign(a.body.scale.x);
+    const N = 40, k = a.k, f = fc;
     for (let i = 0; i < N; i++) {
       const t0 = i / N * TAU, t1 = (i + 1.12) / N * TAU, m = (t0 + t1) / 2, v = .5 + .5 * Math.cos(m * 1 - ph), g = Math.sin(m) < 0 ? back : front; if (v < .12) continue;
       const q = (t: number): V2 => [Math.cos(t) * rx * k, (cy + Math.sin(t) * ry + Math.cos(t) * tilt * f) * k]; g.moveTo(...q(t0)).lineTo(...q(t1)).stroke({ color: GREEN_L, width: w * k * (.4 + v), alpha: al * v });
@@ -121,11 +121,11 @@ function cicgiu(a: Actor): Prop {
   return {
     trail: GREEN, ownDouble: true,
     update(dt) {
-      const p = a.pose, T = a.ctx.T; g0 = damp(g0, p.e0 * (a.state === 'dash' ? 0 : 1), 9, dt); pw = damp(pw, Math.max(p.e3, p.e1), 7, dt); spin += dt * (1.1 + 5 * pw); back.clear(); front.clear();
+      const p = a.pose, T = a.ctx.T; fc = damp(fc, a.facing, 8, dt); g0 = damp(g0, p.e0 * (a.state === 'dash' ? 0 : 1), 9, dt); pw = damp(pw, Math.max(p.e3, p.e1), 7, dt); spin += dt * (1.1 + 5 * pw); back.clear(); front.clear();
       const nk = a.at('torso', [160, 716]), dy = nk.y / a.k, lx = -a.vx / a.k * .03; back.position.x = front.position.x = nk.x + lx * a.k;
       if (g0 > .03) { const o = g0 * (1 + .16 * pw); ring(dy + 14 + Math.sin(T * 1.9) * 3, 140 * o, 27 * o, spin, 5, 3, .85 * g0); ring(dy + 20 + Math.sin(T * 1.9 - .5) * 3, 131 * o, 22 * o, spin - .5, 5, 2, .6 * g0); ring(dy + 68 + Math.sin(T * 1.9 - 1) * 4, 128 * o, 24 * o, -spin * .8 + 2, -4, 2.6, .6 * g0); if (pw > .2) ring(dy - 48, 100 * o, 18 * o, spin * 1.3 + 1, 3, 2.4, pw * .8); }
       th += dt * (pw > .2 ? 3 : 0); const home = .42 + .2 * Math.sin(T * .8); if (pw <= .2) th = damp(((th + Math.PI) % TAU) - Math.PI, home, 2.5, dt);
-      const f = Math.sign(a.body.scale.x), c = Math.cos(th), s = Math.sin(th), layer = s < -.05 ? a.behind : a.infront; if (tagC.parent !== layer) layer.addChild(tagC);
+      const f = fc, c = Math.cos(th), s = Math.sin(th), layer = s < -.05 ? a.behind : a.infront; if (tagC.parent !== layer) layer.addChild(tagC);
       tagC.visible = g0 > .05; tagC.position.set(nk.x + (c * 108 * f + lx) * a.k, nk.y + (-14 + s * 24 + Math.sin(T * 2.3) * 4) * a.k); tagC.scale.set(a.k * g0 * lerp(.72, 1, (s + 1) / 2)); tagC.rotation = .12 * Math.sin(T * 1.3); tagC.alpha = g0 * lerp(.45, 1, sstep(-.6, .2, s));
       const F = a.fx; if (!F) return;
       if (a.state === 'djump' && !fired) { fired = true; F.ring(a.x, a.y - 8, 110, GREEN_L, .5); F.ring(a.x, a.y - 8, 64, GREEN, .4); } if (a.state !== 'djump') fired = false;
@@ -144,7 +144,7 @@ function linsim(a: Actor): Prop {
     trail: 0x5a5458, ownDouble: true,
     update(dt) {
       const p = a.pose, T = a.ctx.T; typed = p.e3 > .02 && p.e3 < .98 ? (p.e3 < .3 ? 1 - p.e3 / .3 : sstep(.45, .95, p.e3)) : damp(typed, 1, 5, dt);
-      const f = Math.sign(a.body.scale.x); h.place(f * 97 * a.k + Math.sin(T * .9) * 3, (-148 + Math.sin(T * 1.5) * 5) * a.k, p.e0, dt, Math.sin(T * .7) * .03); ink.clear();
+      h.place(a.rig.side * 97 * a.k + Math.sin(T * .9) * 3, (-148 + Math.sin(T * 1.5) * 5) * a.k, p.e0, dt, Math.sin(T * .7) * .03); ink.clear();
       let left = typed * L.length; for (const [x0, y0, x1, y1] of L) { const q = clamp(left--); if (q <= 0) break; ink.moveTo(...P(x0, y0)).lineTo(...P(lerp(x0, x1, q), lerp(y0, y1, q))).stroke({ color: GREEN_L, width: 3.6 }); }
       if (typed >= 1) { ink.moveTo(...P(349, 757)).lineTo(...P(350.5, 767)).stroke({ color: GREEN_L, width: 2 }); ink.moveTo(...P(350, 778)).lineTo(...P(351, 789)).stroke({ color: GREEN_L, width: 2 }); }
       const F = a.fx; if (!F) return;
@@ -191,24 +191,27 @@ function becale(a: Actor): Prop {
       const F = a.fx, p = a.pose; if (!F) return; const B = a.at('hF', [847, 688]), C = a.at('hF', [832, 780]), dx = B.x - C.x, dy = B.y - C.y, d = Math.hypot(dx, dy) || 1, x = a.view.x + B.x, y = a.view.y + B.y;
       if (a.state === 'djump' && p.e1 > .25) { em -= dt; while (em <= 0) { em += .012; const s = F.rnd(.18, .5); F.emit({ tex: F.rnd() > -.2 ? shapes().bubble : shapes().puff[1], x, y, vx: dx / d * 420 + F.rnd() * 110 + a.vx * .3, vy: dy / d * 420 + F.rnd() * 110, drag: 3, g: 240, life: F.rnd(.25, .55), s0: s * .8, s1: s * .3, tint: F.rnd() > 0 ? 0xf3e3c3 : AMBER, a0: .9 }); } }
       if (a.state === 'dash') { em -= dt; if (em <= 0) { em = .04; F.emit({ tex: shapes().bubble, x, y, vx: F.rnd() * 60, vy: F.rnd(-120, 0), g: 300, life: .5, s0: F.rnd(.15, .35), tint: AMBER }); } }
-      hic -= dt; if (hic <= 0 && (a.state === 'idle' || a.state === 'flair')) { hic = F.rnd(1.6, 3.6); const m = a.at('head', [798, 652]); for (let i = 0; i < 3; i++) F.emit({ tex: shapes().bubble, x: a.view.x + m.x, y: a.view.y + m.y, vx: a.facing * F.rnd(10, 40), vy: F.rnd(-70, -30), drag: .6, delay: i * .12, life: F.rnd(.8, 1.4), s0: F.rnd(.14, .3) * a.k * 1.4, s1: .1, tint: 0xe9dcc6, a0: .8 }); }
+      hic -= dt; if (hic <= 0 && p.sip < .05 && (a.state === 'idle' || a.state === 'flair')) { hic = F.rnd(1.6, 3.6); const m = a.at('head', [798, 652]); for (let i = 0; i < 3; i++) F.emit({ tex: shapes().bubble, x: a.view.x + m.x, y: a.view.y + m.y, vx: a.facing * F.rnd(10, 40), vy: F.rnd(-70, -30), drag: .6, delay: i * .12, life: F.rnd(.8, 1.4), s0: F.rnd(.14, .3) * a.k * 1.4, s1: .1, tint: 0xe9dcc6, a0: .8 }); }
     },
   };
 }
 
 // ------------------------------------------------------------------ BENMIR
 function benmir(a: Actor): Prop {
-  const f = ATLAS.benmir.frames.kite, sc = ATLAS.benmir.scale, tex = new Texture({ source: a.texture.source, frame: new Rectangle(f.x, f.y, f.w, f.h) }), sp = new Sprite(tex), kite = new Container(), lines = new Graphics();
-  const G: V2 = [1058, 914], c0: V2 = [1165, 598]; sp.scale.set(1 / sc); sp.position.set(f.ox + G[0] - c0[0], f.oy + G[1] - c0[1]); kite.addChild(sp); a.behind.addChild(lines, kite);
-  const X = new Spring(107, 34, 7), Y = new Spring(-316, 44, 9), R = new Spring(0, 60, 9); let first = true, fc = 1;
+  const f = ATLAS.benmir.frames.kite, sc = ATLAS.benmir.scale, tex = new Texture({ source: a.texture.source, frame: new Rectangle(f.x, f.y, f.w, f.h) }), kite = new Container(), lines = new Graphics();
+  const G: V2 = [1058, 914], c0: V2 = [1165, 598], side = [1, -1].map(m => { const s = new Sprite(tex); s.scale.set(m / sc, 1 / sc); s.position.set(m * (f.ox + G[0] - c0[0]), f.oy + G[1] - c0[1]); return s; }); kite.addChild(...side); a.behind.addChild(lines, kite);
+  const X = new Spring(107, 34, 7), Y = new Spring(-316, 44, 9), R = new Spring(0, 60, 9); let first = true, fc = a.facing, was = 1, hx0 = 0, slip = 0;
   return {
     trail: 0xb9ada6, ownDouble: true,
     update(dt) {
       const k = a.k, T = a.ctx.T, p = a.pose; fc = damp(fc, a.facing, 9, dt); const v = a.vx / k;                      // coordinate non specchiate: il kite è nel vento, non sul corpo
       const tx = 96 * fc - v * .16 + 16 * Math.sin(T * .9), ty = -322 - 26 * p.e1 + Math.abs(v) * .012 - (a.vy / k) * .05 + 11 * Math.sin(T * 1.7); if (first) { X.set(tx); Y.set(ty); first = false; }
       X.step(tx, dt); Y.step(ty, dt); R.step(clamp((X.x - 30 * fc) * .0016 + X.v * .0006, -.6, .6), dt); if (p.e1 > .4) Y.kick(-dt * 900);
-      kite.position.set(X.x * k, Y.x * k); const m = fc >= 0 ? 1 : -1; kite.scale.set(k * m * lerp(.7, 1, Math.abs(fc)), k); kite.rotation = R.x + .05 * Math.sin(T * 2.3);
-      const hand = a.rig.handF(.6), hx = hand[0] * a.body.scale.x, hy = hand[1] * k; const at = (q: V2): V2 => { const lx = (q[0] - c0[0]) * kite.scale.x, ly = (q[1] - c0[1]) * k, c = Math.cos(kite.rotation), s = Math.sin(kite.rotation); return [kite.x + lx * c - ly * s, kite.y + lx * s + ly * c]; };
+      // cambiando lato passa sopra la testa e si inclina: i due versi si danno il cambio, non si ribalta
+      const w = sstep(-.45, .45, fc), bank = 1 - Math.abs(fc); side[0].alpha = clamp(w * 2); side[1].alpha = clamp(2 - w * 2); kite.setChildIndex(side[w > .5 ? 0 : 1], 1);
+      kite.position.set(X.x * k, Y.x * k); kite.scale.set(k * (1 - .1 * bank), k * (1 - .06 * bank)); kite.rotation = R.x + .05 * Math.sin(T * 2.3) - .3 * bank * a.facing;
+      const hand = a.rig.handF(.6), hy = hand[1] * k; let hx = hand[0] * a.body.scale.x; if (a.rig.facing !== was) { was = a.rig.facing; slip += hx0 - hx; } slip *= Math.exp(-14 * dt); hx0 = hx += slip;
+      const at = (q: V2): V2 => { const lx = (q[0] - c0[0]) * kite.scale.x * lerp(-1, 1, w), ly = (q[1] - c0[1]) * k, c = Math.cos(kite.rotation), s = Math.sin(kite.rotation); return [kite.x + lx * c - ly * s, kite.y + lx * s + ly * c]; };
       const A = at([1133, 565]), B = at([1166, 590]), C = at([1177, 641]), jx = lerp(kite.x, hx, .42), jy = lerp(kite.y, hy, .42), sag = 5 * k + Math.abs(Math.sin(T * 1.7)) * 4 * k; lines.clear();
       for (const q of [A, B, C]) lines.moveTo(...q).lineTo(jx, jy); lines.stroke({ color: CREAM, width: 1.5 * Math.max(.7, k), alpha: .85 }); lines.moveTo(jx, jy).quadraticCurveTo((jx + hx) / 2 + sag, (jy + hy) / 2 + sag, hx, hy).stroke({ color: CREAM, width: 1.8 * Math.max(.7, k), alpha: .9 });
     },
