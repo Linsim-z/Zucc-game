@@ -2,6 +2,8 @@
 
 **L'Ultimo Piano** (titolo provvisorio) è un roguelite 2D disegnato a inchiostro, gotico e malinconico, nello spirito di *Have a Nice Death*. Il team HRIF è dentro una Torre di uffici dove sono sempre le 17:59: per uscire bisogna salire, un piano e un ascensore alla volta.
 
+**Si gioca qui: <https://linsim-z.github.io/Zucc-game/>**
+
 Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.
 
 ## Cosa c'è già

@@ -12,7 +12,7 @@ Roguelite 2D parodistico ambientato in una Zucchetti gotica e malinconica, in st
 
 - `npm run dev` avvia il gioco; `npm run build` controlla i tipi e crea `dist/`; `npm test` gioca `dist/` da solo in circa dieci secondi (serve Playwright, vedi l'inizio di `tests/run.mjs`).
 - Prima di consegnare una modifica: `npm run build && npm test`, e guarda uno screenshot di quello che hai toccato.
-- La versione da far giocare è un artifact intitolato «L'Ultimo Piano», di chi possiede il repository. Dopo una modifica approvata si rilancia `npm run build` e si aggiorna quello con il contenuto di `dist/`, senza crearne un altro.
+- La versione da far giocare è <https://linsim-z.github.io/Zucc-game/>: `.github/workflows/pages.yml` la pubblica da solo a ogni modifica unita a `main`. Esiste anche un artifact intitolato «L'Ultimo Piano», di chi possiede il repository: si aggiorna con il contenuto di `dist/` solo se viene chiesto, senza crearne un altro.
 - Parametri della pagina: `?scene=hub&id=<personaggio>`, `?skip` (salta il titolo), `?q=0.5` (risoluzione fissa), `?manual` (il tempo avanza solo con `window.__game.tick(1/60)`: per prove e screenshot ripetibili).
 
 ## Come è fatto
