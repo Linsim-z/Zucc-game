@@ -1,0 +1,5 @@
+/* solo woff2 latino: Vite li incorpora nel css, così il gioco non scarica nulla dall'esterno */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-style: normal; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; font-style: italic; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-500-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-style: normal; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Grenze Gotisch'; font-weight: 600; font-style: normal; src: url('@fontsource/grenze-gotisch/files/grenze-gotisch-latin-600-normal.woff2') format('woff2'); }

@@ -1,0 +1,23 @@
+{
+  "comment": "Misure dell'atrio, condivise fra il gioco e tools/art/build_hub.mjs. Pixel di gioco: lo schermo è alto 1080.",
+  "width": 5400,
+  "ground": 880,
+  "layers": {
+    "far":   { "parallax": 0.22, "width": 3160, "scale": 1 },
+    "wall":  { "parallax": 0.58, "width": 4200, "scale": 1.25 },
+    "mid":   { "parallax": 1,    "width": 5400, "scale": 1.5 },
+    "front": { "parallax": 1.32, "width": 6500, "scale": 0.75 }
+  },
+  "props": {
+    "entrance": { "x": 300 }, "clockin": { "x": 690 }, "board": { "x": 1040 }, "desk": { "x": 1600 },
+    "coffee": { "x": 2230 }, "lockers": { "x": 2790 }, "elevator": { "x": 4860 }
+  },
+  "solids": [
+    { "x0": 3270, "x1": 3430, "y0": 752 }, { "x0": 3430, "x1": 3590, "y0": 632 },
+    { "x0": 4600, "x1": 5120, "y0": 856 }, { "x0": 4630, "x1": 5090, "y0": 834 }
+  ],
+  "oneway": [
+    { "x0": 1330, "x1": 1870, "y0": 742 }, { "x0": 2150, "x1": 2310, "y0": 548 }, { "x0": 2560, "x1": 3020, "y0": 576 },
+    { "x0": 3640, "x1": 4240, "y0": 512 }, { "x0": 3840, "x1": 4040, "y0": 330 }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "zucc-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Roguelite 2D parodistico: il team HRIF scala la Torre, un piano (e un ascensore) alla volta.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/run.mjs",
+    "art:characters": "python3 tools/art/build_characters.py",
+    "art:hub": "node tools/art/build_hub.mjs",
+    "art:select": "node tools/art/build_select.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/grenze-gotisch": "^5.3.1",
+    "pixi.js": "^8.24.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
