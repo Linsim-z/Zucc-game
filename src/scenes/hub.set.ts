@@ -35,12 +35,12 @@ export const WALL: Put[] = [
 export const BEHIND: Put[] = [
   { n: 'radiator', x: 620, p: .84 }, { n: 'radiator', x: 4180, p: .84 },
   { n: 'coatstand', x: 842, p: .95, sway: .02 }, { n: 'heap0', x: 1296, p: .96 }, { n: 'pot0', x: 1252, p: .97 }, { n: 'ficus0', x: 1252, y: floorY(.97) - 68, p: .97, sway: .07 },
-  { n: 'cooler', x: 2078, p: .95 }, { n: 'boxes0', x: 2632, y: G - 304, p: .99, k: .9 }, { n: 'heap1', x: 3052, p: .95 }, { n: 'boxes1', x: 3700, p: .95 }, { n: 'trolley', x: 4226, p: .95 },
+  { n: 'cooler', x: 540, p: .95 }, { n: 'boxes0', x: 2632, y: G - 304, p: .99, k: .9 }, { n: 'heap1', x: 3052, p: .95 }, { n: 'boxes1', x: 3700, p: .95 }, { n: 'trolley', x: 4226, p: .95 },
   { n: 'bench', x: 4420, p: .94 }, { n: 'pot1', x: 4588, p: .95 }, { n: 'ficus1', x: 4588, y: floorY(.95) - 66, p: .95, sway: .06 }, { n: 'coatstand', x: 5190, p: .93, f: true, sway: .02 },
 ];
 /** sul piano di gioco: qui le misure contano, i ripiani sono in hub.layout.json */
 export const STAGE: Put[] = [
-  { n: 'entrance', x: X.entrance.x }, { n: 'clockin', x: X.clockin.x }, { n: 'board', x: X.board.x }, { n: 'keyrack', x: X.desk.x }, { n: 'coffee', x: X.coffee.x }, { n: 'lockers', x: X.lockers.x }, { n: 'gymDoor', x: X.gym.x },
+  { n: 'entrance', x: X.entrance.x }, { n: 'clockin', x: X.clockin.x }, { n: 'board', x: X.board.x }, { n: 'keyrack', x: X.desk.x }, { n: 'registry', x: X.registry.x }, { n: 'coffee', x: X.coffee.x }, { n: 'lockers', x: X.lockers.x }, { n: 'gymDoor', x: X.gym.x },
   { n: 'cabinetLow', x: 3350 }, { n: 'cabinetTall', x: 3510 }, { n: 'servers', x: 3940 }, { n: 'railing', x: 3940, y: G - 368 }, { n: 'balcony', x: 3940, y: G - 368 }, { n: 'chandelier', x: 3940, y: 330 }, { n: 'dais', x: X.elevator.x }, { n: 'elevBack', x: X.elevator.x, y: G - 46 }, { n: 'endWall', x: 5290, y: G },
 ];
 /** davanti a chi cammina: roba per terra */

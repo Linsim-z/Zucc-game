@@ -3,13 +3,13 @@ import { clamp, rng } from '../engine/math';
 import type { Btn, Device } from '../engine/input';
 
 /** Colori e caratteri dell'interfaccia: gli stessi della tavola dei personaggi. */
-export const UI = 'Barlow Condensed', GOTH = 'Grenze Gotisch';
+export const UI = 'Barlow Condensed', GOTH = 'Grenze Gotisch', HAND = 'Covered By Your Grace';
 export const COL = { ink: 0x17151a, deep: 0x100f12, coal: 0x2a262d, stone: 0x5b545d, fog: 0x91888a, pale: 0xb3a9a4, cream: 0xdfd2c7, white: 0xf3eadc, gold: 0xd9a85c, wine: 0x5d3339, red: 0xa4483c };
 
 const texts = new Set<Text>(); let textRes = 1;
 export interface TxtOpts { size?: number; font?: string; bold?: boolean; italic?: boolean; color?: number; align?: 'left' | 'center' | 'right'; anchor?: [number, number]; spacing?: number; wrap?: number; lh?: number; shadow?: number }
 export function txt(s: string, o: TxtOpts = {}): Text {
-  const goth = o.font === GOTH, st: TextStyleOptions = { fontFamily: [o.font ?? UI, 'Arial Narrow', 'sans-serif'], fontSize: o.size ?? 30, fontWeight: goth ? '600' : o.bold ? '700' : '500', fontStyle: o.italic ? 'italic' : 'normal', fill: o.color ?? COL.cream, align: o.align ?? 'left', letterSpacing: o.spacing ?? 0, padding: Math.ceil((o.size ?? 30) * .25) };
+  const goth = o.font === GOTH, hand = o.font === HAND, st: TextStyleOptions = { fontFamily: [o.font ?? UI, 'Arial Narrow', 'sans-serif'], fontSize: o.size ?? 30, fontWeight: goth ? '600' : hand ? '400' : o.bold ? '700' : '500', fontStyle: o.italic ? 'italic' : 'normal', fill: o.color ?? COL.cream, align: o.align ?? 'left', letterSpacing: o.spacing ?? 0, padding: Math.ceil((o.size ?? 30) * .25) };
   if (o.wrap) { st.wordWrap = true; st.wordWrapWidth = o.wrap; } if (o.lh) st.lineHeight = o.lh; if (o.shadow) st.dropShadow = { color: 0x0b0a0d, alpha: o.shadow, blur: (o.size ?? 30) * .18, distance: (o.size ?? 30) * .05, angle: Math.PI / 2 };
   const t = new Text({ text: s, style: st, resolution: textRes }); if (o.anchor) t.anchor.set(...o.anchor); texts.add(t); t.once('destroyed', () => texts.delete(t)); return t;
 }

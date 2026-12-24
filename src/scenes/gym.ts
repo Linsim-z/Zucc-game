@@ -12,6 +12,7 @@ import { clamp, damp, ease } from '../engine/math';
 import { HORIZON, Props } from '../fx/diorama';
 import { Dials } from '../ui/dials';
 import { Pause, PauseHint, Voice } from '../ui/pause';
+import { Shelf } from '../ui/shelf';
 import { COL, tip, txt } from '../ui/ui';
 import LAY from './gym.layout.json';
 import { Room, loadRoom } from './gym.room';
@@ -26,7 +27,7 @@ export async function makeGym(o: GymOpts): Promise<Scene> {
 let visited = false;
 
 class Gym implements Scene {
-  readonly name = 'gym'; readonly kit = true; readonly root = new Container(); private cam = new Container(); private hud = new Container(); readonly A: Arena; readonly me: Actor; readonly k: Kit; private room: Room; private lvl: Level; private dials: Dials; private pause: Pause; private menu = new PauseHint(() => this.pause.toggle(true)); private door = new Container(); private pop = 0; private note = txt('', { size: 28, color: COL.pale, shadow: .9, anchor: [1, 1] });
+  readonly name = 'gym'; readonly kit = true; readonly root = new Container(); private cam = new Container(); private hud = new Container(); readonly A: Arena; readonly me: Actor; readonly k: Kit; private room: Room; private lvl: Level; private dials: Dials; private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => this.pause.toggle(true)); private door = new Container(); private pop = 0; private note = txt('', { size: 28, color: COL.pale, shadow: .9, anchor: [1, 1] });
   private acc = 0; private jumpP = false; private dashP = false; private W = 1920; private x = 0; private y = 0; private z = 1; private t = 0; private live = false;
 
   constructor(private o: GymOpts, tex: Texture, props: Props) {
@@ -34,25 +35,25 @@ class Gym implements Scene {
     const top = (s: { x0: number; x1: number; y0: number }): Solid => ({ ...s, y1: s.y0 + 24, oneWay: true }); this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: WIDTH + 500, y0: G, y1: G + 300 }, ...LAY.solids.map(top)] };
     A.join(this.me, this.k, this.lvl); LAY.foes.forEach((x, i) => A.addFoe(new Foe(A, x, i === 1 ? 'fight' : 'still', i + 1))); this.me.setPos(900, G); this.me.onEvent = (e, p) => { const w = this.me.mv.par.weight; if (e === 'step') game.audio.play('step', .55 + w * .6, 0, 1 - w * .3); else if (e === 'land') { this.room.d.gust(this.me.x, 26 * p); game.audio.play('land', .35 + p * .6, 0, 1.15 - w * .45); } else game.audio.play(e as 'jump', .8, 0); };
     this.room = new Room(this.cam, props, this.k, !visited); this.room.d.plane(1).addChild(A.world); this.door.position.set(LAY.door.x, G - 500); this.door.eventMode = 'static'; this.door.cursor = 'pointer'; this.door.on('pointertap', () => this.leave()); this.cam.addChild(this.door); this.root.addChild(this.cam, A.over, this.hud); this.dials = new Dials(this.k);
-    const quit = (f: (id: string) => void) => () => { this.pause.toggle(false); this.live = false; f(o.id); }, voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Cambia personaggio', act: quit(o.onSwitch) }, { label: () => "Torna nell'atrio", act: quit(o.onHub) }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
+    const quit = (f: (id: string) => void) => () => { this.pause.toggle(false); this.live = false; f(o.id); }, voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Registro delle Presenze', act: () => { this.pause.toggle(false); this.shelf.open(); } }, { label: () => 'Cambia personaggio', act: quit(o.onSwitch) }, { label: () => "Torna nell'atrio", act: quit(o.onHub) }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
     this.note.eventMode = 'static'; this.note.cursor = 'pointer'; this.note.on('pointertap', () => this.hurry()); this.hud.addChild(this.menu.c, this.dials.c, this.note, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
   }
-  destroy() { game.audio.setRoom('menu'); this.k.stop(true); this.A.destroy(); this.me.destroy(); this.root.destroy({ children: true }); }
+  destroy() { game.audio.setRoom('menu'); this.shelf.destroy(); this.k.stop(true); this.A.destroy(); this.me.destroy(); this.root.destroy({ children: true }); }
   snapshot() { return { id: this.o.id }; }
   ready() { this.live = visited = true; }
-  get pad() { return this.live && !this.pause.on; }
+  get pad() { return this.live && !this.pause.on && !this.shelf.on; }
   private get near() { return this.live && !this.k.cast && this.me.grounded && this.me.y > G - 60 && Math.abs(this.me.x - LAY.door.x) < 110; }
   private leave() { if (!this.near) return; this.live = false; game.audio.play('pick'); this.o.onHub(this.o.id); }
   /** ricariche veloci, per provare e riprovare la stessa mossa */
   private hurry() { const k = this.k; k.quick = !k.quick; if (k.quick) for (let i = 0; i < 4; i++) k.cds[i] = Math.min(k.cds[i], .3); this.A.sfx('tick'); this.hint(); }
   private hint() { this.note.text = `${game.input.device === 'touch' ? 'Tocca qui' : game.input.device === 'pad' ? 'SELECT' : 'T'}: ricariche ${this.k.quick ? 'veloci' : 'normali'}`; }
-  device() { this.dials.device(); this.room.slides!.device(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.door.removeChildren().forEach(c => c.destroy({ children: true })); this.door.addChild(tip("Torna nell'atrio", game.input.device)); this.hint(); this.place(); }
+  device() { this.shelf.device(); this.dials.device(); this.room.slides!.device(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.door.removeChildren().forEach(c => c.destroy({ children: true })); this.door.addChild(tip("Torna nell'atrio", game.input.device)); this.hint(); this.place(); }
   private place() { const t = game.input.device === 'touch'; this.note.anchor.set(1, t ? 0 : 1); this.note.position.set(this.W - (t ? 200 * game.ui : 40), t ? 40 : VH - 30); this.note.scale.set(game.ui); }
-  layout(W: number) { this.W = W; this.dials.layout(W); this.room.layout(W); this.pause.layout(W); this.menu.layout(W); this.place(); this.x = this.target(); }
+  layout(W: number) { this.W = W; this.shelf.layout(W); this.dials.layout(W); this.room.layout(W); this.pause.layout(W); this.menu.layout(W); this.place(); this.x = this.target(); }
   private target() { const m = this.me, w = this.W; return clamp(m.x + m.facing * 150 + m.vx * .12 - w / 2, 0, WIDTH - w); }
 
   update(dt: number) {
-    const I = game.input, m = this.me, A = this.A, k = this.k; this.t += dt; this.pause.update(dt); if (this.pause.on) return;
+    const I = game.input, m = this.me, A = this.A, k = this.k; this.t += dt; this.pause.update(dt); if (this.pause.on) return; if (this.shelf.on) { this.shelf.update(dt); this.cam.visible = this.A.over.visible = !this.shelf.full; return; }
     if (this.live) { if (I.hit('pause')) { this.pause.toggle(true); I.eat(); return; } if (I.hit('opt')) this.hurry(); if (I.hit('use') && this.near) { I.eat(); this.leave(); return; } BTN.forEach((b, i) => { if (I.hit(b)) k.press(i); }); if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; }
     const cmd: Cmd = this.live ? { x: I.axis, down: I.held('down'), jump: I.held('jump'), jumpP: false, dashP: false } : NO_CMD, sim = A.rate(dt); this.acc += sim;
     while (this.acc >= STEP) { this.acc -= STEP; m.step(STEP, k.step(STEP, { ...cmd, jumpP: this.jumpP, dashP: this.dashP }), this.lvl); A.step(STEP); this.jumpP = this.dashP = false; }

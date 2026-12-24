@@ -13,16 +13,19 @@ export const FLESH = { c: '#8d3a3b', s: '#2c0f17', l: '#e09a86', k: '#14080c', b
 /** pelle di chi sta troppo sotto i neon */
 export const PALE = { c: '#cfc4b6', s: '#6c5c66', l: '#fbf2e2', k: INK, bloom: .28, streak: .04, ang: 90 };
 export const mat = (c, o = {}) => ({ c, s: mix(c, '#130d14', .72), l: mix(c, '#fff3dc', .62), k: INK, bloom: .3, streak: .1, ang: 86, ...o });
-export const leafOf = (seed, area = [-345, -790, 345, 62], o = {}) => new Sheet(area, { scale: 1.3, seed, warp: 2.6, wave: 130, ...o });
+export const leafOf = (seed, area = [-345, -790, 345, 62], o = {}) => new Sheet(area, { scale: 1.5, seed, warp: 2.6, wave: 130, ...o });
 
+/** per le miniature dell'indice: solo la creatura, senza macchie, matita e appunti */
+let plain = false; export const bare = v => { plain = v; };
 /** macchia d'acquerello dietro la creatura, con gli schizzi */
 export function splash(s, x, y, rx, ry, c, { a = .5, n = 26, rough = .13, drops = 26 } = {}) {
+  if (plain) return;
   const q = Array.from({ length: n }, (_, i) => { const t = i / n * 6.283, k = 1 + rough * (noise(Math.cos(t) * 2.1 + s.sd, Math.sin(t) * 2.1) * 1.5 + .5 * noise(Math.cos(t) * 6, Math.sin(t) * 6 + s.sd)); const m = 20, soft = (v, a, b) => v < a + m ? a + m * Math.exp((v - a - m) / m) : v > b - m ? b - m * Math.exp((b - m - v) / m) : v; return [soft(x + Math.cos(t) * rx * k, s.area[0], s.area[2]), soft(y + Math.sin(t) * ry * k, s.area[1], s.area[3])]; }), p = curve(q, true);
   s.wash(p, { c, s: mix(c, '#3a2b33', .5), l: mix(c, '#f6ead2', .6), k: INK }, { a, bloom: .95, edge: .95, sh: .3, streak: 0, size: 1.6 }); s.contour(p, 3, { c: mix(c, '#3a2b33', .5), a: a * .5, gap: .4, twice: 0, thin: .5, fat: 1 });
   for (let i = 0; i < drops; i++) { const t = s.rnd(0, 6.283), k = s.rnd(1.02, 1.34), r = 1 + 7 * Math.pow(s.r(), 4); s.flat(oval(x + Math.cos(t) * rx * k, y + Math.sin(t) * ry * k, r, r * s.rnd(.7, 1), 0, 6.283, 14), mix(c, '#3a2b33', .3), a * s.rnd(.4, 1)); }
 }
 /** linee di costruzione a matita: cerchi, assi, ripensamenti */
-export const pencil = (s, p, w = 1.4, a = .42) => s.pen(p, w, { c: PENCIL, a, tin: .1, tout: .2, wob: .5 });
+export const pencil = (s, p, w = 1.4, a = .42) => plain ? s : s.pen(p, w, { c: PENCIL, a, tin: .1, tout: .2, wob: .5 });
 export function construct(s, x, y, r, { axis = 1 } = {}) { for (let i = 0; i < 2; i++) pencil(s, oval(x + s.rnd(-4, 4), y + s.rnd(-4, 4), r * s.rnd(.97, 1.04), r * s.rnd(.97, 1.04), s.rnd(0, 6), s.rnd(11.4, 12.6), 60), 1.2, .34); if (axis) { pencil(s, [[x - r * 1.25, y + 3], [x, y - 2], [x + r * 1.25, y]], 1.1, .3); pencil(s, [[x + 2, y - r * 1.25], [x - 2, y], [x + 1, y + r * 1.25]], 1.1, .3); } }
 /** ombra a terra fatta di trattini, come si fa a penna */
 export function shade(s, x, w, y = 0, h = 20, a = .85) { const o = oval(x, y, w / 2, h); s.flat(o, '#3b2c33', .16); s.hatch(o, { ang: 6, gap: 4.4, w: 2.2, a, tone: (u, v) => 1.15 * (1 - Math.hypot((u - x) / (w / 2), (v - y) / h)) + .06, bow: 1.4, len: 110 }); }
@@ -54,9 +57,10 @@ export function drip(s, x, y, l, w = 5, c = '#d9cdb8') { const p = curve([[x - w
 
 /** appunto del custode: righe a penna e, volendo, una freccia che parte da `from` e arriva dove serve */
 export function note(s, x, y, text, { size = 33, rot = -2, align = 'center', c = RED, arrow = null, lh = .92 } = {}) {
+  if (plain) return;
   text.split('\n').forEach((t, i) => s.letters(t, x, y + i * size * lh, size, c, { font: HAND, weight: 400, rot, align, jit: .025 })); if (!arrow) return; const q = curve(arrow), e = q[q.length - 1], b = q[Math.max(0, q.length - 4)], a = Math.atan2(e[1] - b[1], e[0] - b[0]); s.pen(q, 2.3, { c, tin: .1, tout: .05 }); for (const o of [2.55, -2.6]) s.pen([e, [e[0] + Math.cos(a + o) * 13, e[1] + Math.sin(a + o) * 13]], 2.3, { c, tin: 0, tout: .4 });
 }
-export const fig = (s, x, y, n) => s.letters('fig. ' + n, x, y, 23, '#5b4a45', { style: 'italic', weight: 600, jit: .02 });
+export const fig = (s, x, y, n) => plain ? s : s.letters('fig. ' + n, x, y, 23, '#5b4a45', { style: 'italic', weight: 600, jit: .02 });
 
 // ------------------------------------------------------------------ pezzi d'interfaccia, disegnati
 /** cartoncino con gli angoli tondi e il filetto grigio */

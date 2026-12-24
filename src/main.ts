@@ -15,7 +15,7 @@ const toGym = (id: string) => { keep(id); return game.go(async () => { const { m
 async function start(saved?: { scene?: string; id?: string }) {
   progress.on = () => bar.style.setProperty('--p', `${8 + 92 * progress.done / Math.max(progress.asked, 20)}%`);
   try { if (localStorage.getItem('up.mute')) game.audio.muted = true; } catch { /* memoria non disponibile */ }
-  await Promise.all(['500 20px "Barlow Condensed"', 'italic 500 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '600 20px "Grenze Gotisch"'].map(f => document.fonts.load(f, 'Aàèéìòù«»').catch(() => [])));
+  await Promise.all(['500 20px "Barlow Condensed"', 'italic 500 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '600 20px "Grenze Gotisch"', '400 20px "Covered By Your Grace"'].map(f => document.fonts.load(f, 'Aàèéìòù«»').catch(() => [])));
   await game.init(document.getElementById('game')!, params); game.input.buildTouch(document.getElementById('pad')!);
   const id = hero(params.get('id') ?? saved?.id ?? kept() ?? 'linsim').id, sc = params.get('scene') ?? saved?.scene;
   if (sc === 'hub') { const { makeHub } = await import('./scenes/hub'); game.mount(await makeHub({ id, onSwitch: toSelect, onGym: toGym })); }

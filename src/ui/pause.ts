@@ -8,11 +8,11 @@ import { COL, GOTH, keycap, slab, txt } from './ui';
 export interface Voice { label: () => string; act: () => void }
 const HELP: [Btn[], string][] = [[['left', 'right'], 'camminare'], [['jump'], 'saltare; di nuovo in aria per il doppio salto'], [['dash'], 'scattare, anche in aria'], [['down', 'jump'], 'scendere da un ripiano'], [['use'], 'parlare, usare, leggere'], [['a1', 'a2', 'a3'], 'le tre abilità, in sala formazione'], [['ult'], 'la super'], [['mute'], 'audio'], [['full'], 'schermo intero']];
 export class Pause {
-  readonly c = new Container(); on = false; private q = 0; private i = 0; private veil = new Sprite(Texture.WHITE); private box = new Container(); private items: Text[] = []; private mark = new Graphics(); private t = 0; private y = 0;
-  constructor(private voices: Voice[]) { this.veil.tint = 0x0b0a0d; this.veil.eventMode = 'static'; this.c.addChild(this.veil, this.box); this.c.visible = false; this.build(); }
+  readonly c = new Container(); on = false; private q = 0; private i = 0; private veil = new Sprite(Texture.WHITE); private box = new Container(); private items: Text[] = []; private mark = new Graphics(); private t = 0; private y = 0; private step = 78;
+  constructor(private voices: Voice[]) { this.step = Math.min(78, 392 / Math.max(1, voices.length - 1)); this.veil.tint = 0x0b0a0d; this.veil.eventMode = 'static'; this.c.addChild(this.veil, this.box); this.c.visible = false; this.build(); }
   build() {
     this.box.removeChildren().forEach(c => c.destroy({ children: true })); this.items = []; this.mark = new Graphics().poly([0, -13, 20, 0, 0, 13, 5, 0]).fill(COL.gold); const w = 1180, h = 640; this.box.addChild(slab(w, h, { fill: COL.ink, alpha: .97, rim: COL.cream, seed: 33, cut: 22 })); const t = txt('Pausa', { font: GOTH, size: 104, color: COL.white }); t.position.set(60, 26); this.box.addChild(t, this.mark);
-    this.voices.forEach((v, i) => { const s = txt(v.label(), { size: 47, bold: true }); s.position.set(96, 196 + i * 78); s.eventMode = 'static'; s.cursor = 'pointer'; s.on('pointerover', () => { this.i = i; }); s.on('pointertap', () => { this.i = i; this.fire(); }); this.box.addChild(s); this.items.push(s); });
+    this.voices.forEach((v, i) => { const s = txt(v.label(), { size: 47, bold: true }); s.position.set(96, 196 + i * this.step); s.eventMode = 'static'; s.cursor = 'pointer'; s.on('pointerover', () => { this.i = i; }); s.on('pointertap', () => { this.i = i; this.fire(); }); this.box.addChild(s); this.items.push(s); });
     const line = new Graphics().poly([0, 0, 3, 220, 0, 470, -2, 220]).fill({ color: COL.stone }); line.position.set(530, 84); this.box.addChild(line); let y = 74; for (const [bs, label] of HELP) { if (game.input.device !== 'keys' && (bs[0] === 'mute' || bs[0] === 'full')) continue; let x = 572; for (const b of bs) { const k = keycap(b, game.input.device, 38); k.position.set(x, y); this.box.addChild(k); x += (k as any).w + 7; } const s = txt(label, { size: 31, color: COL.pale, wrap: w - x - 50, lh: 34 }); s.position.set(x + 10, y); this.box.addChild(s); y += Math.max(58, s.height + 16); }
     this.box.pivot.set(w / 2, h / 2);
   }
@@ -22,7 +22,7 @@ export class Pause {
   update(dt: number) {
     this.t += dt; this.q = clamp(this.q + dt / .18 * (this.on ? 1 : -1)); this.c.visible = this.q > 0; if (!this.c.visible) return; const e = ease.out3(this.q); this.veil.alpha = .66 * this.q; this.box.alpha = this.q; this.box.y = 540 + (1 - e) * 40;
     if (this.on) { const I = game.input, n = this.voices.length; if (I.menu('down')) { this.i = (this.i + 1) % n; game.audio.play('tick', .7); } if (I.menu('up')) { this.i = (this.i + n - 1) % n; game.audio.play('tick', .7); } if (I.hit('pause') || I.hit('back')) this.toggle(false); else if (I.hit('ok')) this.fire(); I.eat(); }
-    this.y = damp(this.y, 224 + this.i * 78, 22, dt); this.mark.position.set(58 + Math.sin(this.t * 5) * 3, this.y); this.items.forEach((s, i) => { s.style.fill = i === this.i ? COL.gold : COL.cream; });
+    this.y = damp(this.y, 224 + this.i * this.step, 22, dt); this.mark.position.set(58 + Math.sin(this.t * 5) * 3, this.y); this.items.forEach((s, i) => { s.style.fill = i === this.i ? COL.gold : COL.cream; });
   }
 }
 

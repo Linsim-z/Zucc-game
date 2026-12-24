@@ -10,6 +10,7 @@ import { Fx, shapes } from '../fx/fx';
 import { Lamps } from '../fx/lamps';
 import { Pause, PauseHint, Voice } from '../ui/pause';
 import { PostIt, Todo } from '../ui/postit';
+import { Shelf } from '../ui/shelf';
 import { Sign } from '../ui/sign';
 import { Card, Talk } from '../ui/talk';
 import { COL, tip } from '../ui/ui';
@@ -39,14 +40,14 @@ class Hub implements Scene {
   private storm = new Storm(); private motes = new Motes(1920, 900, 60); private flames: Flames[] = []; private fx = new Fx(); private lamps: Lamps; private leds = new Graphics(); private ledT = 0; private prayer = 0;
   private elev = new Container(); private doorL: Sprite; private doorR: Sprite; private needle = new Graphics(); private floorQ = 0; private doorQ = 0; private elevGlow: Sprite; private elevShake = 0;
   private npc = new Container(); private head = new Container(); private face = new Graphics(); private mood: 'saver' | 'calm' | 'talk' | 'grump' = 'saver'; private awake = 0; private blink = 2; private bx = 0; private by = -70; private bvx = 26; private bvy = 19; private grumpT = 0;
-  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private sign = new Sign(T.ascensore.titolo, T.ascensore.righe); private todo: PostIt; private pause: Pause; private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
+  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private sign = new Sign(T.ascensore.titolo, T.ascensore.righe); private todo: PostIt; private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
   private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: ((dt: number) => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private focus: number | null = null; private inside = false; private tint = [1, 1, 1];
 
   constructor(private o: HubOpts, props: Props, face: Texture) {
     const d = this.d = atrium(props), mid = this.mid = d.plane(1);
     this.cam.addChild(d.back, d.near, this.motes.c, d.front, this.tags); this.root.addChild(this.cam, this.veil, this.hud);
     this.lamps = new Lamps(d, LAMPS, G, 5);
-    const fire = (pts: number[][], x: number, y: number, k: number) => { const f = new Flames(pts.map(([a, b]) => [x + a, y + b]), k); mid.addChild(f.c); this.flames.push(f); }; fire(GEN.candles, SRV, G, 1); fire(GEN.chandelier, SRV, 330, .9); this.leds.position.set(SRV, G); mid.addChild(this.leds, halo(X.coffee.x - 14, G - 230, 150, 0xe8a052, .3), halo(SRV, G - 40, 260, 0xf0a452, .2, .5));
+    const fire = (pts: number[][], x: number, y: number, k: number) => { const f = new Flames(pts.map(([a, b]) => [x + a, y + b]), k); mid.addChild(f.c); this.flames.push(f); }; fire(GEN.candles, SRV, G, 1); fire(GEN.chandelier, SRV, 330, .9); fire(GEN.standFlame, X.registry.x, G, 1.05); this.leds.position.set(SRV, G); mid.addChild(this.leds, halo(X.coffee.x - 14, G - 230, 150, 0xe8a052, .3), halo(SRV, G - 40, 260, 0xf0a452, .2, .5), halo(X.registry.x - 20, G - 270, 190, 0xf0b060, .26, .8));
     // ascensore
     const at = (n: string, x: number, y: number) => props.sprite(n, x, y); this.elevGlow = halo(ELX, EY - 190, 330, 0xffcf8a, .16); this.doorL = at('elevDoor', ELX, EY); this.doorR = at('elevDoor', ELX, EY); this.doorR.scale.x *= -1; const mask = new Graphics().poly(GEN.arch.map((v, i) => v + (i % 2 ? EY : ELX))).fill(0xffffff), doors = new Container(); doors.addChild(this.doorL, this.doorR); doors.mask = mask;
     this.needle.poly([-4.5, 0, 0, -56, 4.5, 0]).fill(COL.red).circle(0, 0, 7).fill(COL.ink); this.needle.position.set(ELX, EY - 430); this.elev.addChild(mask, doors, at('elevFrame', ELX, EY), this.needle, this.elevGlow, ...ELEV_LAMPS.map(v => halo(ELX + v, EY - 102, 120, 0xffc777, .5)));
@@ -60,25 +61,26 @@ class Hub implements Scene {
     this.spot('portone', X.entrance.x, 130, G - 268, say('portone', .7, () => game.audio.play('no'))); this.spot('timbratrice', X.clockin.x, 90, G - 450, say('timbratrice', 1.7, () => { game.audio.play('stamp', .7); game.shake(.2); this.fx.dust(X.clockin.x, G - 160, 0, 4, .8); })); this.spot('bacheca', X.board.x, 140, G - 440, say('bacheca', 1, () => game.audio.play('paper')));
     this.spot('portineria', X.desk.x, 230, G - 440, () => this.chat()); this.spot('caffe', X.coffee.x, 100, G - 370, say('caffe', 1.3, () => { game.audio.play('coffee'); this.boost = 12; })); this.spot('armadietti', X.lockers.x, 230, G - 345, () => { this.live = false; game.audio.play('pick'); this.o.onSwitch(this.o.id); });
     this.spot('formazione', X.gym.x, 95, G - 440, () => { this.mark('formazione'); this.live = false; game.audio.play('pick'); this.o.onGym(this.o.id); });
-    this.spot('server', 3940, 190, G - 390, say('server', .6, () => { this.prayer = 3; game.audio.play('ding', .35, 0, .5); })); this.spot('ascensore', ELX, 150, EY - 300, () => this.ride());
+    this.spot('registro', X.registry.x, 90, G - 372, () => this.read()); this.spot('server', 3940, 190, G - 390, say('server', .6, () => { this.prayer = 3; game.audio.play('ding', .35, 0, .5); })); this.spot('ascensore', ELX, 150, EY - 300, () => this.ride());
     // interfaccia
-    const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ cammina: ['left', 'right'], salta: ['jump'], doppio: ['jump', 'jump'], scatta: ['dash'], scendi: ['down', 'jump'], parla: ['use'], formazione: ['use'], ascensore: ['use'] } as Record<string, Btn[]>)[id] }));
-    this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done); const voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Cambia personaggio', act: () => { this.pause.toggle(false); this.live = false; this.o.onSwitch(this.o.id); } }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
+    const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ cammina: ['left', 'right'], salta: ['jump'], doppio: ['jump', 'jump'], scatta: ['dash'], scendi: ['down', 'jump'], parla: ['use'], formazione: ['use'], registro: ['use'], ascensore: ['use'] } as Record<string, Btn[]>)[id] }));
+    this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done); const voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Registro delle Presenze', act: () => { this.pause.toggle(false); this.read(); } }, { label: () => 'Cambia personaggio', act: () => { this.pause.toggle(false); this.live = false; this.o.onSwitch(this.o.id); } }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
     this.veil.tint = 0x0d0c0f; this.veil.alpha = 0; this.hud.addChild(this.card.c, this.todo.c, this.menu.c, this.sign.c, this.talk.c, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
   }
   private spot(id: Spot['id'], x: number, r: number, y: number, use: () => void) { const c = new Container(), key = new Container(); c.position.set(x, y); c.addChild(key); c.visible = false; c.eventMode = 'static'; c.cursor = 'pointer'; const s: Spot = { id, x, r, y, use, pop: 0, c, key }; c.on('pointertap', () => { if (this.near === s && this.free) s.use(); }); this.spots.push(s); }
-  destroy() { game.audio.setRoom('menu'); this.fx.clear(); this.me.destroy(); this.root.destroy({ children: true }); }
+  destroy() { game.audio.setRoom('menu'); this.shelf.destroy(); this.fx.clear(); this.me.destroy(); this.root.destroy({ children: true }); }
   snapshot() { return { id: this.o.id }; }
-  ready() { this.live = true; if (!visited) { visited = true; this.card.show(T.cartello[0], T.cartello[1]); } }
+  ready() { this.live = true; this.shelf.warm(); if (!visited) { visited = true; this.card.show(T.cartello[0], T.cartello[1]); } }
   device() {
     for (const s of this.spots) { s.key.removeChildren().forEach(c => c.destroy({ children: true })); s.key.addChild(tip(T.prompt[s.id], game.input.device)); this.tags.addChild(s.c); }
-    this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W);
+    this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.shelf.device();
   }
-  layout(W: number) { this.W = W; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.sign.layout(W); this.todo.layout(); this.pause.layout(W); this.menu.layout(W); this.x = this.target(); }
+  layout(W: number) { this.W = W; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.sign.layout(W); this.todo.layout(); this.pause.layout(W); this.shelf.layout(W); this.menu.layout(W); this.x = this.target(); }
 
   // ------------------------------------------------------------------ azioni
   get pad() { return this.free; }
-  private get free() { return this.live && !this.talk.on && !this.script && !this.pause.on; }
+  private get free() { return this.live && !this.talk.on && !this.script && !this.pause.on && !this.shelf.on; }
+  private read() { if (this.shelf.on) return; this.mark('registro'); this.shelf.open(); }
   private mark(id: string) { if (done.has(id)) return; this.todo.check(id); try { localStorage.setItem('up.todo', [...done].join()); } catch { /* memoria non disponibile */ } }
   private speak(name: string, lines: string[], voice: number, end?: () => void) { this.zoomTo = 1.06; this.talk.say(name, lines, () => { this.zoomTo = 1; this.focus = null; end?.(); }, voice); }
   private chat() {
@@ -109,7 +111,7 @@ class Hub implements Scene {
   // ------------------------------------------------------------------ ciclo
   private target() { const m = this.me, w = this.W; if (this.focus !== null) return clamp(lerp(this.focus, m.x, .25) - w / 2, 0, LAY.width - w); return clamp(m.x + m.facing * 110 + m.vx * .16 - w / 2, 0, LAY.width - w); }
   update(dt: number) {
-    this.t += dt; const I = game.input, m = this.me, t = this.t; this.pause.update(dt); if (this.pause.on) { this.todo.update(0); return; } this.talk.update(dt);
+    this.t += dt; const I = game.input, m = this.me, t = this.t; this.pause.update(dt); if (this.pause.on) { this.todo.update(0); return; } if (this.shelf.on) { this.shelf.update(dt); this.cam.visible = !this.shelf.full; return; } this.talk.update(dt);
     for (const w of [...this.tweens]) { w.t += dt; w.f(clamp(w.t / w.T)); if (w.t >= w.T) { this.tweens.splice(this.tweens.indexOf(w), 1); w.ok(); } }
     if (this.free) { if (I.hit('pause')) { this.pause.toggle(true); I.eat(); return; } if (I.hit('use') && this.near && m.grounded) { const s = this.near; I.eat(); if (s.id !== 'ascensore' && Math.abs(s.x - m.x) > 26 && s.id !== 'portineria') m.face(Math.sign(s.x - m.x)); s.use(); } }
     // personaggio: passo fisso, disegno interpolato

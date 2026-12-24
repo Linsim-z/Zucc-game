@@ -28,6 +28,8 @@ export function loadTexture(url: string, opts: { mip?: boolean; repeat?: boolean
   }
   return p;
 }
+/** libera un'immagine grande che non serve più (le pagine lontane del registro) */
+export function dropTexture(url: string) { const p = cache.get(url); cache.delete(url); p?.then(t => t.destroy(true)).catch(() => {}); }
 
 const atlasFiles = import.meta.glob<AtlasDef>('../characters/atlas/*.json', { eager: true, import: 'default' });
 export const ATLAS: Record<string, AtlasDef> = Object.fromEntries(Object.entries(atlasFiles).map(([k, v]) => [k.split('/').pop()!.replace('.json', ''), v]));
