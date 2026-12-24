@@ -1,64 +1,59 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { Actor, Cmd, Level, NO_CMD, Solid } from '../characters/actor';
 import { Scene, VH, game } from '../engine/app';
-import { characterTexture, loadTexture } from '../engine/assets';
+import { characterTexture } from '../engine/assets';
 import type { Btn } from '../engine/input';
 import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
-import { Flames, Motes, Rain, Storm, cone, halo } from '../fx/ambient';
+import { Flames, Motes, Storm, cone, halo } from '../fx/ambient';
+import { Diorama, Props, floorY } from '../fx/diorama';
 import { Fx, shapes } from '../fx/fx';
 import { Pause, PauseHint, Voice } from '../ui/pause';
 import { PostIt, Todo } from '../ui/postit';
 import { Sign } from '../ui/sign';
 import { Card, Talk } from '../ui/talk';
-import { COL, spr, tip } from '../ui/ui';
+import { COL, tip } from '../ui/ui';
 import GEN from './hub.generated.json';
 import LAY from './hub.layout.json';
+import { Life } from './hub.life';
+import { BEHIND, FAR, FRONT, GLOWS, LAMPS, NEAR, SHADES, STAGE, WALL } from './hub.set';
 import { T } from './hub.text';
 
-/** ATRIO DELLA TORRE: il luogo da cui si parte. In fondo a destra c'è l'ascensore per il piano 1. */
-const G = LAY.ground, X = LAY.props, EY = G - 46, ELX = X.elevator.x, DESK = G - 138, STEP = 1 / 120;
-type SprName = keyof typeof GEN.sprites;
-const LAYERS = { far: 2, wall: 3, mid: 4, front: 3 } as const;
-const WINDOWS = [340, 940, 3260, 3860], ROSE = [2050, 352];
+/**
+ * ATRIO DELLA TORRE: il luogo da cui si parte. In fondo a destra c'è l'ascensore per il piano 1.
+ * Che cosa sta dove è in hub.set.ts, che cosa si muove da solo in hub.life.ts, le parole in hub.text.ts.
+ */
+const G = LAY.ground, X = LAY.props, EY = G - 46, ELX = X.elevator.x, DESK = G - 138, SRV = 3940, STEP = 1 / 120, ELEV_LAMPS = [-180, 180];
 interface Spot { id: keyof typeof T.prompt; x: number; r: number; y: number; use: () => void; pop: number; c: Container; key: Container }
 
 interface HubOpts { id: string; onSwitch: (id: string) => void; onGym: (id: string) => void }
 export async function makeHub(o: HubOpts): Promise<Scene> {
-  const list = Object.entries(LAYERS).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `${n}-${i}`)), names = Object.keys(GEN.sprites) as SprName[];
-  const tex = Object.fromEntries(await Promise.all([...list, ...names].map(async n => [n, await loadTexture(`./assets/hub/${n}.webp`)] as const))) as Record<string, Texture>;
-  return new Hub(o, tex, await characterTexture(o.id));
+  const [props, face] = await Promise.all([Props.load('hub', GEN), characterTexture(o.id)]); return new Hub(o, props, face);
 }
 
 const seen = { portineria: 0, timbratrice: 0, bacheca: 0, caffe: 0, server: 0, portone: 0 } as Record<string, number>; let met = false, visited = false; const done = new Set<string>();
 try { for (const k of (localStorage.getItem('up.todo') ?? '').split(',')) if (k) done.add(k); } catch { /* memoria non disponibile */ }
 
 class Hub implements Scene {
-  readonly name = 'hub'; readonly root = new Container(); private cam = new Container(); private far = new Container(); private wall = new Container(); private mid = new Container(); private front = new Container(); private hud = new Container();
-  private rain = new Rain(2600, 1080, 1); private storm = new Storm(); private flash = new Sprite(Texture.WHITE); private motes = new Motes(1920, 900, 54); private flames: Flames; private fx = new Fx(); private lights: { s: Sprite; k: Sprite; a: number; seed: number; bad: boolean }[] = []; private wins: Sprite[] = []; private leds = new Graphics(); private ledT = 0; private prayer = 0; private handM: Sprite; private handH: Sprite;
+  readonly name = 'hub'; readonly root = new Container(); private cam = new Container(); private tags = new Container(); private hud = new Container(); private d: Diorama; private mid: Container; private life: Life;
+  private storm = new Storm(); private motes = new Motes(1920, 900, 60); private flames: Flames[] = []; private fx = new Fx(); private lights: { c: Container; s: Sprite; k: Sprite; p: Sprite; w: Sprite; x: number; len: number; a: number; r: number; v: number; seed: number; bad: boolean }[] = []; private leds = new Graphics(); private ledT = 0; private prayer = 0;
   private elev = new Container(); private doorL: Sprite; private doorR: Sprite; private needle = new Graphics(); private floorQ = 0; private doorQ = 0; private elevGlow: Sprite; private elevShake = 0;
   private npc = new Container(); private head = new Container(); private face = new Graphics(); private mood: 'saver' | 'calm' | 'talk' | 'grump' = 'saver'; private awake = 0; private blink = 2; private bx = 0; private by = -70; private bvx = 26; private bvy = 19; private grumpT = 0;
   readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private sign = new Sign(T.ascensore.titolo, T.ascensore.righe); private todo: PostIt; private pause: Pause; private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
-  private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: ((dt: number) => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private clockT = 0; private tickN = 0; private focus: number | null = null; private inside = false; private tint = [1, 1, 1];
+  private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: ((dt: number) => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private focus: number | null = null; private inside = false; private tint = [1, 1, 1];
 
-  constructor(private o: HubOpts, private tex: Record<string, Texture>, face: Texture) {
-    const layer = (n: keyof typeof LAYERS, c: Container) => { const k = 1 / LAY.layers[n].scale; let x = 0; for (let i = 0; i < LAYERS[n]; i++) { const s = spr(tex[`${n}-${i}`], k); s.x = x; x += tex[`${n}-${i}`].width * k; c.addChild(s); } };
-    layer('far', this.far); layer('wall', this.wall); layer('mid', this.mid); layer('front', this.front);
-    this.flash.tint = 0xfff6e6; this.flash.blendMode = 'add'; this.flash.alpha = 0; this.flash.height = VH + 300;
-    this.cam.addChild(this.far, this.rain.c, this.flash, this.wall, this.mid, this.motes.c, this.front); this.root.addChild(this.cam, this.veil, this.hud);
-    // parete: soffitto oltre il bordo, finestre che respirano, orologio fermo
-    this.wall.addChildAt(new Graphics().rect(-10, -700, LAY.layers.wall.width + 20, 702).fill(0x1a171d), 0); this.front.addChildAt(new Graphics().rect(-10, -700, LAY.layers.front.width + 20, 690).fill(0x0d0c0f), 0); this.mid.addChild(new Graphics().rect(-10, VH - 2, LAY.width + 20, 400).fill(0x0e0e10));
-    for (const x of WINDOWS) { const h = halo(x, 470, 390, 0xcfd3e6, .1, 1.15); this.wins.push(h); this.wall.addChild(h); } const rh = halo(ROSE[0], ROSE[1], 330, 0xe6c79a, .12); this.wins.push(rh);
-    this.handH = this.sprite('hand-h', ROSE[0], ROSE[1]); this.handM = this.sprite('hand-m', ROSE[0], ROSE[1]); this.handH.rotation = 179.5 * Math.PI / 180; this.wall.addChild(rh, this.handH, this.handM, new Graphics().circle(ROSE[0], ROSE[1], 11).fill(COL.gold).circle(ROSE[0], ROSE[1], 5).fill(COL.ink));
-    // luci
-    GEN.lamps.forEach(([x, y], i) => { const k = cone(x, y + 34, 430, G - y + 10, 0xf6d69c, .2), s = halo(x, y + 36, 120, 0xffdc9c, .6), p = halo(x, G + 6, 250, 0xf6d69c, .16, .16); this.mid.addChild(k, p, s); this.lights.push({ s, k, a: 1, seed: i * 7.3, bad: i === 5 }); });
-    this.flames = new Flames(GEN.flames, 1); this.mid.addChild(this.leds, this.flames.c, halo(X.coffee.x - 14, G - 230, 150, 0xe8a052, .3));
+  constructor(private o: HubOpts, props: Props, face: Texture) {
+    // i fogli, dal fondo al primo piano; fra uno e l'altro c'è aria, sempre più chiara verso il fondo
+    const d = this.d = new Diorama(props).put(FAR).put(WALL).put(BEHIND).put(STAGE).put(NEAR).put(FRONT).ground('floor', 'under', floorY(.8)), mid = this.mid = d.plane(1); this.air();
+    this.cam.addChild(d.back, d.near, this.motes.c, d.front, this.tags); this.root.addChild(this.cam, this.veil, this.hud);
+    LAMPS.forEach(([x, y], i) => this.hang(x, y, i));
+    const fire = (pts: number[][], x: number, y: number, k: number) => { const f = new Flames(pts.map(([a, b]) => [x + a, y + b]), k); mid.addChild(f.c); this.flames.push(f); }; fire(GEN.candles, SRV, G, 1); fire(GEN.chandelier, SRV, 330, .9); this.leds.position.set(SRV, G); mid.addChild(this.leds, halo(X.coffee.x - 14, G - 230, 150, 0xe8a052, .3), halo(SRV, G - 40, 260, 0xf0a452, .2, .5));
     // ascensore
-    this.elevGlow = halo(ELX, EY - 190, 330, 0xffcf8a, .16); this.doorL = this.sprite('elev-door', ELX, EY); this.doorR = this.sprite('elev-door', ELX, EY); this.doorR.scale.x *= -1; const mask = new Graphics().poly(GEN.arch.map((v, i) => v + (i % 2 ? EY : ELX))).fill(0xffffff), doors = new Container(); doors.addChild(this.doorL, this.doorR); doors.mask = mask;
-    this.needle.poly([-4.5, 0, 0, -56, 4.5, 0]).fill(COL.red).circle(0, 0, 7).fill(COL.ink); this.needle.position.set(ELX, EY - 430); this.elev.addChild(mask, doors, this.sprite('elev-frame', ELX, EY), this.needle, this.elevGlow);
+    const at = (n: string, x: number, y: number) => props.sprite(n, x, y); this.elevGlow = halo(ELX, EY - 190, 330, 0xffcf8a, .16); this.doorL = at('elevDoor', ELX, EY); this.doorR = at('elevDoor', ELX, EY); this.doorR.scale.x *= -1; const mask = new Graphics().poly(GEN.arch.map((v, i) => v + (i % 2 ? EY : ELX))).fill(0xffffff), doors = new Container(); doors.addChild(this.doorL, this.doorR); doors.mask = mask;
+    this.needle.poly([-4.5, 0, 0, -56, 4.5, 0]).fill(COL.red).circle(0, 0, 7).fill(COL.ink); this.needle.position.set(ELX, EY - 430); this.elev.addChild(mask, doors, at('elevFrame', ELX, EY), this.needle, this.elevGlow, ...ELEV_LAMPS.map(v => halo(ELX + v, EY - 102, 120, 0xffc777, .5)));
     // portineria
-    this.npc.position.set(X.desk.x, DESK + 18); const body = this.sprite('npc-body', 0, 0); this.head.position.set(0, -94); this.head.addChild(halo(0, -70, 130, 0xb9d98a, .16), this.sprite('npc-head', 0, 0), this.face); this.npc.addChild(body, this.head);
+    this.npc.position.set(X.desk.x, DESK + 18); this.head.position.set(0, -94); this.head.addChild(halo(0, -70, 130, 0xb9d98a, .16), at('npcHead', 0, 0), this.face); this.npc.addChild(at('npcBody', 0, 0), this.head);
     this.me = new Actor(o.id, face, this.fx); this.me.setPos(X.entrance.x + 170, G); this.me.onEvent = (e, p) => this.sound(e, p);
-    this.mid.addChild(this.elev, this.npc, this.sprite('desk', X.desk.x, G), this.sprite('desk-top', X.desk.x, DESK), this.fx.back, this.me.view, this.fx.front);
+    mid.addChild(this.elev, this.npc, at('desk', X.desk.x, G), at('deskTop', X.desk.x, DESK), this.fx.back, this.me.view, this.fx.front); this.life = new Life(d, this.fx, mid);
     const s = (v: { x0: number; x1: number; y0: number }, oneWay = false): Solid => ({ ...v, y1: oneWay ? v.y0 + 24 : G + 300, oneWay }); this.lvl = { left: 96, right: LAY.width - 150, solids: [{ x0: -500, x1: LAY.width + 500, y0: G, y1: G + 400 }, ...LAY.solids.map(v => s(v)), ...LAY.oneway.map(v => s(v, true))] };
     // interazioni
     const say = (id: keyof typeof seen, voice: number, extra?: () => void) => () => { const d = (T as any)[id] as { nome: string; righe: string[][] }; const n = seen[id]++; extra?.(); this.speak(d.nome, d.righe[n % d.righe.length], voice); };
@@ -71,16 +66,28 @@ class Hub implements Scene {
     this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done); const voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Cambia personaggio', act: () => { this.pause.toggle(false); this.live = false; this.o.onSwitch(this.o.id); } }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
     this.veil.tint = 0x0d0c0f; this.veil.alpha = 0; this.hud.addChild(this.card.c, this.todo.c, this.menu.c, this.sign.c, this.talk.c, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
   }
-  private sprite(n: SprName, x: number, y: number) { const d = GEN.sprites[n], s = new Sprite(this.tex[n]); s.anchor.set(d.ax / d.w, d.ay / d.h); s.scale.set(1 / d.scale); s.position.set(x, y); return s; }
+  /** aria fra i fogli: chiara e fredda in fondo, quasi niente da vicino. È lei che stacca un piano dall'altro */
+  private air() {
+    const d = this.d; d.veil(.15, 60, 1020, 0xa4a9bd, [[0, .06], [.75, .36], [1, .36]]); d.mist(.2, 420, 460, 0xc3c8d8, .34, 5); d.veil(.35, 60, 1020, 0xa4a9bd, [[0, .04], [.8, .3], [1, .3]]); d.mist(.36, 520, 380, 0xc9cbd6, .3, -8);
+    d.veil(.45, 160, 920, 0x9a9fb4, [[0, 0], [.75, .22], [1, .22]]); d.veil(.65, 380, 480, 0x8f93a8, [[0, 0], [1, .5]]); d.mist(.66, 560, 300, 0xb9bccb, .34, 11); d.mist(.975, 640, 260, 0xb7b3c4, .2, -14); d.mist(1.2, 800, 190, 0x9b97a8, .12, 20);
+    // la luce: in alto si perde nel buio, in basso ogni zona ha la sua
+    d.veil(.861, -330, 700, 0x0b0a10, [[0, .96], [.45, .86], [.7, .42], [1, 0]]); const mix = d.plane(.862, .9), put = (s: Sprite, x: number, r: number) => { mix.addChild(s); d.watch(s, x, .9, r * 1.1); };
+    for (const [x, y, r, a, k] of SHADES) { const s = halo(x * .9, y, r, 0x0b0a10, a, k); s.blendMode = 'normal'; put(s, x, r * k); } for (const [x, y, r, c, a, k] of GLOWS) put(halo(x * .9, y, r, c, a, k), x, r);
+  }
+  /** lampada appesa: il filo sale oltre il soffitto, la luce dondola con lei */
+  private hang(x: number, y: number, i: number) {
+    const c = new Container(), len = 900 + y, k = cone(0, len + 2, 520, G - y + 6, 0xf6cf92, .34), s = halo(0, len + 4, 128, 0xffdc9c, .85), p = halo(x, G + 10, 290, 0xf6d69c, .34, .15), w = halo(x * .8, 544 + (y + 50 - 544) * .8, 360, 0xf0c081, .3); c.position.set(x, -900);
+    c.addChild(new Graphics().rect(-1.4, 0, 2.8, len - 100).fill(0x141116).rect(.4, 0, .9, len - 100).fill({ color: 0x9a8d92, alpha: .5 }), this.d.props.sprite('lamp', 0, len - 108), k, s); this.d.plane(.8005, .8).addChild(w); this.mid.addChild(p, c); this.lights.push({ c, s, k, p, w, x, len, a: 1, r: 0, v: 0, seed: i * 7.3, bad: i === 5 });
+  }
   private spot(id: Spot['id'], x: number, r: number, y: number, use: () => void) { const c = new Container(), key = new Container(); c.position.set(x, y); c.addChild(key); c.visible = false; c.eventMode = 'static'; c.cursor = 'pointer'; const s: Spot = { id, x, r, y, use, pop: 0, c, key }; c.on('pointertap', () => { if (this.near === s && this.free) s.use(); }); this.spots.push(s); }
   destroy() { game.audio.setRoom('menu'); this.fx.clear(); this.me.destroy(); this.root.destroy({ children: true }); }
   snapshot() { return { id: this.o.id }; }
   ready() { this.live = true; if (!visited) { visited = true; this.card.show(T.cartello[0], T.cartello[1]); } }
   device() {
-    for (const s of this.spots) { s.key.removeChildren().forEach(c => c.destroy({ children: true })); s.key.addChild(tip(T.prompt[s.id], game.input.device)); if (this.mid.children.includes(this.fx.front)) this.mid.addChild(s.c); }
+    for (const s of this.spots) { s.key.removeChildren().forEach(c => c.destroy({ children: true })); s.key.addChild(tip(T.prompt[s.id], game.input.device)); this.tags.addChild(s.c); }
     this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W);
   }
-  layout(W: number) { this.W = W; this.rain.size(W + 40, VH + 260); this.flash.width = W + 40; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.sign.layout(W); this.todo.layout(); this.pause.layout(W); this.menu.layout(W); this.x = this.target(); }
+  layout(W: number) { this.W = W; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.sign.layout(W); this.todo.layout(); this.pause.layout(W); this.menu.layout(W); this.x = this.target(); }
 
   // ------------------------------------------------------------------ azioni
   get pad() { return this.free; }
@@ -92,8 +99,8 @@ class Hub implements Scene {
   }
   private sound(e: string, p: number) {
     const x = (this.me.x - this.x - this.W / 2) / this.W * 1.6, w = this.me.mv.par.weight, A = game.audio;
-    if (e === 'step') A.play('step', .55 + w * .6, x, 1 - w * .3); else if (e === 'land') { A.play('land', .35 + p * .6, x, 1.15 - w * .45); if (w > .8) game.shake(.18 + p * .28); else if (p > .9) game.shake(.14); if (this.me.ground?.y0 === DESK && Math.abs(this.me.x - X.desk.x - 152) < 60) this.bell(); } else A.play(e as 'jump', .8, x);
-    if (e === 'jump') this.mark('salta'); if (e === 'djump') this.mark('doppio'); if (e === 'dash') this.mark('scatta');
+    if (e === 'step') A.play('step', .55 + w * .6, x, 1 - w * .3); else if (e === 'land') { this.d.gust(this.me.x, 26 * p); A.play('land', .35 + p * .6, x, 1.15 - w * .45); if (w > .8) game.shake(.18 + p * .28); else if (p > .9) game.shake(.14); if (this.me.ground?.y0 === DESK && Math.abs(this.me.x - X.desk.x - 152) < 60) this.bell(); } else A.play(e as 'jump', .8, x);
+    if (e === 'jump') this.mark('salta'); if (e === 'djump') this.mark('doppio'); if (e === 'dash') { this.mark('scatta'); this.d.gust(this.me.x, 18, 200); }
   }
   private bell() { game.audio.play('ding', .6, 0, 1.5); this.mood = 'grump'; this.grumpT = 2.4; }
 
@@ -122,25 +129,24 @@ class Hub implements Scene {
     if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; if (!this.free) this.jumpP = this.dashP = false; const cmd: Cmd = this.script ? this.script(dt) : this.free ? { x: I.axis, down: I.held('down'), jump: I.held('jump'), jumpP: false, dashP: false } : NO_CMD; if (this.free) this.boost = Math.max(0, this.boost - dt); m.boost = this.boost > 0 ? 1.34 : 1;
     this.acc += dt; const x0 = m.x; while (this.acc >= STEP) { this.acc -= STEP; const g = m.ground; m.step(STEP, { ...cmd, jumpP: this.jumpP, dashP: this.dashP }, this.lvl); if (this.jumpP && g?.oneWay && !m.ground && m.vy > 0) this.mark('scendi'); this.jumpP = this.dashP = false; } this.walked += Math.abs(m.x - x0); if (this.walked > 420) this.mark('cammina');
     if (this.dim === 0) m.view.pivot.y = 0; m.animate(dt, this.acc / STEP); if (this.boost > 0 && Math.abs(m.vx) > 200) { this.trail -= dt; if (this.trail <= 0) { this.trail = .06; this.fx.ghost(m, 0xe0a04e, .22, .26); } } this.fx.update(dt);
-    // telecamera
-    const tx = this.target(); this.x = damp(this.x, tx, this.focus !== null ? 3 : 5, dt); const high = this.talk.on ? Math.min(0, this.talk.top - 34 - m.y) : clamp((430 - m.y) * .75, 0, 210); this.y = damp(this.y, high, 4, dt); this.zoom = damp(this.zoom, this.zoomTo, 3.2, dt); const z = this.zoom, fy = 760, fx = this.focus !== null ? clamp(lerp(this.focus, m.x, .25) - this.x, this.W * .2, this.W * .8) : this.W / 2; this.cam.scale.set(z); this.cam.position.set(fx * (1 - z), fy * (1 - z)); const L = LAY.layers, px = Math.round(this.x * 4) / 4;
-    this.far.position.set(-px * L.far.parallax, this.y * .22); this.wall.position.set(-px * L.wall.parallax, this.y * .7); this.mid.position.set(-px, this.y); this.front.position.set(-px * L.front.parallax, Math.max(0, this.y) * 1.25); this.rain.c.position.set(-20, -130); this.flash.position.set(-20, -130);
+    // telecamera: segue, sale con chi salta in alto e, quando si parla, viene avanti davvero (i fogli vicini crescono di più)
+    this.x = damp(this.x, this.target(), this.focus !== null ? 3 : 5, dt); const high = this.talk.on ? Math.min(0, this.talk.top - 34 - m.y) : clamp((430 - m.y) * .75, 0, 210); this.y = damp(this.y, high, 4, dt); this.zoom = damp(this.zoom, this.zoomTo, 3.2, dt);
+    const z = this.zoom, w = this.W / 2, C = Math.round((this.x + w) * 4) / 4, up = this.y - (z - 1) * 190; this.d.update(dt, C, up, this.W, z, m); this.tags.scale.set(z); this.tags.position.copyFrom(this.mid.position);
     this.world(dt, t); this.lightMe(dt); this.portineria(dt, t); this.prompts(dt); this.card.update(dt); this.sign.update(dt); if (this.live) this.todo.update(dt);
   }
   private world(dt: number, t: number) {
-    this.rain.update(dt, this.x * LAY.layers.far.parallax); this.storm.update(dt); const v = this.storm.v; this.flash.alpha = v * .42; this.flames.update(dt); this.motes.update(dt, this.x); this.wins.forEach((h, i) => { h.alpha = (i === 4 ? .13 : .1) + .015 * noise1(t * .4, i) + v * .4; });
-    for (const l of this.lights) { const n = l.bad ? (noise1(t * 9, 3) > .1 && noise1(t * 1.3, 5) > -.35 ? 1 : .12) : .94 + .06 * noise1(t * 3, l.seed); l.a = damp(l.a, n, 30, dt); l.s.alpha = .6 * l.a; l.k.alpha = .2 * l.a; }
-    // l'orologio prova a scattare alle 18:00, e ogni volta ci ripensa
-    this.clockT += dt; const c = this.clockT % 4, up = c < .12 ? c / .12 : c < .5 ? 1 + .12 * Math.sin(c * 70) * (.5 - c) : c < .8 ? 1 - ease.in3((c - .5) / .3) : .06 * Math.sin((c - .8) * 40) * Math.exp(-(c - .8) * 9); this.handM.rotation = (354 + 4.6 * up) * Math.PI / 180; const n = Math.floor(this.clockT / 4); if (n !== this.tickN) { this.tickN = n; const d = Math.abs(this.x + this.W / 2 - 2900) / 1700; if (d < 1) game.audio.play('clock', 1.6 * (1 - d)); }
-    this.ledT -= dt; this.prayer = Math.max(0, this.prayer - dt); if (this.ledT <= 0) { this.ledT = this.prayer > 0 ? .05 : .13; this.leds.clear(); GEN.leds.forEach(([x, y], i) => { const w = this.prayer > 0, on = w ? Math.sin(t * 9 - (x - 3800) * .03 - y * .02) > 0 : Math.random() < .72; if (on) this.leds.rect(x, y, 5, 4).fill(w ? 0xffc46b : i % 9 === 0 ? 0xf39a3c : i % 5 === 0 ? 0x7fc9c8 : 0xc6d58e); }); }
-    this.steamT -= dt; if (this.steamT <= 0) { this.steamT = .34; this.fx.emit({ tex: shapes().puff[Math.floor(Math.random() * 3)], x: X.coffee.x - 14 + Math.random() * 8 - 4, y: G - 98, vx: Math.random() * 10 - 5, vy: -34, drag: .4, life: 1.5, r: Math.random() * 6, vr: .5, s0: .07, s1: .26, a0: .3, a1: 0, hold: .1, tint: 0xe6d6c4, back: true }); }
-    this.paperT -= dt; if (this.paperT <= 0) { this.paperT = 5 + Math.random() * 6; this.sheet(3150 + Math.random() * 1200); if (Math.random() < .4) this.sheet(1300 + Math.random() * 900); }
+    this.storm.update(dt); this.flames.forEach(f => f.update(dt)); this.motes.update(dt, this.x); const m = this.me; this.life.update(dt, { C: this.x + this.W / 2, W: this.W, me: { x: m.x, y: m.y, vx: m.vx, ground: m.grounded }, bolt: this.storm.v });
+    for (const l of this.lights) {
+      const n = l.bad ? (noise1(t * 9, 3) > .1 && noise1(t * 1.3, 5) > -.35 ? 1 : .12) : .94 + .06 * noise1(t * 3, l.seed); l.a = damp(l.a, n, 30, dt); l.s.alpha = .85 * l.a; l.k.alpha = .34 * l.a; l.p.alpha = .34 * l.a; l.w.alpha = .3 * l.a;
+      if (m.y < 660 && Math.abs(m.x - l.x) < 90) l.v += m.vx * dt * .0004; l.v += (-7 * l.r - .55 * l.v) * dt; l.r += l.v * dt; l.c.rotation = l.r + .004 * noise1(t * .5, l.seed); l.p.x = l.x - Math.sin(l.c.rotation) * (l.len + 300);
+    }
+    this.ledT -= dt; this.prayer = Math.max(0, this.prayer - dt); if (this.ledT <= 0) { this.ledT = this.prayer > 0 ? .05 : .13; this.leds.clear(); GEN.leds.forEach(([x, y], i) => { const w = this.prayer > 0, on = w ? Math.sin(t * 9 - x * .03 - y * .02) > 0 : Math.random() < .72; if (on) this.leds.rect(x, y, 5, 4).fill(w ? 0xffc46b : i % 9 === 0 ? 0xf39a3c : i % 5 === 0 ? 0x7fc9c8 : 0xc6d58e); }); }
+    this.steamT -= dt; if (this.steamT <= 0) { this.steamT = .34; this.fx.emit({ tex: shapes().puff[Math.floor(Math.random() * 3)], x: X.coffee.x - 14 + Math.random() * 8 - 4, y: G - 104, vx: Math.random() * 10 - 5, vy: -34, drag: .4, life: 1.5, r: Math.random() * 6, vr: .5, s0: .07, s1: .26, a0: .3, a1: 0, hold: .1, tint: 0xe6d6c4, back: true }); }
+    this.paperT -= dt; if (this.paperT <= 0) { this.paperT = 5 + Math.random() * 6; this.life.leaflet(3150 + Math.random() * 1200, 60 + Math.random() * 120); }
     const s = this.elevShake; this.elev.x = s * noise1(t * 22, 1) * 2.2; if (this.inside) this.me.view.x += this.elev.x; this.doorL.x = ELX - 121 * this.doorQ; this.doorR.x = ELX + 121 * this.doorQ; this.elevGlow.alpha = .14 + .1 * this.doorQ + .02 * noise1(t * 2, 9); this.needle.rotation = -Math.PI / 2 + (lerp(0, 1, this.floorQ) + .5) / 9 * Math.PI + .02 * Math.sin(t * 9) * (.3 + s);
   }
-  /** un foglio che si stacca dall'archivio e scende dondolando */
-  private sheet(x: number) { const s = new Sprite(shapes().page), y0 = 60 + Math.random() * 120, sd = Math.random() * 9, y1 = G - 4; s.anchor.set(.5); s.tint = 0xcfc4b8; this.fx.timed(s, 7, q => { const u = Math.min(1, q * 1.25), y = lerp(y0, y1, u), sw = Math.sin(u * 13 + sd) * (1 - u); s.position.set(x + sw * 110 + u * 60, y); s.rotation = u < 1 ? sw * .9 : 1.45; s.scale.set(.36 * (u < 1 ? .55 + .45 * Math.abs(Math.cos(u * 13 + sd)) : 1), u < 1 ? .36 : .14); s.alpha = clamp(q * 12) * clamp((1 - q) * 6); }); }
   private lightMe(dt: number) {
-    const m = this.me; let w = 0; for (const [i, [x]] of GEN.lamps.entries()) w = Math.max(w, clamp(1 - Math.abs(m.x - x) / 260) * this.lights[i].a); w = Math.max(w, clamp(1 - Math.abs(m.x - ELX) / 230) * .8); const f = this.storm.v * .25, d = 1 - this.dim * .22, k = [lerp(.93, 1.07, w) + f, lerp(.93, 1.01, w) + f, lerp(.98, .93, w) + f]; const u = m.rig.uniforms.uAmb; for (let i = 0; i < 3; i++) { this.tint[i] = damp(this.tint[i], k[i] * d, 8, dt); u[i] = this.tint[i]; }
+    const m = this.me; let w = 0; for (const l of this.lights) w = Math.max(w, clamp(1 - Math.abs(m.x - l.x) / 260) * l.a); w = Math.max(w, clamp(1 - Math.abs(m.x - ELX) / 230) * .8); const f = this.storm.v * .25, d = 1 - this.dim * .22, k = [lerp(.93, 1.07, w) + f, lerp(.93, 1.01, w) + f, lerp(.98, .93, w) + f]; const u = m.rig.uniforms.uAmb; for (let i = 0; i < 3; i++) { this.tint[i] = damp(this.tint[i], k[i] * d, 8, dt); u[i] = this.tint[i]; }
   }
   // ------------------------------------------------------------------ la portineria ha un monitor al posto della testa
   private portineria(dt: number, t: number) {

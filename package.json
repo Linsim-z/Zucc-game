@@ -12,7 +12,7 @@
     "test": "node tests/run.mjs",
     "balance": "node tests/balance.mjs",
     "art:characters": "python3 tools/art/build_characters.py",
-    "art:hub": "node tools/art/build_hub.mjs",
+    "art:hub": "node tools/art/build_atrium.mjs",
     "art:gym": "node tools/art/build_gym.mjs",
     "art:skills": "node tools/art/build_skills.mjs",
     "art:select": "node tools/art/build_select.mjs"

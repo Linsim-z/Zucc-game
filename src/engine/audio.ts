@@ -6,7 +6,9 @@ import { clamp, lerp } from './math';
  */
 export type Sfx = 'step' | 'jump' | 'djump' | 'dash' | 'land' | 'turn' | 'tick' | 'pick' | 'stamp' | 'ding' | 'doors' | 'doorsEnd' | 'blip' | 'coffee' | 'thunder' | 'paper' | 'clock' | 'lift' | 'no'
   // abilità
-  | 'punch' | 'cut' | 'ball' | 'zap' | 'palm' | 'flip' | 'fwoosh' | 'chime' | 'clink' | 'thud' | 'holo' | 'squeak' | 'super' | 'ready' | 'readyBig' | 'whoosh' | 'bell' | 'gong' | 'boom' | 'pop' | 'hic' | 'shout' | 'inhale' | 'hush' | 'glass' | 'crowd' | 'key' | 'snap' | 'chain' | 'saw' | 'drum' | 'clap' | 'tock' | 'rewind' | 'call' | 'rip' | 'drone' | 'zip';
+  | 'punch' | 'cut' | 'ball' | 'zap' | 'palm' | 'flip' | 'fwoosh' | 'chime' | 'clink' | 'thud' | 'holo' | 'squeak' | 'super' | 'ready' | 'readyBig' | 'whoosh' | 'bell' | 'gong' | 'boom' | 'pop' | 'hic' | 'shout' | 'inhale' | 'hush' | 'glass' | 'crowd' | 'key' | 'snap' | 'chain' | 'saw' | 'drum' | 'clap' | 'tock' | 'rewind' | 'call' | 'rip' | 'drone' | 'zip'
+  // la vita dell'atrio
+  | 'drip' | 'flap';
 /** equilibrio fra i suoni, misurato: chi si muove resta sopra la musica, i colpi non saturano */
 const MIX: Partial<Record<Sfx, number>> = { step: 1.15, jump: 1.6, djump: 1.7, dash: 1.1, turn: 1.6, pick: 1.2, stamp: .8, doors: 2.6, lift: 2.6, blip: 1.4, coffee: 1.6, thunder: 1.7, clock: 1.6, ding: .85 };
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -132,6 +134,8 @@ export class Sound {
       case 'rewind': this.osc('sawtooth', 240, t, .42, this.env(t, .05, .1 * v, .36, to), 1500); this.hiss(t, .4, .26 * v, 'bandpass', 700, 4200, to, .16, 1.6); break;
       case 'call': [76, 81, 76, 81].forEach((n, i) => this.osc('sine', midi(n), t + i * .12, .16, this.env(t + i * .12, .006, .16 * v, .14, to))); break;
       case 'drone': this.osc('sawtooth', 55 * p, t, 1.4, this.env(t, .3, .12 * v, 1, to), 82 * p); this.osc('sine', 110 * p, t, 1.4, this.env(t, .3, .16 * v, 1, to), 165 * p); break;
+      case 'drip': this.osc('sine', 620 * r * p, t, .07, this.env(t, .001, .16 * v, .07, to), 1480 * p); this.osc('sine', 1240 * r * p, t + .05, .05, this.env(t + .05, .001, .05 * v, .05, to), 2100); break;
+      case 'flap': for (let i = 0; i < 6; i++) this.hiss(t + i * .072, .05, .3 * v * (1 - i * .12), 'bandpass', 900 * r, 420, to, .012, .8); break;
       case 'no': this.osc('triangle', 170, t, .12, this.env(t, .003, .2 * v, .11, to), 130); this.osc('triangle', 150, t + .11, .16, this.env(t + .11, .003, .2 * v, .15, to), 110); break;
     }
   }
