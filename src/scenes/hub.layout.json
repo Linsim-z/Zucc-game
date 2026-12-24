@@ -1,5 +1,5 @@
 {
-  "comment": "Misure dell'atrio, condivise fra il gioco e tools/art/build_hub.mjs. Pixel di gioco: lo schermo è alto 1080.",
+  "comment": "Misure dell'atrio, condivise fra il gioco e chi disegna (tools/art/build_atrium.mjs). Pixel di gioco: lo schermo è alto 1080.",
   "width": 5400,
   "ground": 880,
   "layers": {

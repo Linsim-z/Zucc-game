@@ -6,29 +6,30 @@ import { Scene, VH, game } from '../engine/app';
 import { ATLAS, characterTexture, loadTexture } from '../engine/assets';
 import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
 import type { Btn } from '../engine/input';
-import { Flames, Motes, Rain, Storm, halo } from '../fx/ambient';
+import { Flames, Motes, Storm, halo } from '../fx/ambient';
+import { Diorama, Props } from '../fx/diorama';
 import { Fx } from '../fx/fx';
 import { Rig } from '../rig/rig';
 import { COL, GOTH, gradTex, keycap, slab, spr, txt } from '../ui/ui';
 import { dialFace } from '../ui/dials';
 import { Demo, reels } from './demo';
+import { Dusk } from './select.life';
+import { ARCH, DATA, FLOOR, PLINTH, loggia } from './select.set';
 
-/** SALA DI SELEZIONE: prima il titolo sulla Torre, poi il piedistallo con chi timbra oggi. */
-const BTN: Btn[] = ['a1', 'a2', 'a3', 'ult'], FLOOR = 812, K = 2.08, PLINTH = 806, N = ROSTER.length;
-const CANDLES = [[-262, 14], [-236, 38], [-286, 72], [-314, 92], [252, 28], [276, 52], [302, 84]].map(([x, y]) => [x, PLINTH + y]);
-const SHAFT = [[956, 823], [958, 769], [960, 716], [962, 662], [963, 608], [964, 554], [964, 500], [964, 447]];
+/** SALA DI SELEZIONE: prima il titolo, con la Torre fuori dalla finestra; poi la telecamera arretra e c'è una pedana con chi timbra oggi. */
+const BTN: Btn[] = ['a1', 'a2', 'a3', 'ult'], K = 2.08, N = ROSTER.length;
 const lvl = { solids: [{ x0: -1e5, x1: 1e5, y0: FLOOR, y1: 2000 }], left: -1e5, right: 1e5 };
 
 export async function makeSelect(o: { title?: boolean; id?: string; onPick: (id: string) => void }): Promise<Scene> {
-  const [sky, h0, h1, plinth, niche, nicheOn, mask, tv] = await Promise.all(['sky', 'hall-0', 'hall-1', 'plinth', 'niche', 'niche-on', 'niche-mask', 'tv'].map(n => loadTexture(`./assets/select/${n}.webp`))); const chars = await Promise.all(ROSTER.map(h => characterTexture(h.id)));
-  return new SelectScene(o, { sky, h0, h1, plinth, niche, nicheOn, mask, tv }, chars);
+  const [props, tv, mask, chars] = await Promise.all([Props.load('select', DATA), loadTexture('./assets/select/tv.webp'), loadTexture('./assets/select/nicheMask.webp'), Promise.all(ROSTER.map(h => characterTexture(h.id)))]);
+  return new SelectScene(o, { props, tv, mask }, chars);
 }
-type Tex = Record<'sky' | 'h0' | 'h1' | 'plinth' | 'niche' | 'nicheOn' | 'mask' | 'tv', Texture>;
+interface Art { props: Props; tv: Texture; mask: Texture }
 
 class SelectScene implements Scene {
   readonly name = 'select'; readonly root = new Container();
-  private sky = new Container(); private hall = new Container(); private stand = new Container(); private panel = new Container(); private row = new Container(); private title = new Container(); private head = new Container(); private corner = new Container();
-  private rain = new Rain(1000, 800, .9); private flames = new Flames(CANDLES, 1.35); private motes = new Motes(1200, 800, 46); private storm = new Storm(); private flash: Sprite; private lift = new Container(); private beam: Graphics; private shade: Sprite;
+  private d: Diorama; private ray: Sprite; private life: Dusk; private stand = new Container(); private corners = new Container(); private panel = new Container(); private row = new Container(); private title = new Container(); private head = new Container(); private corner = new Container();
+  private flames = new Flames(DATA.wicks.map(([x, y, k]) => [x, PLINTH + y, k]), 1.2); private motes = new Motes(1200, 800, 46); private storm = new Storm(); private shade: Sprite; private dark: Sprite; private lookY = 0; private lookYTo = 0;
   private fx = new Fx(); private spot = new Container(); private cache = new Map<string, Actor>(); private actor: Actor | null = null; private demo: Demo; private flare = halo(0, 560, 520, COL.gold, 0);
   private i: number; private s: number; private phase: 'title' | 'select' | 'done'; private W = 1920; private t = 0; private acc = 0; private look = 0; private lookTo = 0; private stageX = 960; private px = 0; private open = false;
   private nameT = txt('', { size: 136, bold: true, color: COL.white, shadow: .7 }); private roleT = txt('', { size: 43, italic: true }); private quoteT = txt('', { size: 35, italic: true, color: COL.pale, lh: 40 }); private rule = new Graphics(); private stats: { g: Graphics; v: number; to: number; w: number }[] = []; private swap = 1; private plate = new Container(); private press!: Text; private pressC = new Container();
@@ -37,18 +38,17 @@ class SelectScene implements Scene {
   /** le quattro abilità: un quadrante per ciascuna; quella che si vede nel monitor prende il posto della citazione */
   private dials: { c: Container; g: Graphics; ic: Graphics; key: Container; hv: number }[] = []; private kits: Awaited<ReturnType<typeof reels>> | null = null; private about = new Container(); private abName = txt('', { size: 38, bold: true }); private abCd = txt('', { size: 30, bold: true, color: COL.gold, anchor: [1, 0] }); private abText = txt('', { size: 29, color: COL.cream, wrap: 600, lh: 34 }); private mix = 0; private seg = -1; private room = 146; private dead = false;
 
-  constructor(private o: { title?: boolean; id?: string; onPick: (id: string) => void }, private tex: Tex, private chars: Texture[]) {
+  constructor(private o: { title?: boolean; id?: string; onPick: (id: string) => void }, private art: Art, private chars: Texture[]) {
     this.i = Math.max(0, ROSTER.findIndex(h => h.id === (o.id ?? 'linsim'))); this.phase = o.title ? 'title' : 'select'; this.s = o.title ? 0 : 1; const r = this.root;
-    // fuori: cielo, torre, pioggia, cabina che sale e scende
-    const sk = spr(tex.sky, 1 / 1.25); this.flash = new Sprite(Texture.WHITE); this.flash.width = 1500; this.flash.height = 900; this.flash.tint = 0xfff6e6; this.flash.alpha = 0; this.flash.blendMode = 'add'; this.lift.addChild(halo(0, 0, 34, 0xffc873, .9), new Graphics().rect(-5, -9, 10, 15).fill(0xffe2a6)); this.sky.addChild(sk, this.lift, this.flash); this.rain.c.position.set(-500, 20);
-    const a = spr(tex.h0, 1 / 1.25), b = spr(tex.h1, 1 / 1.25); b.x = 2048 / 1.25; this.hall.addChild(a, b);
-    this.beam = new Graphics().poly([-430, 0, 430, 0, 900, 274, -900, 274]).fill({ color: 0xf3e6d2, alpha: .07 }); this.beam.y = PLINTH; this.beam.blendMode = 'add'; const pl = spr(tex.plinth, 1 / 1.5); pl.position.set(-380, PLINTH - 60);
-    this.stand.addChild(this.beam, this.flare, pl, this.fx.back, this.spot, this.fx.front, this.flames.c); this.shade = spr(gradTex([[0, 'rgba(19,17,22,0)'], [.3, 'rgba(19,17,22,.55)'], [1, 'rgba(19,17,22,.82)']], true));
-    r.addChild(this.sky, this.rain.c, this.hall, this.shade, this.stand, this.motes.c, this.panel, this.row, this.plate, this.head, this.corner, this.title, this.stamp);
+    // tutto quello che ha una distanza sta nel diorama; pedana, chi ci sta sopra e candele sono il suo piano di gioco
+    const { d, ray } = loggia(art.props); this.d = d; this.ray = ray; this.life = new Dusk(d); this.stand.addChild(this.flare, this.fx.back, this.spot, this.fx.front, this.flames.c); d.plane(1).addChild(this.stand); this.shade = spr(gradTex([[0, 'rgba(19,17,22,0)'], [.3, 'rgba(19,17,22,.5)'], [1, 'rgba(19,17,22,.74)']], true));
+    // sagome fuori fuoco negli angoli: chi guarda sta nascosto lì dietro
+    const P = art.props; this.corners.addChild(P.sprite('fgPlant', 0, 0, 1), P.sprite('fgChair', 0, 0, 1)); this.dark = spr(gradTex([[0, 'rgba(13,12,15,0)'], [.5, 'rgba(13,12,15,.5)'], [1, 'rgba(13,12,15,.86)']])); this.dark.height = 420; this.dark.y = VH - 420;
+    d.plane(.9001, 0).addChild(this.dark); r.addChild(d.back, d.near, this.shade, this.motes.c, this.corners, this.panel, this.row, this.plate, this.head, this.corner, this.title, this.stamp);
     // targa sul piedistallo
     this.plate.position.set(0, 850); this.plate.eventMode = 'static'; this.plate.cursor = 'pointer'; this.plate.on('pointertap', () => this.confirm());
     // pannello
-    this.demo = new Demo(tex.tv); this.panel.addChild(this.nameT, this.roleT, this.rule, this.quoteT, this.demo.c); for (const [label] of STATS) { const t = txt(label, { size: 27, color: COL.pale }), g = new Graphics(); this.panel.addChild(t, g); this.stats.push({ g, v: 0, to: 0, w: 300 }); (g as any).label = t; }
+    this.demo = new Demo(art.tv); this.panel.addChild(this.nameT, this.roleT, this.rule, this.quoteT, this.demo.c); for (const [label] of STATS) { const t = txt(label, { size: 27, color: COL.pale }), g = new Graphics(); this.panel.addChild(t, g); this.stats.push({ g, v: 0, to: 0, w: 300 }); (g as any).label = t; }
     this.abText.y = 45; this.about.y = 284; this.about.addChild(this.abName, this.abCd, this.abText); this.panel.addChild(this.about);
     for (let i = 0; i < 4; i++) {
       const c = new Container(), r = i === 3 ? 44 : 38, ic = new Graphics(), g = new Graphics(), key = new Container(), d = { c, g, ic, key, hv: 0 }; ic.scale.set(r / 40 * .72); c.addChild(dialFace(r), ic, g, key); c.alpha = 0; c.eventMode = 'static'; c.cursor = 'pointer';
@@ -59,23 +59,23 @@ class SelectScene implements Scene {
     game.app.canvas.addEventListener('pointermove', this.onMove);
     if (this.s === 1) this.drop();
   }
-  private onMove = (e: PointerEvent) => { this.lookTo = clamp((game.toView(e.clientX, e.clientY).x / this.W - .5) * 2, -1, 1); };
-  destroy() { this.dead = true; game.app.canvas.removeEventListener('pointermove', this.onMove); this.demo.destroy(); this.fx.clear(); for (const a of this.cache.values()) a.destroy(); for (const c of this.cells) c.face.texture.destroy(true); this.root.destroy({ children: true }); }
+  private onMove = (e: PointerEvent) => { const v = game.toView(e.clientX, e.clientY); this.lookTo = clamp((v.x / this.W - .5) * 2, -1, 1); this.lookYTo = clamp((v.y / VH - .5) * 2, -1, 1); };
+  destroy() { this.dead = true; game.app.canvas.removeEventListener('pointermove', this.onMove); this.demo.destroy(); this.fx.clear(); for (const a of this.cache.values()) a.destroy(); for (const c of this.cells) c.face.texture.destroy(true); this.root.destroy({ children: true }); this.art.props.free(); }
   snapshot() { return { id: ROSTER[this.i].id }; }
   ready() { this.open = true; }
 
   // ------------------------------------------------------------------ costruzione
   private portraits() {
     ROSTER.forEach((h, i) => {
-      const rig = new Rig(this.chars[i], ATLAS[h.id], RIGS[h.id]); rig.boil = 0; rig.solve(rig.rest, 0); const A = ATLAS[h.id], f = A.frames.head, [dx, dy, z] = PORTRAIT[h.id] ?? [0, 0, 1], hw = f.w / A.scale, hx = f.ox + hw / 2, hy = f.oy, k = Math.min(.8, 112 / hw) * z, c = new Container(), m = spr(this.tex.mask, .5); rig.mesh.scale.set(k); rig.mesh.position.set(68 - hx * k + dx, 44 - hy * k + dy); c.addChild(rig.mesh, m); rig.mesh.mask = m;
+      const rig = new Rig(this.chars[i], ATLAS[h.id], RIGS[h.id]); rig.boil = 0; rig.solve(rig.rest, 0); const A = ATLAS[h.id], f = A.frames.head, [dx, dy, z] = PORTRAIT[h.id] ?? [0, 0, 1], hw = f.w / A.scale, hx = f.ox + hw / 2, hy = f.oy, k = Math.min(.8, 112 / hw) * z, c = new Container(), m = spr(this.art.mask, .5); rig.mesh.scale.set(k); rig.mesh.position.set(68 - hx * k + dx, 44 - hy * k + dy); c.addChild(rig.mesh, m); rig.mesh.mask = m;
       const rt = RenderTexture.create({ width: 136, height: 188, resolution: 2, antialias: true }); game.app.renderer.render({ container: c, target: rt, clear: true }); rig.mesh.mask = null; c.destroy({ children: true });
-      const cell = new Container(), off = spr(this.tex.niche, .5, .5, 1), on = spr(this.tex.nicheOn, .5, .5, 1), face = spr(rt, 1, .5, 1), name = txt(h.name, { size: 25, bold: true, anchor: [.5, 0], shadow: .9 }); name.position.set(0, -12); cell.addChild(off, on, face, name); cell.eventMode = 'static'; cell.cursor = 'pointer';
+      const cell = new Container(), off = this.art.props.sprite('niche', 0, 0), on = this.art.props.sprite('nicheOn', 0, 0), face = spr(rt, 1, .5, 1), name = txt(h.name, { size: 25, bold: true, anchor: [.5, 0], shadow: .9 }); name.position.set(0, -12); cell.addChild(off, on, face, name); cell.eventMode = 'static'; cell.cursor = 'pointer';
       cell.on('pointertap', () => { if (this.phase === 'title') return this.enter(); if (i === this.i) this.confirm(); else this.pick(i); }); cell.on('pointerover', () => { this.hover = i; }); cell.on('pointerout', () => { if (this.hover === i) this.hover = -1; }); this.row.addChild(cell); this.cells.push({ c: cell, off, on, face, name, k: 0 });
     }); this.row.addChild(this.capL, this.capR);
   }
   private buildTitle() {
-    const a = txt("L'Ultimo Piano", { font: GOTH, size: 212, color: COL.white, anchor: [.5, .5], shadow: .95 }), veil = spr(gradTex([[0, 'rgba(13,12,15,0)'], [.45, 'rgba(13,12,15,.78)'], [1, 'rgba(13,12,15,.96)']])); veil.position.set(-1400, -210); veil.width = 2800; veil.height = 660;
-    const sub = txt('Sono le 17:59. Per uscire bisogna salire.', { size: 44, italic: true, anchor: [.5, .5], shadow: .9 }), note = txt('Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.', { size: 27, color: COL.fog, anchor: [.5, .5] }); sub.y = 128; note.y = 388; this.pressC.y = 298; this.title.addChild(veil, a, sub, note, this.pressC); this.title.eventMode = 'static'; this.title.cursor = 'pointer'; this.title.hitArea = { contains: () => this.phase === 'title' }; this.title.on('pointertap', () => this.enter());
+    const a = txt("L'Ultimo Piano", { font: GOTH, size: 212, color: COL.white, anchor: [.5, .5], shadow: .95 }), veil = halo(0, 30, 1000, 0x0f0d13, .74, .28); veil.blendMode = 'normal';
+    const sub = txt('Sono le 17:59. Per uscire bisogna salire.', { size: 44, italic: true, anchor: [.5, .5], shadow: .9 }), note = txt('Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.', { size: 27, color: COL.pale, anchor: [.5, .5], shadow: .8 }); sub.y = 128; note.y = 388; this.pressC.y = 298; this.title.addChild(veil, a, sub, note, this.pressC); this.title.eventMode = 'static'; this.title.cursor = 'pointer'; this.title.hitArea = { contains: () => this.phase === 'title' }; this.title.on('pointertap', () => this.enter());
     const t = txt("L'Ultimo Piano", { font: GOTH, size: 62, color: COL.white, shadow: .9 }), q = txt('Chi timbra oggi?', { size: 34, italic: true, color: COL.pale, shadow: .9 }); q.position.set(4, 66); this.head.addChild(t, q); this.head.position.set(46, 26);
     const snd = new Container(), ful = new Container(); snd.addChild(this.sound); snd.eventMode = ful.eventMode = 'static'; snd.cursor = ful.cursor = 'pointer'; const f = new Graphics(); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) f.moveTo(x * 17, y * 6).lineTo(x * 17, y * 15).lineTo(x * 7, y * 15); f.stroke({ color: COL.pale, width: 4 }); ful.addChild(f); snd.x = -128; ful.x = -56; snd.y = ful.y = 56; for (const b of [snd, ful]) b.hitArea = { contains: (x: number, y: number) => Math.abs(x) < 34 && Math.abs(y) < 34 }; snd.on('pointertap', () => { game.audio.unlock(); game.toggleMute(); }); ful.on('pointertap', () => game.fullscreen()); this.corner.addChild(snd, ful);
   }
@@ -97,11 +97,11 @@ class SelectScene implements Scene {
     const top = 852 - 316 * k - (1 - k) * 60, col = Math.min(w, 560) / 3, y = top - 63, step = Math.min(116, (w - 60) / 3.6); this.demo.c.scale.set(k); this.demo.c.position.set(0, top);
     this.dials.forEach((d, i) => { d.c.position.set(46 + i * step + (i === 3 ? 8 : 0), y - (i === 3 ? 4 : 0)); d.c.hitArea = new Rectangle(-step / 2, -54, step, 108); }); this.stats.forEach((s, i) => { const l = (s.g as any).label as Text; l.position.set(i * col, y - 111); s.g.position.set(i * col, y - 70); s.w = col - 26; });
     this.room = y - 50 - 284 + up; this.abText.style.wordWrapWidth = w; this.abCd.position.set(w, 5); this.fit();
-    this.shade.position.set(this.px + 470, 0); this.shade.width = W - this.px - 470; this.shade.height = VH; const gap = Math.min(124, (W - 200) / N); this.row.position.set(W / 2, 1052); this.cells.forEach((c, i) => { c.c.x = (i - (N - 1) / 2) * gap; }); this.capL.position.set(-(N / 2) * gap - 38, -118); this.capR.position.set((N / 2) * gap + 38, -118); this.corner.position.set(W, 0); this.head.scale.set(W < 1640 ? .8 : 1); this.motes.size(W, 820); this.stamp.position.set(this.px, 560); this.title.position.set(W / 2, 640);
+    this.shade.position.set(this.px + 470, 0); this.shade.width = W - this.px - 470; this.shade.height = VH; const gap = Math.min(124, (W - 200) / N); this.row.position.set(W / 2, 1052); this.cells.forEach((c, i) => { c.c.x = (i - (N - 1) / 2) * gap; }); this.capL.position.set(-(N / 2) * gap - 38, -118); this.capR.position.set((N / 2) * gap + 38, -118); this.corner.position.set(W, 0); this.head.scale.set(W < 1640 ? .8 : 1); this.motes.size(W, 820); this.life.size(W); this.dark.width = W; { const [a, b] = this.corners.children; a.position.set(-26, VH + 34); b.position.set(W + 30, VH + 150); } this.stamp.position.set(this.px, 560); this.title.position.set(W / 2, 640);
   }
 
   // ------------------------------------------------------------------ comportamento
-  private enter() { if (this.phase !== 'title') return; this.phase = 'select'; game.audio.play('pick'); }
+  private enter() { if (this.phase !== 'title') return; this.phase = 'select'; game.audio.play('pick'); game.audio.play('flap', .5); this.life.scare(); }
   private pick(i: number) { if (this.phase !== 'select' || this.s < .5) return; const n = ((i % N) + N) % N; if (n === this.i) return; this.i = n; game.audio.play('tick', 1, (n - 4.5) / 6, .9 + n * .03); this.fill(); this.drop(); }
   private fill(first = false) {
     const h = ROSTER[this.i]; this.nameT.text = h.name; this.roleT.text = h.role.toUpperCase(); this.roleT.style.fill = h.accent; this.quoteT.text = `«${h.quote}»`; STATS.forEach(([, f], i) => { this.stats[i].to = f(h.id); }); this.swap = first ? 1 : 0; this.icons(); this.demo.show(h);
@@ -126,12 +126,12 @@ class SelectScene implements Scene {
   update(dt: number) {
     this.t += dt; const I = game.input, T = this.t;
     if (this.phase === 'title') { if (this.open && I.pressed.size && !I.hit('mute') && !I.hit('full')) this.enter(); }
-    else if (this.phase === 'select' && this.open) { if (I.menu('left')) this.pick(this.i - 1); if (I.menu('right')) this.pick(this.i + 1); BTN.forEach((b, i) => { if (I.hit(b)) this.tryOut(i); }); if (I.hit('ok') && this.s > .9) this.confirm(); if (I.hit('back') && !I.hit('dash')) { this.phase = 'title'; } }
+    else if (this.phase === 'select' && this.open) { if (I.menu('left')) this.pick(this.i - 1); if (I.menu('right')) this.pick(this.i + 1); BTN.forEach((b, i) => { if (I.hit(b)) this.tryOut(i); }); if (I.hit('ok') && this.s > .9) this.confirm(); if (I.hit('back') && !I.hit('dash')) { this.phase = 'title'; this.life.settle(); } }
     const s0 = this.s; this.s = clamp(this.s + dt / 1.05 * (this.phase === 'title' ? -1 : 1)); if (s0 < .52 && this.s >= .52) this.drop(); if (this.s < .5 && this.actor) { this.fx.ghost(this.actor, 0x17151a, .5, .3); this.spot.removeChildren(); this.actor = null; }
-    const e = ease.io3(this.s); this.look = damp(this.look, this.lookTo + noise1(T * .12, 2) * .35, 2.4, dt); const c = this.look, sx = this.stageX = lerp(this.W / 2, this.px, e);
-    this.hall.x = sx - 1320 - c * 7; this.sky.x = sx - lerp(955, 750, e) - c * 2.5; this.rain.c.x = sx - 500; this.stand.x = this.plate.x = sx - c * 13; this.shade.alpha = e; this.shade.x = lerp(this.W, this.px + 470, e);
-    this.storm.update(dt); this.flash.alpha = this.storm.v * .34; this.rain.update(dt); this.motes.update(dt, -c * 20); this.flames.update(dt); this.beam.alpha = .8 + .2 * noise1(T * .5, 7) + this.storm.v * 2;
-    { const q = (T / 34) % 1, z = (q < .5 ? smooth(clamp(q * 2.3 - .08)) : 1 - smooth(clamp((q - .5) * 2.3 - .08))) * (SHAFT.length - 1), n = Math.min(SHAFT.length - 2, Math.floor(z)), u = z - n; this.lift.position.set(lerp(SHAFT[n][0], SHAFT[n + 1][0], u), lerp(SHAFT[n][1], SHAFT[n + 1][1], u)); }
+    // la telecamera: nel titolo è alla finestra e si avvicina piano, poi arretra finché la sala non le entra tutta
+    const e = ease.io3(this.s); this.look = damp(this.look, this.lookTo + noise1(T * .12, 2) * .35, 2.4, dt); this.lookY = damp(this.lookY, this.lookYTo * .6 + noise1(T * .1, 8) * .3, 2.4, dt); const W = this.W, near = (W < 1920 ? lerp(2.25, 2.6, (W - 1440) / 480) : 2.6) * (1 - .1 * Math.exp(-T * .28)), z = 1 / lerp(1 / near, 1, e), C = lerp(ARCH, W / 2 - this.px, e) + this.look * lerp(26, 13, e), sx = this.stageX = W / 2 - C * z;
+    this.storm.update(dt); this.d.update(dt, C, this.lookY * 7, W, z); this.life.update(dt, C, this.storm.v); this.ray.alpha = .16 + .03 * noise1(T * .5, 7) + this.storm.v * .4; this.motes.update(dt, C * .4); this.flames.update(dt);
+    this.plate.x = sx; this.shade.alpha = e; this.shade.x = lerp(W, this.px + 470, e); this.dark.alpha = lerp(.9, .5, e); { const q = smooth(clamp(e * 1.8 - .8)), [a, b] = this.corners.children; this.corners.alpha = q; const f = (1 - q) * 160; a.x = -26 - this.look * 26 - f; b.x = W + 30 - this.look * 26 + f; this.d.by.punch.x = (-492 - (1 - e) * 420 - Math.max(0, 1700 - W) * .4) * .95; a.rotation = .012 * noise1(T * .4, 5); }
     // titolo
     const o = clamp(1 - this.s * 2.6); this.title.visible = o > 0; this.title.alpha = o; this.title.y = 640 - (1 - o) * 60; this.press.alpha = .55 + .45 * Math.sin(T * 3); this.head.alpha = clamp(this.s * 3 - 2); this.head.x = lerp(-40, 46, ease.out3(clamp(this.s * 3 - 2)));
     // pannello

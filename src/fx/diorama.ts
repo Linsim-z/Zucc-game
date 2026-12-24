@@ -1,6 +1,6 @@
 import { Container, Mesh, MeshGeometry, Rectangle, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { VH } from '../engine/app';
-import { loadTexture } from '../engine/assets';
+import { dropTexture, loadTexture } from '../engine/assets';
 import { clamp, lerp, noise1, rng, smooth } from '../engine/math';
 import { halo } from './ambient';
 
@@ -12,19 +12,21 @@ import { halo } from './ambient';
  */
 export const HORIZON = 544, EYE = 336;
 export const floorY = (p: number) => HORIZON + EYE * p;
-/** la telecamera avanza: quanto diventa vicino un foglio a `p` se quello su cui si cammina cresce di `z` */
-export const dolly = (p: number, z: number) => 1 / (1 / p - 1 + 1 / z);
+/** la telecamera avanza: quanto diventa vicino un foglio a `p` se quello su cui si cammina cresce di `z` (chi le finisce alle spalle resta enorme e fuori campo) */
+export const dolly = (p: number, z: number) => 1 / Math.max(.02, 1 / p - 1 + 1 / z);
 
 // ------------------------------------------------------------------ i pezzi disegnati
 export interface PropsData { atlas: string[]; f: Record<string, number[]>; t: Record<string, number[]> }
 /** ogni nome è un ritaglio di un foglio, con il suo punto d'appoggio e la sua scala */
 export class Props {
   private cut = new Map<string, Texture>();
-  constructor(readonly d: PropsData, private sheets: Texture[], private strips: Record<string, Texture>) {}
+  constructor(readonly d: PropsData, private sheets: Texture[], private strips: Record<string, Texture>, private dir = '') {}
   static async load(dir: string, d: PropsData) {
     const [a, t] = await Promise.all([Promise.all(d.atlas.map(f => loadTexture(`./assets/${dir}/${f}`, { mip: true }))), Promise.all(Object.keys(d.t).map(async n => [n, await loadTexture(`./assets/${dir}/${n}.webp`, { mip: true, repeat: true })] as const))]);
-    return new Props(d, a, Object.fromEntries(t));
+    return new Props(d, a, Object.fromEntries(t), dir);
   }
+  /** libera la memoria della scheda video quando la scena si chiude: chi torna qui li ricarica mentre le porte sono chiuse */
+  free() { for (const f of [...this.d.atlas, ...Object.keys(this.d.t).map(n => n + '.webp')]) dropTexture(`./assets/${this.dir}/${f}`); }
   tex(n: string) { let t = this.cut.get(n); if (!t) { const f = this.d.f[n]; if (!f) throw new Error(`Manca il pezzo «${n}»`); t = new Texture({ source: this.sheets[f[0]].source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); this.cut.set(n, t); } return t; }
   /** misure in unità di gioco: larghezza, altezza e punto d'appoggio */
   size(n: string) { const [, , , w, h, ax, ay, s] = this.d.f[n]; return { w: w / s, h: h / s, ax: ax / w, ay: ay / h, s }; }
@@ -52,7 +54,7 @@ export function shaftOf(x: number, y: number, w: number, h: number, lean: number
 /** pavimento in prospettiva: righe sottili, ognuna con la sua parallasse */
 class Floor {
   readonly mesh: Mesh; private pos: Float32Array; private uv: Float32Array; private p: number[] = []; private g: MeshGeometry; private W: number;
-  constructor(tex: Texture, w: number, h: number, y0: number, private rows = 20, private cols = 6) {
+  constructor(tex: Texture, w: number, h: number, y0: number, private rows = 24, private cols = 30) {
     const n = (rows + 1) * (cols + 1), idx: number[] = []; this.W = w; this.pos = new Float32Array(n * 2); this.uv = new Float32Array(n * 2); for (let j = 0; j <= rows; j++) { this.p.push((y0 + h * j / rows - HORIZON) / EYE); for (let i = 0; i < cols && j < rows; i++) { const a = j * (cols + 1) + i, b = a + cols + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
     this.g = new MeshGeometry({ positions: this.pos, uvs: this.uv, indices: new Uint32Array(idx) }); this.g.batchMode = 'no-batch'; this.mesh = new Mesh({ geometry: this.g, texture: tex });
   }
@@ -75,8 +77,8 @@ export class Diorama {
   veil(z: number, y: number, h: number, tint: number, stops: [number, number][]) { const s = new Sprite(veilTex(stops)); s.tint = tint; s.height = h; s.y = y; const c = this.plane(z, 0); c.addChild(s); this.veils.push({ s, y, p: Math.min(z, 1) }); return s; }
   /** banco di vapore che si sposta da solo */
   mist(z: number, y: number, h: number, tint: number, a: number, v: number) { const s = new TilingSprite({ texture: clouds(), width: 100, height: h }); s.tileScale.set(h / 256 * 1.9, h / 256); s.tint = tint; s.alpha = a; this.plane(z, 0).addChild(s); this.mists.push({ s, p: z, y, v, a, seed: Math.random() * 99 }); return s; }
-  /** pavimento e quello che c'è sotto il ciglio */
-  ground(floor: string, under: string, y0: number) { const f = this.props.strip(floor), u = this.props.strip(under); this.floor = new Floor(f.tex, f.w, f.h, y0); this.plane(.801, 0).addChild(this.floor.mesh); const y = y0 + f.h, s = new TilingSprite({ texture: u.tex, width: 100, height: u.h }), dark = new Sprite(Texture.WHITE); s.tileScale.set(1 / u.s); dark.tint = 0x0f0d12; dark.y = y + u.h - 2; dark.height = 400; const c = this.plane(.802, 0); c.addChild(dark, s); this.strips.push({ s, p: (y - HORIZON) / EYE, y, h: u.h, u: u.s }); this.veils.push({ s: dark, y: dark.y, p: (y - HORIZON) / EYE }); return this; }
+  /** pavimento e quello che c'è sotto il ciglio (che può mancare, se il pavimento arriva in fondo allo schermo) */
+  ground(floor: string, under: string | null, y0: number) { const f = this.props.strip(floor); this.floor = new Floor(f.tex, f.w, f.h, y0); this.plane(.801, 0).addChild(this.floor.mesh); if (!under) return this; const u = this.props.strip(under), y = y0 + f.h, s = new TilingSprite({ texture: u.tex, width: 100, height: u.h }), dark = new Sprite(Texture.WHITE); s.tileScale.set(1 / u.s); dark.tint = 0x0f0d12; dark.y = y + u.h - 2; dark.height = 400; const c = this.plane(.802, 0); c.addChild(dark, s); this.strips.push({ s, p: (y - HORIZON) / EYE, y, h: u.h, u: u.s }); this.veils.push({ s: dark, y: dark.y, p: (y - HORIZON) / EYE }); return this; }
   /** zone di buio e di luce fra la parete e gli arredi. Buio: [x, y, raggio, forza, schiacciamento]; luce: [x, y, raggio, colore, forza, schiacciamento] */
   mood(shades: number[][], glows: number[][], p = .9, z = .862) {
     const c = this.plane(z, p), put = (s: Sprite, x: number, r: number) => { c.addChild(s); this.watch(s, x, p, r * 1.1); };
