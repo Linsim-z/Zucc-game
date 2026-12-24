@@ -35,7 +35,7 @@ const win = (q: number, a: number, b: number, r = .12) => sstep(a, a + r, q) * (
 const TWO = TAU * 2;
 
 // ============================================================ TACMAR — pugile: guardia alta, pesi sulle punte
-const guard = (p: Pose, w = 1, n = 0, f = 0) => { arm(p, 'N', -10 + n, 150 + n * .4, 156, w); arm(p, 'F', 40 + f, 158 + f * .4, 164, w); };
+export const guard = (p: Pose, w = 1, n = 0, f = 0) => { arm(p, 'N', -10 + n, 150 + n * .4, 156, w); arm(p, 'F', 40 + f, 158 + f * .4, 164, w); };
 const tacmarGait: Gait = { S: 98, lift: 92, bob: 6.5, lean: 17, sway: 3.2, head: 2 };
 const tacmar = make(P({ speed: 490, jump: 220, dash: 1260, dashT: .19, weight: .4 }), tacmarGait, {
   idle: (p, c) => { breathe(p, c, 3, 1.5); p.head += 1.5; },
@@ -68,7 +68,7 @@ const tacmar = make(P({ speed: 490, jump: 220, dash: 1260, dashT: .19, weight: .
 
 // ============================================================ SARLUC — composto, una mano in tasca e una sull'ologramma
 const sarlucGait: Gait = { S: 100, lift: 74, bob: 4, lean: 11, sway: 1.8, nod: 1.8, head: -2 };
-const palm = (p: Pose, a = 0, b = 0) => arm(p, 'F', 34 + a, 116 + b, 122 + b);
+export const palm = (p: Pose, a = 0, b = 0) => arm(p, 'F', 34 + a, 116 + b, 122 + b);
 const sarluc = make(P({ speed: 475, jump: 225, dash: 1220 }), sarlucGait, {
   idle: (p, c) => { breathe(p, c, 3.8, .9); armAdd(p, 'F', 3 * wave(c.T, 3.8), 5 * wave(c.T, 3.8, .6), 7 * wave(c.T, 3.8, 1)); p.e0 = 1; },
   run: (p, c) => { gait(p, c, sarlucGait); const s = swing(c); armAdd(p, 'N', -5 * s, 0); arm(p, 'F', -14 + 26 * s, 50 + 24 * s, 66 + 20 * s); },
@@ -120,8 +120,8 @@ const bardal = make(P({ speed: 505, jump: 235, dash: 1220 }), bardalGait, {
 
 // ============================================================ MADSTE — scienziato: tutto trema, tutto è urgente
 const madsteGait: Gait = { S: 96, lift: 84, bob: 7.5, lean: -4, sway: 5, nod: 5, head: -6 };
-const jit = (c: Ctx, f: number, s: number) => Math.sin(c.T * f + s) * .6 + Math.sin(c.T * f * 1.73 + s * 2.1) * .4;
-const mega = (p: Pose, c: Ctx, a = 0, b = 0) => arm(p, 'F', c.rest.aF0 + a, c.rest.aF1 + b, c.rest.aF2 + b);
+export const jit = (c: Ctx, f: number, s: number) => Math.sin(c.T * f + s) * .6 + Math.sin(c.T * f * 1.73 + s * 2.1) * .4;
+export const mega = (p: Pose, c: Ctx, a = 0, b = 0) => arm(p, 'F', c.rest.aF0 + a, c.rest.aF1 + b, c.rest.aF2 + b);
 const madste = make(P({ speed: 485, jump: 230, dash: 1200 }), madsteGait, {
   idle: (p, c) => { breathe(p, c, 1.7, 1.5); p.head += 1.3 * jit(c, 23, 1); p.x += .5 * jit(c, 31, 2); armAdd(p, 'N', 3 * jit(c, 9, 0), 7 * jit(c, 13, 3), 12 * jit(c, 17, 5)); armAdd(p, 'F', 1.5 * jit(c, 14, 4), 2.5 * jit(c, 19, 2)); },
   run: (p, c) => { gait(p, c, madsteGait); const s = swing(c); arm(p, 'N', -118 + 24 * s, -146 + 30 * s, -150 + 52 * swing(c, .12)); mega(p, c, 8 + 9 * s, 4 + 10 * s); },
@@ -164,7 +164,7 @@ const capfra = make(P({ speed: 480, jump: 230, dash: 1240, dashT: .2 }), capfraG
 });
 
 // ============================================================ CICGIU — non corre: si sposta. Levita sopra le regole
-const hover = (p: Pose, c: Ctx, h = 15) => { p.legs = 'run'; p.y = -h + 4 * wave(c.T, 2.6); const s = 2.4 * wave(c.T, 2.6, 1); foot(p, 'N', -20, p.y - 1, 24 + s); foot(p, 'F', 18, p.y + 1, 18 + s); };
+export const hover = (p: Pose, c: Ctx, h = 15) => { p.legs = 'run'; p.y = -h + 4 * wave(c.T, 2.6); const s = 2.4 * wave(c.T, 2.6, 1); foot(p, 'N', -20, p.y - 1, 24 + s); foot(p, 'F', 18, p.y + 1, 18 + s); };
 const cicgiuGait: Gait = { S: 90, lift: 0, bob: 0, lean: 12 };
 const cicgiu = make(P({ speed: 455, accel: 2900, jump: 240, grav: 2300, fall: 900, dash: 1500, dashT: .17, weight: .05 }), cicgiuGait, {
   idle: (p, c) => { breathe(p, c, 4.6, .8); hover(p, c, 13); p.head += 1.4 * wave(c.T, 5.2); p.tor += .8 * wave(c.T, 5.2, .8); p.e0 = 1; },
@@ -201,7 +201,13 @@ const linsim = make(P({ speed: 480, jump: 232, dash: 1240 }), linsimGait, {
 
 // ============================================================ BECALE — dopo le 18: il pavimento si muove, lui no
 const becaleGait: Gait = { S: 92, lift: 70, bob: 7, lean: 9, sway: 5, nod: 6, head: -4 };
-const drunk = (c: Ctx) => wave(c.T, 2.7) * .7 + wave(c.T, 1.63, 1) * .3;
+export const drunk = (c: Ctx) => wave(c.T, 2.7) * .7 + wave(c.T, 1.63, 1) * .3;
+/** un sorso, q da 0 a 1: su, labbra, testa indietro, tre sorsi, giù. Il braccio che arriva al viso è un disegno apposta (canale sip) */
+export const gulp = (p: Pose, c: Ctx, q: number) => {
+  const up = sstep(.05, .25, q) * (1 - sstep(.72, .9, q)), sip = sstep(.1, .27, q) * (1 - sstep(.7, .82, q)), tilt = win(q, .25, .74, .1), g = tilt * Math.sin(clamp((q - .34) / .34) * 3 * TAU);
+  p.tor += 4 * win(q, 0, .2, .08) - 8 * tilt; p.head += 6 * win(q, 0, .24, .1) - (20 + 1.5 * g) * tilt + 5 * win(q, .78, 1, .1); p.x += 3 * tilt; p.hip -= 2 * tilt; p.hy -= 1.4 * g;
+  arm(p, 'F', lerp(c.rest.aF0, 96, up), lerp(c.rest.aF1, 150, up), track([[0, c.rest.aF2], [.12, 172], [.26, 240], [.36, 276], [.66, 283], [.73, 236], [.8, 186], [.88, 166], [1, c.rest.aF2]], q) + 2.5 * g); armAdd(p, 'N', -9 * tilt, -13 * tilt); p.sip = sip; p.e3 = tilt;
+};
 const becale = make(P({ speed: 455, accel: 3600, jump: 222, dash: 1160, dashT: .26, djT: .4 }), becaleGait, {
   idle: (p, c) => { breathe(p, c, 3.6, 1.2); const a = wave(c.T, 3.1), b = wave(c.T, 3.1, .9); p.x += 5 * a; p.hip += 2.2 * a; p.tor -= 3.2 * b; p.head += 4 * wave(c.T, 3.1, 1.5); armAdd(p, 'F', 4 * b, 5 * b, 7 * wave(c.T, 3.1, 1.8)); armAdd(p, 'N', -4 * b, -5 * b); },
   run: (p, c) => { gait(p, c, becaleGait); const s = swing(c), d = drunk(c); p.tor += 6 * d; p.head -= 7 * d; p.x += 5 * d; arm(p, 'N', -34 - 40 * s, -20 - 46 * s); armAdd(p, 'F', 10 + 12 * s + 8 * d, 10 * s + 6 * d, 12 * swing(c, .12) + 10 * d); },
@@ -217,11 +223,7 @@ const becale = make(P({ speed: 455, accel: 3600, jump: 222, dash: 1160, dashT: .
   land: (p, c) => { land(p, c); const k = 1 - c.q; arm(p, 'F', c.rest.aF0 + 20 * k, c.rest.aF1 + 14 * k, c.rest.aF2 + 18 * k); p.tor += 8 * Math.sin(c.t * 22) * k; },
   skid: (p, c) => { skid(p, c); arm(p, 'N', -80, -60); arm(p, 'F', c.rest.aF0 + 30, c.rest.aF1 + 20, c.rest.aF2 + 24); },
   flairT: 3.4,
-  flair: (p, c) => {                                       // un sorso: su, labbra, testa indietro, tre sorsi, giù
-    const q = c.q, up = sstep(.05, .25, q) * (1 - sstep(.72, .9, q)), sip = sstep(.1, .27, q) * (1 - sstep(.7, .82, q)), tilt = win(q, .25, .74, .1), g = tilt * Math.sin(clamp((q - .34) / .34) * 3 * TAU);
-    breathe(p, c, 3.6, .7 * (1 - up)); p.tor += 4 * win(q, 0, .2, .08) - 8 * tilt; p.head += 6 * win(q, 0, .24, .1) - (20 + 1.5 * g) * tilt + 5 * win(q, .78, 1, .1); p.x += 3 * tilt; p.hip -= 2 * tilt; p.hy -= 1.4 * g;
-    arm(p, 'F', lerp(c.rest.aF0, 96, up), lerp(c.rest.aF1, 150, up), track([[0, c.rest.aF2], [.12, 172], [.26, 240], [.36, 276], [.66, 283], [.73, 236], [.8, 186], [.88, 166], [1, c.rest.aF2]], q) + 2.5 * g); armAdd(p, 'N', -9 * tilt, -13 * tilt); p.sip = sip; p.e3 = tilt;
-  },
+  flair: (p, c) => { breathe(p, c, 3.6, .7 * (1 - sstep(.05, .25, c.q) * (1 - sstep(.72, .9, c.q)))); gulp(p, c, c.q); },
 });
 
 // ============================================================ BENMIR — balla. Anche quando corre

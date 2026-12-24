@@ -3,13 +3,13 @@ import { clamp, rng } from '../engine/math';
 import type { Btn, Device } from '../engine/input';
 
 /** Colori e caratteri dell'interfaccia: gli stessi della tavola dei personaggi. */
-export const UI = 'Barlow Condensed', GOTH = 'Grenze Gotisch';
+export const UI = 'Barlow Condensed', GOTH = 'Grenze Gotisch', HAND = 'Covered By Your Grace';
 export const COL = { ink: 0x17151a, deep: 0x100f12, coal: 0x2a262d, stone: 0x5b545d, fog: 0x91888a, pale: 0xb3a9a4, cream: 0xdfd2c7, white: 0xf3eadc, gold: 0xd9a85c, wine: 0x5d3339, red: 0xa4483c };
 
 const texts = new Set<Text>(); let textRes = 1;
 export interface TxtOpts { size?: number; font?: string; bold?: boolean; italic?: boolean; color?: number; align?: 'left' | 'center' | 'right'; anchor?: [number, number]; spacing?: number; wrap?: number; lh?: number; shadow?: number }
 export function txt(s: string, o: TxtOpts = {}): Text {
-  const goth = o.font === GOTH, st: TextStyleOptions = { fontFamily: [o.font ?? UI, 'Arial Narrow', 'sans-serif'], fontSize: o.size ?? 30, fontWeight: goth ? '600' : o.bold ? '700' : '500', fontStyle: o.italic ? 'italic' : 'normal', fill: o.color ?? COL.cream, align: o.align ?? 'left', letterSpacing: o.spacing ?? 0, padding: Math.ceil((o.size ?? 30) * .25) };
+  const goth = o.font === GOTH, hand = o.font === HAND, st: TextStyleOptions = { fontFamily: [o.font ?? UI, 'Arial Narrow', 'sans-serif'], fontSize: o.size ?? 30, fontWeight: goth ? '600' : hand ? '400' : o.bold ? '700' : '500', fontStyle: o.italic ? 'italic' : 'normal', fill: o.color ?? COL.cream, align: o.align ?? 'left', letterSpacing: o.spacing ?? 0, padding: Math.ceil((o.size ?? 30) * .25) };
   if (o.wrap) { st.wordWrap = true; st.wordWrapWidth = o.wrap; } if (o.lh) st.lineHeight = o.lh; if (o.shadow) st.dropShadow = { color: 0x0b0a0d, alpha: o.shadow, blur: (o.size ?? 30) * .18, distance: (o.size ?? 30) * .05, angle: Math.PI / 2 };
   const t = new Text({ text: s, style: st, resolution: textRes }); if (o.anchor) t.anchor.set(...o.anchor); texts.add(t); t.once('destroyed', () => texts.delete(t)); return t;
 }
@@ -26,9 +26,9 @@ export function slab(w: number, h: number, o: { fill?: number; alpha?: number; r
 }
 
 const NAMES: Record<Device, Partial<Record<Btn, string>>> = {
-  keys: { left: '<', right: '>', up: '^', down: 'v', jump: 'SPAZIO', dash: 'MAIUSC', use: 'E', ok: 'INVIO', back: 'ESC', pause: 'ESC', mute: 'M', full: 'F' },
-  pad: { left: '<', right: '>', up: '^', down: 'v', jump: 'A', dash: 'X', use: 'Y', ok: 'A', back: 'B', pause: 'START' },
-  touch: { left: '<', right: '>', up: '^', down: 'v', jump: 'SALTA', dash: 'SCATTO', use: 'USA', ok: 'TOCCA', back: 'II', pause: 'II' },
+  keys: { left: '<', right: '>', up: '^', down: 'v', jump: 'SPAZIO', dash: 'MAIUSC', use: 'E', ok: 'INVIO', back: 'ESC', pause: 'ESC', mute: 'M', full: 'F', a1: '1', a2: '2', a3: '3', ult: 'R', opt: 'T' },
+  pad: { left: '<', right: '>', up: '^', down: 'v', jump: 'A', dash: 'X', use: 'Y', ok: 'A', back: 'B', pause: 'START', a1: 'LB', a2: 'RB', a3: 'LT', ult: 'RT', opt: 'SELECT' },
+  touch: { left: '<', right: '>', up: '^', down: 'v', jump: 'SALTA', dash: 'SCATTO', use: 'USA', ok: 'TOCCA', back: 'II', pause: 'II', a1: '1', a2: '2', a3: '3', ult: 'SUPER', opt: 'T' },
 };
 /** tasto disegnato: '<' '>' '^' 'v' diventano frecce */
 export function keycap(b: Btn | string, dev: Device, size = 44): Container {
@@ -36,6 +36,10 @@ export function keycap(b: Btn | string, dev: Device, size = 44): Container {
   g.poly([3, 5, w - 2, 3, w + 1, size - 2, w - 5, size + 6, 5, size + 5, -1, size - 4]).fill(0x4a434d); g.poly([2, 1, w - 3, 0, w, size - 6, w - 4, size - 1, 3, size - 2, 0, size - 7]).fill(COL.cream); c.addChild(g);
   if (arrow) { const m = w / 2, q = size * .2, n = size * .47, d: Record<string, number[]> = { '<': [m - q * 1.1, n, m + q * .8, n - q, m + q * .8, n + q], '>': [m + q * 1.1, n, m - q * .8, n - q, m - q * .8, n + q], '^': [m, n - q * 1.1, m - q, n + q * .8, m + q, n + q * .8], v: [m, n + q * 1.1, m - q, n - q * .8, m + q, n - q * .8] }; g.poly(d[s]).fill(COL.ink); } else { t!.position.set(w / 2, size * .47); c.addChild(t!); }
   (c as any).w = w; return c;
+}
+/** cartellino «tasto + azione» che spunta sopra le cose con cui si può interagire: l'origine è la punta */
+export function tip(label: string, dev: Device): Container {
+  const c = new Container(), k = keycap('use', dev, 42), t = txt(label, { size: 34, bold: true, color: COL.white }), w = (k as any).w + t.width + 50, bg = slab(w, 64, { fill: COL.ink, alpha: .93, rim: COL.gold, seed: 4, cut: 10 }); bg.x = -w / 2; k.position.set(-w / 2 + 18, 9); t.position.set(-w / 2 + (k as any).w + 30, 11); c.addChild(new Graphics().poly([-12, 62, 12, 62, 0, 80]).fill({ color: COL.ink, alpha: .93 }), bg, k, t); c.y = -66; return c;
 }
 /** riga "tasto descrizione  tasto descrizione", centrata sull'origine */
 export function hints(list: [Btn[], string][], dev: Device, size = 38, color = COL.pale): Container {

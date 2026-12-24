@@ -1,36 +1,53 @@
 # Usare immagini proprie
 
-Il gioco funziona già così com'è: tutti gli sfondi sono disegnati da uno script. Se qualcuno vuole disegnarli a mano, o generarli con un altro strumento, basta mettere il file nella cartella giusta.
+Il gioco funziona già così com'è: sfondi, oggetti e creature sono disegnati da programmi. Ogni pezzo però si può sostituire con un disegno vero, uno alla volta, senza toccare il resto.
 
-1. Si salva l'immagine in `art/override/hub/` oppure `art/override/select/`, con il nome indicato sotto, in PNG, WebP o JPG.
-2. Si lancia `npm run art:hub` oppure `npm run art:select`. Lo script la adatta alla misura giusta, la taglia e la mette al posto di quella generata.
-3. Per tornare indietro si toglie il file e si rilancia il comando.
+Chi lavora con Claude può semplicemente allegare l'immagine in chat e dire a cosa serve. Chi vuole fare da sé segue questi passi.
 
-Chi lavora con Claude può semplicemente allegare l'immagine in chat e dire a cosa serve.
+## Sostituire un pezzo
 
-Misure diverse vanno bene purché le proporzioni siano quelle. **Trasparente** significa che dietro si deve vedere altro: serve un PNG o un WebP con lo sfondo vuoto.
+1. Si esporta il pezzo com'è adesso, per averne misura e forma:
 
-## Atrio (`art/override/hub/`)
+   ```bash
+   npm run art:pieces hub coffee
+   ```
 
-| File | Misura | Cosa contiene |
+   Compare in `art/parts/hub/coffee.png`, con lo sfondo trasparente. Senza il nome del pezzo li esporta tutti.
+2. Ci si disegna sopra, o si rifà da capo **con le stesse proporzioni**. Più grande va bene, più largo no: verrebbe stirato, e il comando del passo 4 lo segnala.
+3. Si salva con lo stesso nome in `art/override/hub/coffee.png` (PNG o WebP).
+4. Si ricostruisce la scena:
+
+   ```bash
+   npm run art:hub
+   ```
+
+Per tornare indietro si toglie il file e si rilancia il comando.
+
+| Cartella | Cosa contiene | Comando |
 |---|---|---|
-| `far.png` | 3160 × 1080 | il paesaggio fuori: pianura, pioppi, cielo |
-| `wall.png` | 5250 × 1350, trasparente | la parete di fondo: i vetri delle finestre devono far passare la luce |
-| `mid.png` | 8100 × 1620, trasparente | pavimento, mobili, ripiani. Gli oggetti vanno tenuti dove sono, perché ci si salta sopra |
-| `front.png` | 4875 × 810, trasparente | sagome scure e sfocate in primo piano |
-| `desk.png`, `desk-top.png` | 960 × 270, 780 × 180, trasparenti | banco della portineria e cose appoggiate sopra |
-| `npc-body.png`, `npc-head.png` | 345 × 210, 420 × 320, trasparenti | chi sta in portineria: corpo e monitor (la faccia la disegna il gioco) |
-| `elev-frame.png`, `elev-door.png` | 810 × 1020, 210 × 585, trasparenti | cornice dell'ascensore e anta sinistra (la destra è la stessa, specchiata) |
+| `hub` | l'atrio | `npm run art:hub` |
+| `gym` | la sala formazione | `npm run art:gym` |
+| `select` | il titolo, il menu e le porte dell'ascensore | `npm run art:select` |
+| `bestiary` | il Registro delle Presenze e le creature | `npm run art:bestiary` |
 
-## Menu (`art/override/select/`)
+## I pezzi più in vista
 
-| File | Misura | Cosa contiene |
-|---|---|---|
-| `sky.png` | 1875 × 1350 | il cielo con la Torre |
-| `hall.png` | 3800 × 1350, trasparente | la sala, con il grande arco aperto sul cielo |
-| `plinth.png` | 1140 × 450, trasparente | il piedistallo |
-| `door.png` | 1280 × 1080 | un'anta delle porte che si chiudono fra una scena e l'altra |
-| `tv.png` | 840 × 474, trasparente | il monitor con l'anteprima dei movimenti |
+L'elenco completo, con le misure: `npm run art:pieces hub elenco`.
+
+**Atrio**: `coffee` (macchina del caffè), `desk` e `deskTop` (portineria), `npcHead` e `npcBody` (chi ci sta dentro: la faccia la disegna il gioco), `registry` (leggio), `lockers`, `board` (bacheca), `clockin` (timbratrice), `servers` (altare), `entrance`, `elevFrame` ed `elevDoor` (ascensore: l'anta destra è la sinistra specchiata), `gymDoor`, `window`, `portraits`, `monument`, `clock` (il grande orologio).
+
+**Sala formazione**: `apse`, `organ`, `glassA` e `glassB` (vetrate), `screen`, `lectern`, `candelabrum`, `pupil0`, `pupil1`, `pupil2` (il coro).
+
+**Titolo e menu**: `sky`, `moon`, `tower`, `treeA`, `treeB`, `pillarL`, `pillarR`, `arch`, `rail` (la balaustra), `dais` (il piedistallo), `punch` (il marcatempo), `niche` e `nicheOn`, `tv`, `door`, `dial`.
+
+**Registro**: ogni creatura ha il nome dell'`id` in `src/ui/registry.text.ts` (`card`, `printer`, `numb`…). Per aggiungerne una nuova basta l'immagine: [BESTIARIO.md](BESTIARIO.md).
+
+## A cosa stare attenti
+
+- **I ripiani restano dove sono.** Su armadietti, macchina del caffè, scaffali e server ci si salta sopra: il bordo superiore va tenuto alla stessa altezza.
+- **Le fiamme e le spie le mette il gioco.** Candele, lampade e lucine vanno disegnate spente e nello stesso punto.
+- **Luce da un lato solo**, ombre scure ma mai nere, chiari color crema ma mai bianchi.
+- I fogli lontani sono chiari, freddi e poco contrastati, quelli vicini quasi neri: vedi [SFONDI.md](SFONDI.md).
 
 ## Personaggi
 
@@ -56,4 +73,4 @@ Fronte e schiena devono essere simmetrici rispetto al centro, altrimenti a metà
 
 ## Per i prossimi piani
 
-Per i nemici e i colleghi da incontrare funziona bene lo stesso formato della tavola HRIF: figura intera, tre quarti verso destra, braccia staccate dal corpo, sfondo chiaro uniforme, almeno 1000 pixel di altezza. Così si possono animare come i dieci personaggi.
+Per i nemici e i colleghi da incontrare funziona bene lo stesso formato della tavola HRIF: figura intera, tre quarti verso destra, braccia staccate dal corpo, sfondo chiaro uniforme, almeno 1000 pixel di altezza. Così si possono animare come i dieci personaggi, e intanto entrano nel Registro.

@@ -15,6 +15,7 @@ export interface Ctx {
   ph: number;      // fase della corsa 0..1: 0 = il piede vicino tocca terra
   v: number;       // velocità orizzontale / velocità massima
   u: number;       // aria: -1 = sale veloce, 0 = apice, +1 = cade veloce
+  air?: boolean;   // non tocca terra
 }
 export type Clip = (p: Pose, c: Ctx) => void;
 

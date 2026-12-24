@@ -1,25 +1,13 @@
 /**
- * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in una decina di secondi.
+ * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in circa venti secondi.
  *
  *   npm run build && npm test
  *
  * Serve Playwright, che non è fra le dipendenze per non appesantire l'installazione:
  *   npm i --no-save playwright && npx playwright install chromium
  */
-import { createRequire } from 'node:module';
-import { createServer } from 'node:http';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { HEROES, URL0, browser, chromium, close } from './page.mjs';
 
-const DIST = fileURLToPath(new URL('../dist/', import.meta.url)), require = createRequire(import.meta.url);
-if (!existsSync(join(DIST, 'index.html'))) { console.error('Manca dist/: prima lancia "npm run build".'); process.exit(2); }
-let chromium; try { ({ chromium } = require('playwright')); } catch { console.error('Playwright non è installato. Per provare:\n  npm i --no-save playwright && npx playwright install chromium'); process.exit(2); }
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.json': 'application/json' };
-const server = createServer((q, r) => { const f = join(DIST, normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '')), p = existsSync(f) && statSync(f).isDirectory() ? join(f, 'index.html') : f; if (!existsSync(p)) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream' }).end(readFileSync(p)); });
-await new Promise(ok => server.listen(0, '127.0.0.1', ok)); const URL0 = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0, good = 0; const check = (ok, msg, extra = '') => { ok ? good++ : bad++; console.log(ok ? '  ok ' : '  NO ', msg, ok ? '' : extra); };
 
 /** apre una pagina ferma: il tempo lo fa scorrere la prova, così il risultato non dipende dalla velocità del computer */
@@ -30,7 +18,6 @@ async function open(query, size = { width: 640, height: 360 }) {
   return { page, errors };
 }
 
-const HEROES = ['tacmar', 'sarluc', 'bardal', 'madste', 'capfra', 'cicgiu', 'linsim', 'becale', 'benmir', 'fraiva'];
 async function moves(id) {
   const { page, errors } = await open('scene=hub&id=' + id);
   const r = await page.evaluate(async () => {
@@ -69,6 +56,13 @@ async function menu() {
   const { page, errors } = await open(''); const r = await page.evaluate(async () => { const g = window.__game, out = {}; await run(.5); out.title = g.scene.stateName; await tap('ok'); await run(1.6); out.select = g.scene.stateName; const a = []; for (let i = 0; i < 10; i++) { a.push(g.scene.current.id); await tap('right'); await run(.4); } out.all = new Set(a).size; out.loop = g.scene.current.id === a[0]; const id = g.scene.current.id; await tap('ok'); for (let i = 0; i < 60 && g.scene?.name !== 'hub'; i++) { await run(.1); await new Promise(r => setTimeout(r, 30)); } await run(1.5); out.hub = g.scene?.name === 'hub' && g.scene.info.free; out.same = g.scene?.snapshot().id === id; return out; });
   check(!errors.length && r.title === 'title' && r.select === 'select', 'titolo e selezione si aprono', JSON.stringify({ errors, ...r })); check(r.all === 10 && r.loop, 'nel menu si scorrono tutti e dieci', JSON.stringify(r)); check(r.hub && r.same, 'dopo il timbro si arriva in atrio con chi si è scelto', JSON.stringify(r)); await page.close();
 }
+/** i quadranti del menu: il monitor recita l'abilità scelta, muto se va da solo, e poi torna ai movimenti */
+async function monitor() {
+  const { page, errors } = await open('skip'); const r = await page.evaluate(async () => { const g = window.__game, s = g.scene, d = s.demo, out = { fatte: [] }; const wait = async f => { for (let i = 0; i < 160 && !f(); i++) { await run(.05); await new Promise(r => setTimeout(r, 25)); } return !!f(); };
+    await run(1.8); out.pronto = await wait(() => d.reel && s.kits); for (const [i, b] of ['a1', 'a2', 'a3', 'ult'].entries()) { await tap(b); out.fatte.push(d.seg === i && s.seg === i && d.reel.k.uses[i] === 0); await run(1); out.fatte[i] &&= d.reel.k.uses[i] >= 1 && s.abText.text === d.reel.k.def.skills[i].text; }
+    await tap('right'); await run(.3); out.cambia = d.seg === -1; out.altro = await wait(() => d.reel?.id === g.scene.current.id); let giro = new Set(); for (let i = 0; i < 700 && giro.size < 5; i++) { await run(.1); giro.add(d.seg); } out.giro = [...giro].sort().join(); return out; });
+  check(!errors.length && r.pronto && r.fatte.every(Boolean), 'menu: i quattro quadranti fanno recitare le abilità al monitor', JSON.stringify({ errors, ...r })); check(r.cambia && r.altro && r.giro === '-1,0,1,2,3', 'menu: da solo il monitor passa dai movimenti alle abilità', JSON.stringify(r)); await page.close();
+}
 async function hub() {
   const { page, errors } = await open('scene=hub&id=linsim'); const r = await page.evaluate(async () => {
     const g = window.__game, s = g.scene, m = s.me, out = {}; await run(.6); for (const [k, x] of [['portone', 300], ['timbratrice', 690], ['bacheca', 1040], ['portineria', 1500], ['caffe', 2230], ['server', 3940]]) { m.setPos(x, 880); await run(.4); const near = s.info.near; await tap('use'); await run(.3); const talk = s.info.talk; for (let i = 0; i < 24 && s.info.talk; i++) { await tap('ok'); await run(.1); } out[k] = near === k && talk && !s.info.talk; }
@@ -76,8 +70,60 @@ async function hub() {
     m.setPos(4780, 834); await run(.5); out.vicino = s.info.near; await tap('use'); let top = 0; for (let i = 0; i < 170 && !(i > 20 && s.info.free); i++) { await run(.1); top = Math.max(top, s.info.floor); } out.piano = top; out.torna = s.info.free && s.info.floor === 0 && m.y === 834; m.setPos(2790, 880); await run(.4); await tap('use'); for (let i = 0; i < 60 && g.scene?.name !== 'select'; i++) { await run(.1); await new Promise(r => setTimeout(r, 30)); } out.armadietti = g.scene?.name === 'select'; return out; });
   const talk = ['portone', 'timbratrice', 'bacheca', 'portineria', 'caffe', 'server']; check(!errors.length && talk.every(k => r[k]), 'atrio: si parla e si legge dappertutto', JSON.stringify({ errors, ...r })); check(r.pausa && r.riprende, 'atrio: la pausa ferma il gioco e si riprende', JSON.stringify(r)); check(r.vicino === 'ascensore' && r.piano > .99 && r.torna, "atrio: l'ascensore sale al piano 1 e torna", JSON.stringify(r)); check(r.armadietti, 'atrio: dagli armadietti si cambia personaggio', JSON.stringify(r)); await page.close();
 }
+/** le tre abilità e la super di ciascuno: che cosa ci si aspetta da ognuna, provata vicino al primo bersaglio */
+const EFFECT = {
+  tacmar: ['danno', 'schiva', 'danno'], sarluc: ['danno', 'torna', 'danno'], bardal: ['danno', 'schiva', 'cura'], madste: ['danno', 'danno', 'zittisce'], capfra: ['avatar', 'danno', 'danno'],
+  cicgiu: ['danno', 'danno', 'danno'], linsim: ['doppio', 'danno', 'danno'], becale: ['danno', 'danno', 'danno'], benmir: ['danno', 'danno', 'danno'], fraiva: ['danno', 'danno', 'danno'],
+}, NAMES = [], CDS = {};
+async function skills(id) {
+  const { page, errors } = await open('scene=prova&id=' + id);
+  const r = await page.evaluate(async want => {
+    const g = window.__game, s = g.scene, k = s.k, A = s.A, m = s.me, out = { fa: [], interrompe: [], ricarica: [], cds: k.def.skills.map(q => q.cd), nomi: k.def.skills.map(q => q.name) }; let nan = false;
+    const go = async t => { for (let i = 0; i < t * 60; i++) { await run(1 / 60); if (![m.x, m.y, k.hp, A.dealt, ...A.foes.flatMap(f => [f.x, f.y, f.hp])].every(Number.isFinite)) nan = true; } };
+    const reset = async () => { k.stop(true); A.clear(); k.cds.fill(0); k.hp = 100; k.def.init?.(k); for (const f of A.foes) { f.revive(); f.x = f.home; f.y = A.G; f.vx = f.vy = 0; f.grounded = true; } m.setPos(1262, A.G); m.vx = m.vy = 0; m.face(1); await go(.5); };
+    const cast = async i => { k.press(i); await go(.05); return k.cast?.i === i && k.cds[i] > 0; }, done = async () => { for (let i = 0; i < 500 && k.cast; i++) await go(1 / 60); };
+    await go(.4); A.foesFight = false; const kids = A.world.children.length;   // il bersaglio di mezzo smette di tirare palline di carta
+    for (let i = 0; i < 3; i++) {   // ciascuna parte, fa quello che promette e finisce
+      await reset(); const what = want[i], d0 = A.dealt; let ok, muto = false; if (what === 'cura') k.hp = 50; if (what === 'torna') { m.setPos(900, A.G); await go(3); m.setPos(1262, A.G); await go(1.2); }
+      ok = await cast(i); if (what === 'schiva') { const w = k.def.skills[i].safe; await go((w[0] + w[1]) / 2 - .05); A.hurt(20, m.x + 60); ok &&= k.hp === 100; } for (let j = 0; j < 90; j++) { await go(1 / 60); muto ||= A.foes.some(f => f.has('mute')); } await done(); await go(.5);
+      if (what === 'danno') ok &&= A.dealt > d0; if (what === 'cura') ok &&= k.hp > 60; if (what === 'torna') ok &&= Math.abs(m.x - 900) < 120; if (what === 'zittisce') ok &&= muto; if (what === 'avatar') ok &&= k.m.av?.length > 0; if (what === 'doppio') ok &&= !!k.m.dbl; out.fa.push(ok && !k.cast && ['idle', 'flair'].includes(m.state));
+    }
+    for (let i = 0; i < 3; i++) { await reset(); if (i === 1) { await go(.6); } await cast(i); for (let j = 0; j < 200 && k.cast && k.cast.t < (k.cast.s.cancel ?? k.cast.T * .62) + .02; j++) await go(1 / 60); await tap('dash'); await go(.05); out.interrompe.push(m.state === 'dash' && !k.cast); }
+    // la ricarica dura quanto c'è scritto (le regole dei personaggi possono solo accorciarla, e Sacco e Componente a vuoto tornano subito)
+    await reset(); A.foes.forEach(f => { f.x = f.home = 2500; }); m.setPos(500, A.G); for (let i = 0; i < 3; i++) { await reset(); A.foes.forEach(f => { f.x = 2500; }); m.setPos(700, A.G); await go(.1); await cast(i); let t = .05; while (k.cds[i] > 0 && t < 20) { await go(1 / 60); t += 1 / 60; } out.ricarica.push(+(t / k.def.skills[i].cd).toFixed(2)); }
+    await reset(); A.foes.forEach((f, i) => { f.x = 1430 + i * 150; f.hp = 1e4; }); m.setPos(1250, A.G); await go(.1); const parte = await cast(3); let inv = true, n = 0; while (k.cast && n++ < 600) { if (n === 60) { A.hurt(30, m.x + 50); inv = k.hp === 100; } await go(1 / 60); } await go(3); out.super = [parte, inv, Math.round(A.foes.reduce((a, f) => a + 1e4 - f.hp, 0)), +(n / 60).toFixed(1)];
+    await go(6); out.resta = { colpi: A.shots.length, camera: !!A.cam, presi: A.foes.filter(f => f.held).length, oggetti: A.world.children.length - kids, stato: m.state }; out.nan = nan; return out;
+  }, EFFECT[id]);
+  NAMES.push(...r.nomi); CDS[id] = r.cds;
+  check(!errors.length && !r.nan && r.fa.every(Boolean), `${id}: ${r.nomi.slice(0, 3).join(', ')} partono e fanno effetto`, JSON.stringify({ errors, ...r })); check(r.interrompe.every(Boolean), `${id}: lo scatto interrompe il recupero di ogni abilità`, JSON.stringify(r.interrompe)); check(r.ricarica.every(v => v > .15 && v < 1.03) && r.ricarica[0] > .6, `${id}: le ricariche durano quanto promesso`, JSON.stringify(r.ricarica));
+  check(r.super[0] && r.super[1] && r.super[2] >= 180 && r.super[2] <= 245, `${id}: ${r.nomi[3]} vale ${r.super[2]} danni su tre bersagli, senza farsi male`, JSON.stringify(r.super)); check(!r.resta.colpi && !r.resta.camera && !r.resta.presi && r.resta.oggetti < 6 && ['idle', 'flair'].includes(r.resta.stato), `${id}: dopo la super torna tutto a posto`, JSON.stringify(r.resta)); await page.close();
+}
+/** la sala: dentro dalla porta dell'atrio, diapositive, ricariche veloci, pausa, e di nuovo in atrio */
+async function gym() {
+  const { page, errors } = await open('scene=hub&id=tacmar'); const r = await page.evaluate(async () => {
+    const out = {}, G = () => window.__game.scene, wait = async (n, t = 80) => { for (let i = 0; i < t && G()?.name !== n; i++) { await run(.1); await new Promise(r => setTimeout(r, 30)); } await run(1.2); return G()?.name === n; };
+    await run(.6); G().me.setPos(3146, 880); await run(.4); out.porta = G().info.near; await tap('use'); out.entra = await wait('gym'); const s = G(), k = s.k; s.me.setPos(1262, 880); await run(.3); const a = s.info.slide; await tap('a1'); await run(.3); out.usa = k.uses[0] === 1; out.lavagna = s.info.slide !== a || a === 1; await run(1.2); await tap('a1'); await run(.1); out.aspetta = k.uses[0] === 1;
+    await tap('opt'); await run(.7); await tap('a1'); await run(.1); out.veloci = k.uses[0] === 2; await run(1); const d = k.uses[0]; await tap('pause'); await run(.3); await tap('a1'); await run(.2); out.pausa = k.uses[0] === d; await tap('pause'); await run(.4); s.me.setPos(236, 880); await run(.4); await tap('use'); out.esce = await wait('hub'); return out; });
+  check(!errors.length && r.porta === 'formazione' && r.entra && r.esce, "sala formazione: si entra dall'atrio e si torna", JSON.stringify({ errors, ...r })); check(r.usa && r.aspetta && r.veloci && r.pausa, 'sala formazione: ricariche, prova veloce e pausa', JSON.stringify(r)); await page.close();
+}
+/** il registro: dal leggio si apre, si leggono tutte le pagine, si salta dall'indice, si volta indietro; chiuso, il gioco riprende. Poi dalla pausa, in atrio e in sala */
+async function registry() {
+  const { page, errors } = await open('scene=hub&id=fraiva'); const r = await page.evaluate(async () => {
+    const g = window.__game, out = { pagine: [], fuori: [], vuote: [] }; let s = g.scene; const I = () => s.shelf.book?.info ?? {}, wait = async (f, n = 200) => { for (let i = 0; i < n && !f(); i++) { await run(.05); await new Promise(r => setTimeout(r, 10)); } return !!f(); }, still = () => wait(() => I().phase === 'idle' && !I().busy);
+    await run(.6); s.me.setPos(1996, 880); await run(.4); out.leggio = s.info.near; await tap('use'); out.apre = await still(); const n = out.n = I().n; await wait(() => I().drawn);
+    for (let i = 0; i < n; i++) { const id = I().id; if (id !== 'index' && !await wait(() => I().drawn)) out.vuote.push(id); out.pagine.push(id); if (I().over) out.fuori.push(id); if (i < n - 1) { await tap(id === 'index' ? 'a2' : 'right'); await still(); } }
+    await tap('right'); await run(.2); out.fine = I().i === n - 1 && !I().busy; await tap('left'); await still(); out.indietro = I().i === n - 2; await tap('a1'); await still(); await tap('a1'); await still(); out.famiglia = I().id; await tap('up'); await still(); out.indice = I().id; await tap('right'); await tap('down'); await tap('ok'); await still(); out.scelta = I().id; await tap('use'); await run(.3);
+    const x = s.me.x; g.input.simulate('right', true); await run(.02); g.input.simulate('right', false); await still(); out.fermo = s.me.x === x && !s.info.free; const last = I().i; await tap('back'); await run(.4); out.chiude = !I().on && s.info.free && s.cam.visible; g.input.simulate('right', true); await run(.4); g.input.simulate('right', false); out.riprende = s.me.x > x;
+    const daPausa = async () => { await run(.3); await tap('pause'); await run(.2); await tap('down'); await tap('ok'); const ok = await still(); const at = I().i; await tap('back'); await run(.4); return ok && !I().on && (s.info.free ?? s.pad) ? at : -1; }; out.pausa = await daPausa() === last;
+    s.me.setPos(3146, 880); await run(.4); await tap('use'); await wait(() => g.scene?.name === 'gym'); s = g.scene; await run(1.4); out.sala = await daPausa() === last; return out; });
+  check(!errors.length && r.leggio === 'registro' && r.apre && r.n >= 29 && r.pagine.length === r.n && new Set(r.pagine).size === r.n, `registro: dal leggio si apre e si leggono tutte e ${r.n} le pagine doppie`, JSON.stringify({ errors, ...r })); check(!r.fuori.length && !r.vuote.length, 'registro: ogni testo sta nella sua pagina e ogni creatura ha il suo disegno', JSON.stringify([r.fuori, r.vuote]));
+  check(r.fine && r.indietro && r.famiglia === 'printer' && r.indice === 'index' && r.scelta === 'modal', 'registro: avanti, indietro, linguette e indice', JSON.stringify(r)); check(r.fermo && r.chiude && r.riprende && r.pausa && r.sala, 'registro: chiuso, il gioco riprende; si apre anche dalla pausa, in atrio e in sala', JSON.stringify(r)); await page.close();
+}
+function rules() {   // regole di progetto delle ricariche: vedi docs/ABILITA.md
+  const all = Object.entries(CDS), off = all.filter(([, c]) => c[0] < 4 || c[0] > 8 || c[3] < 70 || c[3] > 90 || c.slice(0, 3).some(v => v > 15) || c[0] + c[1] + c[2] < 20 || c[0] + c[1] + c[2] > 32); check(all.length === 10 && !off.length, 'ricariche dentro le regole di progetto', JSON.stringify(off)); check(new Set(NAMES).size === 40, 'quaranta abilità con quaranta nomi diversi', NAMES.join());
+}
 async function sizes() {
-  for (const [w, h] of [[390, 844], [844, 390], [720, 900], [2560, 1080]]) { const { page, errors } = await open('scene=hub&id=benmir', { width: w, height: h }); const ok = await page.evaluate(async () => { await run(.3); const g = window.__game; g.app.render(); return g.W * g.scale <= innerWidth + 1 && 1080 * g.scale <= innerHeight + 1; }); check(ok && !errors.length, `si adatta a ${w}×${h}`, errors.join(' | ')); await page.close(); }
+  for (const [w, h, where = 'hub'] of [[390, 844], [844, 390], [720, 900], [2560, 1080], [844, 390, 'prova'], [2560, 1080, 'prova']]) { const { page, errors } = await open(`scene=${where}&id=benmir`, { width: w, height: h }); const ok = await page.evaluate(async () => { await run(.3); const g = window.__game; g.app.render(); return g.W * g.scale <= innerWidth + 1 && 1080 * g.scale <= innerHeight + 1; }); check(ok && !errors.length, `${where === 'hub' ? 'atrio' : 'sala'}: si adatta a ${w}×${h}`, errors.join(' | ')); await page.close(); }
 }
 /** senza accelerazione grafica i personaggi non si possono disegnare: il gioco lo deve dire, non restare nero */
 async function noWebgl() {
@@ -89,6 +135,7 @@ async function noWebgl() {
   }
   check(!errors.length && out.every(r => !r.webgl && r.testo?.includes('WebGL') && r.siLegge && !r.tele), 'senza accelerazione grafica spiega cosa fare, invece di restare nero', JSON.stringify({ errors: [...new Set(errors)], out })); await b.close();
 }
-const t0 = Date.now(), half = [HEROES.slice(0, 5), HEROES.slice(5)], each = f => half.map(async l => { for (const id of l) await f(id); });
-await Promise.all([menu(), hub(), sizes(), drink(), noWebgl(), ...each(moves), ...each(turns)].map(p => p.catch(e => check(false, 'la prova si è interrotta', e.message))));
-await browser.close(); server.close(); console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(bad ? 1 : 0);
+// una coda sola, sei pagine per volta: più di così, su un computer piccolo, si rubano il tempo a vicenda
+const t0 = Date.now(), only = process.argv[2], jobs = [registry, menu, monitor, hub, gym, sizes, drink, noWebgl, ...HEROES.flatMap(id => [skills, moves, turns].map(f => Object.defineProperty(() => f(id), 'name', { value: `${f.name} ${id}` })))].filter(j => !only || j.name.includes(only));
+const worker = async () => { for (let j; (j = jobs.shift());) await j().catch(e => check(false, `${j.name}: la prova si è interrotta`, e.message)); }; await Promise.all(Array.from({ length: 6 }, worker)); if (!only) rules();
+console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); await close(bad ? 1 : 0);

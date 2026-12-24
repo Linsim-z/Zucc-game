@@ -17,6 +17,8 @@ export interface Scene {
   device?(): void;
   /** vero quando si comanda il personaggio: solo allora compaiono i pulsanti a schermo */
   readonly pad?: boolean;
+  /** vero dove si usano le abilità: compaiono anche i loro pulsanti */
+  readonly kit?: boolean;
   snapshot?(): Record<string, unknown>;
 }
 
@@ -56,7 +58,7 @@ class Game {
     // se il dispositivo arranca si abbassa la risoluzione, non la fluidità
     if (!this.locked && raw < .25) { this.frames++; this.spent += raw; if (this.frames >= 80) { const f = this.spent / this.frames; this.slow = f > 1 / 44 ? this.slow + 1 : 0; this.frames = this.spent = 0; if (this.slow >= 2 && this.quality > .5) { this.quality *= .82; this.slow = 0; this.resize(); } } }
   };
-  private padOn = false; private touchPad() { const on = this.input.device === 'touch' && !!this.scene?.pad && !this.busy; if (on === this.padOn) return; this.padOn = on; document.getElementById('pad')?.classList.toggle('on', on); if (!on) this.input.release(); }
+  private padOn = false; private touchPad() { const on = this.input.device === 'touch' && !!this.scene?.pad && !this.busy; if (on === this.padOn) return; this.padOn = on; const el = document.getElementById('pad'); el?.classList.toggle('on', on); el?.classList.toggle('kit', !!this.scene?.kit); if (!on) this.input.release(); }
   tick(dt: number) {
     this.T += dt; this.input.poll(dt); if (this.input.hit('mute')) this.toggleMute(); if (this.input.hit('full')) this.fullscreen();
     for (const w of this.waits) w.t -= dt; const due = this.waits.filter(w => w.t <= 0); this.waits = this.waits.filter(w => w.t > 0); due.forEach(w => w.ok());

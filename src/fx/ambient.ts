@@ -1,5 +1,5 @@
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { TAU, clamp, lerp, noise1, rng } from '../engine/math';
+import { clamp, lerp, noise1, rng } from '../engine/math';
 import { game } from '../engine/app';
 import { shapes } from './fx';
 
@@ -55,4 +55,3 @@ export const cone = (x: number, y: number, w: number, h: number, tint: number, a
   coneTex ??= canvas(128, 256, g => { const im = g.createImageData(128, 256); for (let j = 0; j < 256; j++) for (let i = 0; i < 128; i++) { const v = j / 255, half = lerp(.1, .5, v), u = Math.abs((i + .5) / 128 - .5) / half, e = clamp((1 - u) * 1.6), k = (j * 128 + i) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = 255 * e * e * (3 - 2 * e) * Math.pow(1 - v, 1.25); } g.putImageData(im, 0, 0); });
   const s = new Sprite(coneTex); s.anchor.set(.5, 0); s.position.set(x, y); s.width = w; s.height = h; s.tint = tint; s.alpha = a; s.blendMode = 'add'; return s;
 };
-void TAU;

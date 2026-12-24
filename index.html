@@ -20,6 +20,11 @@
   /* comandi a schermo: compaiono solo quando si tocca */
   #pad { position: fixed; inset: 0; pointer-events: none; display: none; }
   #pad.on { display: block; }
+  /* i pulsanti delle abilità ci sono solo dove si usano, al posto di USA */
+  #pad button[data-b^="a"], #pad button[data-b="ult"] { display: none; border-color: #d9a85c99; }
+  #pad.kit button[data-b^="a"], #pad.kit button[data-b="ult"] { display: block; background: none; border-color: transparent; color: transparent; } /* ci si disegna dentro il quadrante */
+  #pad.kit button[data-b^="a"].hit, #pad.kit button[data-b="ult"].hit { background: #d9a85c40; }
+  #pad.kit button[data-b="use"] { right: auto !important; left: calc(3vw + 2*var(--b) + 28px); bottom: 5vh !important; }
   #pad button { position: absolute; width: var(--b); height: var(--b); --b: clamp(54px, 15vmin, 92px); border: 2px solid #dfd2c788; border-radius: 50%; background: #17151a99; color: #dfd2c7; font: 600 clamp(13px, 3.4vmin, 19px)/1 'Barlow Condensed', sans-serif; pointer-events: auto; touch-action: none; padding: 0; -webkit-tap-highlight-color: transparent; }
   #pad button.hit { background: #d9a85ccc; color: #17151a; }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { position: fixed; left: 0; right: 0; top: calc(50vh - 37.5vw - 58px); display: block; text-align: center; font-size: 19px; color: #d9a85c; pointer-events: none; } }

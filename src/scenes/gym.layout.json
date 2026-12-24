@@ -1,0 +1,12 @@
+{
+  "comment": "Misure della sala formazione. Pixel di gioco: lo schermo è alto 1080. Dove stanno i pezzi disegnati è in gym.set.ts.",
+  "width": 3200,
+  "ground": 880,
+  "screen": { "x": 1600, "y": 336, "w": 800, "h": 452, "p": 0.84 },
+  "door": { "x": 236 },
+  "foes": [1420, 1700, 2080],
+  "lamps": [[590, 250], [2520, 250], [3010, 350]],
+  "solids": [
+    { "x0": 420, "x1": 760, "y0": 650 }, { "x0": 2560, "x1": 2960, "y0": 650 }
+  ]
+}
