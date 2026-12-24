@@ -45,7 +45,7 @@ export class Actor {
   /** moltiplicatore di velocità (il caffè dell'atrio) */
   boost = 1; /** quanto lo rallenta quello che ha addosso (i post-it): sta a parte, così non litiga con le abilità che cambiano `boost` */ drag = 1;
   /** abilità in corso */
-  doing: Doing | null = null; private did: Doing | null = null;
+  doing: Doing | null = null; private did: Doing | null = null; /** il gesto è cominciato mentre si saliva: finché dura la spinta del salto si pesa come prima, altrimenti ogni colpo farebbe volare */ private rising = false;
   /** ritocco alla posa di tutti gli stati (chi barcolla, chi trema): casting = c'è un'abilità in corso */
   tweak: ((p: Pose, c: Ctx, casting: boolean) => void) | null = null;
   /** la vela di BENMIR guidata da un'abilità: posto rispetto ai piedi, misura, quanto comanda (0..1) */
@@ -86,7 +86,7 @@ export class Actor {
   refresh() { this.airDash = this.airJump = true; }
   get dashing() { return this.dashLeft > 0; }
   /** comincia un gesto: interrompe scatto, mezzi giri e capriole */
-  begin(d: Doing) { this.doing = d; this.dashLeft = 0; this.djQ = this.landQ = 1; this.skidT = 0; this.crouching = false; }
+  begin(d: Doing) { this.doing = d; this.rising = !this.grounded && this.vy < 0; this.dashLeft = 0; this.djQ = this.landQ = 1; this.skidT = 0; this.crouching = false; }
   /** si gira verso d; at = secondi per arrivarci */
   look(d: number, T = TURN_DASH) { if (d) this.setFacing(Math.sign(d), T); }
 
@@ -120,9 +120,10 @@ export class Actor {
         else if (this.coyote > 0) this.doJump(1);
         else if (this.airJump) { this.airJump = false; this.doJump(.86, true); }
       }
+      if (this.rising && (this.vy >= 0 || !D)) this.rising = false;
       if (D && D.vy !== null) { this.vy = D.vy; if (this.vy < 0) this.grounded = false; }
       else if (!this.grounded) {
-        let g = P.grav * (D ? D.grav : 1); if (D) { /* il gesto decide da solo quanto pesa */ } else if (this.vy < 0 && !cmd.jump) g *= 2.1; else if (Math.abs(this.vy) < 110 && cmd.jump) g *= .62; else if (this.vy > 0) g *= 1.1;
+        let g = P.grav * (D ? this.rising ? Math.max(1, D.grav) : D.grav : 1); if (D) { /* il gesto decide da solo quanto pesa */ } else if (this.vy < 0 && !cmd.jump) g *= 2.1; else if (Math.abs(this.vy) < 110 && cmd.jump) g *= .62; else if (this.vy > 0) g *= 1.1;
         this.vy = Math.min(this.vy + g * dt, P.fall);
       }
     }

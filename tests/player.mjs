@@ -1,7 +1,7 @@
 /**
  * UN GIOCATORE AUTOMATICO PER I PIANI. `play` gira dentro alla pagina (aperta con `manual`) e gioca con gli stessi
- * comandi di una persona: va da chi è più vicino, colpisce, usa le abilità quando sono pronte, salta sui mobili se serve,
- * beve il caffè, raccoglie le tazze e prende l'ascensore.
+ * comandi di una persona: va da chi è più vicino, colpisce, usa le abilità quando sono pronte, sale sui mobili e ne scende
+ * se serve, beve il caffè, raccoglie le tazze e prende l'ascensore.
  *
  * Non prova a schivare: `dodge` è la parte dei colpi che una persona avrebbe schivato, e che quindi non contano
  * (0,35 chi gioca per la prima volta, 0,6 chi ha capito, 0,85 chi è bravo). `lost` è la parte del tempo in cui esita:
@@ -25,6 +25,7 @@ export async function play({ room = null, dodge = .6, lost = .25, sec = 240, see
     if (T && (h || near)) {
       const dx = T.x - m.x, a = Math.abs(dx), dir = Math.sign(dx) || 1, up = m.y - T.y, reach = CLOSE + (T.w > 60 ? T.w * .5 : 0); if (!k.cast) { move(a > reach ? dir : a < 34 && up < 40 ? -dir : 0); if (a <= reach && a > 8 && m.facing !== dir) m.look(dir); } else move(0);
       if (up > 70 && a < 260 && jumpT <= 0 && (m.grounded || m.vy > -80)) { await tap('jump'); jumpT = m.grounded ? .3 : .42; }
+      if (up < -70 && a < 240 && jumpT <= 0 && m.grounded && !k.cast && m.y < A.G - 40) { move(0); I.simulate('down', true); for (let i = 0; i < 5; i++) await step(); await tap('jump'); I.simulate('down', false); jumpT = .5; }   // è sotto al mobile: si scende
       if (think <= 0 && (!k.cast || k.cast.i === 4)) { const i = k.def.plan?.(k) ?? -1; if (i >= 0 && (h || near)) { k.press(i); think = haste + rnd() * haste; } } if (cool <= 0 && a < reach + 46 && Math.abs(m.y - 60 - T.cy) < 190) { I.simulate('hit', true); await step(); I.simulate('hit', false); cool = .1; }
     } else {
       const cup = s.cups.find(c => k.hp < 84 && Math.abs(c.x - m.x) < 1600), todo = !h && s.rooms.halls[1].state === 'free' && s.rooms.halls[2].state === 'wait' && !s.coffee && k.hp < 75 ? 7215 : null, all = s.rooms.halls.every(o => o.state === 'free'), goal = h ? h.mid : cup ? cup.x : todo ?? (all ? 18040 : 1e6), dx = goal - m.x; move(Math.abs(dx) > 20 ? Math.sign(dx) : 0);
