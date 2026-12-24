@@ -1,14 +1,14 @@
 /**
- * Disegna la SALA FORMAZIONE, dove si provano le abilità.   npm run art:gym  [-- wall mid]
+ * Disegna la SALA FORMAZIONE, dove si provano le abilità.   npm run art:gym  [-- wall mid cam]
  *
  * Era una cappella: al posto dell'altare c'è lo schermo del proiettore. Le immagini finiscono in public/assets/gym/;
  * per usare un proprio disegno si mette in art/override/gym/ (wall.png, mid.png) e si rilancia: vedi docs/IMMAGINI.md.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { archive, cables, column, radiator } from './build_hub.mjs';
 import * as P from './hub_props.mjs';
-import { Ink, C, arch, circle, hex, lerp, move, rect, TAU } from './ink.mjs';
+import { Ink, C, arch, circle, hex, move, rect, TAU } from './ink.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)), OUT = ROOT + 'public/assets/gym/', LAY = JSON.parse(readFileSync(ROOT + 'src/scenes/gym.layout.json', 'utf8')), G = LAY.ground, H = 1080, S = LAY.screen;
 const only = process.argv.slice(2).filter(a => !a.startsWith('-')), want = n => !only.length || only.includes(n), SANS = '"Barlow Condensed"', GOTH = '"Grenze Gotisch"';
@@ -107,5 +107,14 @@ async function mid() {
   for (const [x, y] of LAY.lamps) P.lamp(k, x, y); return k.save(OUT + 'mid.webp', { q: 90 });
 }
 
-for (const [n, f] of Object.entries({ wall, mid })) if (want(n)) { const t = Date.now(), r = await f(); console.log(n, JSON.stringify(r), Date.now() - t + 'ms'); if (n === 'mid') writeFileSync(ROOT + 'src/scenes/gym.generated.json', JSON.stringify({ flames: FL })); }
-void lerp;
+/** la stanza intera, piccola e senza parallasse: è lo sfondo del monitor nel menu di selezione quando si provano le abilità */
+async function cam() {
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas'), z = .45, c = createCanvas(Math.round(LAY.width * z), Math.round(H * z)), g = c.getContext('2d'), at = 1560 - S.x; g.scale(z, z);
+  for (const [l, dx] of [['wall', at], ['mid', 0]]) for (let i = 0, x = dx; ; i++) { const f = `${OUT}${l}-${i}.webp`; if (!existsSync(f)) break; const im = await loadImage(f), k = LAY.layers[l].scale; g.drawImage(im, x, 0, im.width / k, im.height / k); x += im.width / k; }
+  g.globalCompositeOperation = 'lighter'; const lamp = (x, y, r, c, a, sy = 1) => { g.save(); g.translate(x, y); g.scale(1, sy); const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, hex(c, a)); q.addColorStop(1, hex(c, 0)); g.fillStyle = q; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); };
+  for (const [x, y, k] of JSON.parse(readFileSync(ROOT + 'src/scenes/gym.generated.json', 'utf8')).flames) { lamp(x, y - 10, 120, '#ff9d4a', .3); g.fillStyle = '#ffd9a0'; g.beginPath(); g.ellipse(x, y - 11 * k, 5 * k, 14 * k, 0, 0, TAU); g.fill(); }
+  for (const [x, y] of LAY.lamps) lamp(x, y + 60, 260, '#f6d69c', .3); lamp(1560, S.y, 620, '#d9cfe0', .13, .75);
+  const f = ROOT + 'public/assets/select/cam-gym.webp'; writeFileSync(f, c.toBuffer('image/webp', 80)); return [f.slice(ROOT.length), c.width, c.height];
+}
+
+for (const [n, f] of Object.entries({ wall, mid, cam })) if (want(n)) { const t = Date.now(), r = await f(); console.log(n, JSON.stringify(r), Date.now() - t + 'ms'); if (n === 'mid') writeFileSync(ROOT + 'src/scenes/gym.generated.json', JSON.stringify({ flames: FL })); }

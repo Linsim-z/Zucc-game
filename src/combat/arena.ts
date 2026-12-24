@@ -49,6 +49,7 @@ export class Arena {
   readonly over = new Container();
   readonly fx: Fx; readonly foes: Foe[] = []; shots: Shot[] = []; private things: Thing[] = [];
   me!: Actor; kit!: Kit; lvl!: Level; G: number; bounds: [number, number]; t = 0; foesFight = true; kos = 0; lure: Lure | null = null; readonly calm = game.calm;
+  /** volume dei suoni; sotto a 1 non trema lo schermo e la musica non si abbassa: serve al monitor del menu, che recita le abilità in miniatura */ vol = 1;
   /** dove guarda la telecamera adesso (lo scrive la scena) e dove la vorrebbe chi sta facendo una super */
   view = { x: 0, y: 0, w: 1920, h: 1080 }; cam: { x: number | null; y: number | null; z: number; t: number } | null = null;
   /** danno fatto in totale, per le misure */
@@ -80,8 +81,10 @@ export class Arena {
   get foesHalted() { return this.foeStop > 0; }
   dark(a: number, s: number, tint = 0x0d0c0f) { this.dimTo = a; this.dimT = s; this.dimTint = tint; }
   look(x: number | null, z: number, s: number, y: number | null = null) { this.cam = { x, y, z, t: s }; }
-  shake(v: number) { game.shake(v); }
-  sfx(n: Sfx, v = 1, p = 1, x = this.me?.x ?? 0) { game.audio.play(n, v, clamp((x - this.view.x - this.view.w / 2) / this.view.w * 1.6, -1, 1), p); }
+  shake(v: number) { if (this.vol === 1) game.shake(v); }
+  /** abbassa la musica fino a k per s secondi */
+  duck(k: number, s: number) { if (this.vol === 1) game.audio.duck(k, s); }
+  sfx(n: Sfx, v = 1, p = 1, x = this.me?.x ?? 0) { if (this.vol > 0) game.audio.play(n, v * this.vol, clamp((x - this.view.x - this.view.w / 2) / this.view.w * 1.6, -1, 1), p); }
   /** battute trascorse: quelle della musica se suona, altrimenti le stesse sul tempo di gioco */
   get beatT() { return game.audio.beatT ?? this.t * 92 / 60; }
   rnd(a = -1, b = 1) { return a + this.R() * (b - a); }

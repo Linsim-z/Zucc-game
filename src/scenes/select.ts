@@ -1,18 +1,20 @@
-import { Container, Graphics, RenderTexture, Sprite, Text, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, RenderTexture, Sprite, Text, Texture } from 'pixi.js';
 import { Actor, NO_CMD } from '../characters/actor';
 import { RIGS } from '../characters/rigs';
 import { Hero, ROSTER, STATS, hero } from '../characters/roster';
 import { Scene, VH, game } from '../engine/app';
 import { ATLAS, characterTexture, loadTexture } from '../engine/assets';
 import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
+import type { Btn } from '../engine/input';
 import { Flames, Motes, Rain, Storm, halo } from '../fx/ambient';
 import { Fx, shapes } from '../fx/fx';
 import { Rig } from '../rig/rig';
 import { COL, GOTH, gradTex, hints, keycap, slab, spr, txt } from '../ui/ui';
-import { Demo } from './demo';
+import { dialFace } from '../ui/dials';
+import { Demo, reels } from './demo';
 
 /** SALA DI SELEZIONE: prima il titolo sulla Torre, poi il piedistallo con chi timbra oggi. */
-const FLOOR = 812, K = 2.08, PLINTH = 806, N = ROSTER.length;
+const BTN: Btn[] = ['a1', 'a2', 'a3', 'ult'], FLOOR = 812, K = 2.08, PLINTH = 806, N = ROSTER.length;
 const CANDLES = [[-262, 14], [-236, 38], [-286, 72], [-314, 92], [252, 28], [276, 52], [302, 84]].map(([x, y]) => [x, PLINTH + y]);
 const SHAFT = [[956, 823], [958, 769], [960, 716], [962, 662], [963, 608], [964, 554], [964, 500], [964, 447]];
 const lvl = { solids: [{ x0: -1e5, x1: 1e5, y0: FLOOR, y1: 2000 }], left: -1e5, right: 1e5 };
@@ -29,8 +31,11 @@ class SelectScene implements Scene {
   private rain = new Rain(1000, 800, .9); private flames = new Flames(CANDLES, 1.35); private motes = new Motes(1200, 800, 46); private storm = new Storm(); private flash: Sprite; private lift = new Container(); private beam: Graphics; private shade: Sprite;
   private fx = new Fx(); private spot = new Container(); private cache = new Map<string, Actor>(); private actor: Actor | null = null; private demo: Demo; private flare = halo(0, 560, 520, COL.gold, 0);
   private i: number; private s: number; private phase: 'title' | 'select' | 'done'; private W = 1920; private t = 0; private acc = 0; private look = 0; private lookTo = 0; private stageX = 960; private px = 0; private open = false; private spin = 0;
-  private nameT = txt('', { size: 136, bold: true, color: COL.white, shadow: .7 }); private roleT = txt('', { size: 43, italic: true }); private quoteT = txt('', { size: 35, italic: true, color: COL.pale, lh: 42 }); private rule = new Graphics(); private stats: { g: Graphics; v: number; to: number; w: number }[] = []; private swap = 1; private plate = new Container(); private press!: Text; private pressC = new Container();
+  private nameT = txt('', { size: 136, bold: true, color: COL.white, shadow: .7 }); private roleT = txt('', { size: 43, italic: true }); private quoteT = txt('', { size: 35, italic: true, color: COL.pale, lh: 40 }); private rule = new Graphics(); private stats: { g: Graphics; v: number; to: number; w: number }[] = []; private swap = 1; private plate = new Container(); private press!: Text; private pressC = new Container();
   private cells: { c: Container; off: Sprite; on: Sprite; face: Sprite; name: Text; k: number }[] = []; private stamp = new Container(); private stampT = -1; private hover = -1; private capL = new Container(); private capR = new Container(); private sound = new Graphics();
+
+  /** le quattro abilità: un quadrante per ciascuna; quella che si vede nel monitor prende il posto della citazione */
+  private dials: { c: Container; g: Graphics; ic: Graphics; key: Container; hv: number }[] = []; private kits: Awaited<ReturnType<typeof reels>> | null = null; private about = new Container(); private abName = txt('', { size: 38, bold: true }); private abCd = txt('', { size: 30, bold: true, color: COL.gold, anchor: [1, 0] }); private abText = txt('', { size: 29, color: COL.cream, wrap: 600, lh: 34 }); private mix = 0; private seg = -1; private room = 146; private dead = false;
 
   constructor(private o: { title?: boolean; id?: string; onPick: (id: string) => void }, private tex: Tex, private chars: Texture[]) {
     this.i = Math.max(0, ROSTER.findIndex(h => h.id === (o.id ?? 'linsim'))); this.phase = o.title ? 'title' : 'select'; this.s = o.title ? 0 : 1; const r = this.root;
@@ -43,13 +48,19 @@ class SelectScene implements Scene {
     // targa sul piedistallo
     this.plate.position.set(0, 850); this.plate.eventMode = 'static'; this.plate.cursor = 'pointer'; this.plate.on('pointertap', () => this.confirm());
     // pannello
-    this.demo = new Demo(tex.tv); this.panel.addChild(this.nameT, this.roleT, this.rule, this.quoteT, this.demo.c); for (const [label] of STATS) { const t = txt(label, { size: 32 }), g = new Graphics(); this.panel.addChild(t, g); this.stats.push({ g, v: 0, to: 0, w: 300 }); (g as any).label = t; }
+    this.demo = new Demo(tex.tv); this.panel.addChild(this.nameT, this.roleT, this.rule, this.quoteT, this.demo.c); for (const [label] of STATS) { const t = txt(label, { size: 27, color: COL.pale }), g = new Graphics(); this.panel.addChild(t, g); this.stats.push({ g, v: 0, to: 0, w: 300 }); (g as any).label = t; }
+    this.abText.y = 45; this.about.y = 284; this.about.addChild(this.abName, this.abCd, this.abText); this.panel.addChild(this.about);
+    for (let i = 0; i < 4; i++) {
+      const c = new Container(), r = i === 3 ? 44 : 38, ic = new Graphics(), g = new Graphics(), key = new Container(), d = { c, g, ic, key, hv: 0 }; ic.scale.set(r / 40 * .72); c.addChild(dialFace(r), ic, g, key); c.alpha = 0; c.eventMode = 'static'; c.cursor = 'pointer';
+      c.on('pointertap', () => this.tryOut(i)); c.on('pointerover', () => { d.hv = 1; }); c.on('pointerout', () => { d.hv = 0; }); this.panel.addChild(c); this.dials.push(d);
+    }
+    this.demo.onSeg = i => this.show(i); reels().then(m => { if (this.dead) return; this.kits = m; this.icons(); this.show(this.demo.seg); }).catch(() => {});
     this.portraits(); this.buildTitle(); this.buildStamp(); this.device(); this.fill(true);
     game.app.canvas.addEventListener('pointermove', this.onMove);
     if (this.s === 1) this.drop();
   }
   private onMove = (e: PointerEvent) => { this.lookTo = clamp((game.toView(e.clientX, e.clientY).x / this.W - .5) * 2, -1, 1); };
-  destroy() { game.app.canvas.removeEventListener('pointermove', this.onMove); this.demo.destroy(); this.fx.clear(); for (const a of this.cache.values()) a.destroy(); for (const c of this.cells) c.face.texture.destroy(true); this.root.destroy({ children: true }); }
+  destroy() { this.dead = true; game.app.canvas.removeEventListener('pointermove', this.onMove); this.demo.destroy(); this.fx.clear(); for (const a of this.cache.values()) a.destroy(); for (const c of this.cells) c.face.texture.destroy(true); this.root.destroy({ children: true }); }
   snapshot() { return { id: ROSTER[this.i].id }; }
   ready() { this.open = true; }
 
@@ -74,14 +85,18 @@ class SelectScene implements Scene {
   device() {
     const d = game.input.device; this.pressC.removeChildren().forEach(c => c.destroy({ children: true })); if (d === 'keys') { this.press = txt('Clicca o premi un tasto', { size: 48, bold: true, color: COL.gold, anchor: [.5, .5], shadow: .8 }); } else this.press = txt(d === 'touch' ? 'Tocca per entrare' : 'Premi A', { size: 48, bold: true, color: COL.gold, anchor: [.5, .5], shadow: .8 }); this.pressC.addChild(this.press);
     this.plate.removeChildren().forEach(c => c.destroy({ children: true })); const k = keycap('ok', d, 38), t = txt('Timbra il cartellino', { size: 33, bold: true, color: COL.white }), w = (k as any).w + t.width + 52, bg = slab(w, 62, { fill: 0x5a4636, rim: 0xe8c99a, seed: 9, cut: 9 }); bg.x = -w / 2; bg.y = -31; k.position.set(-w / 2 + 20, -20); t.position.set(-w / 2 + (k as any).w + 32, -21); this.plate.addChild(bg, k, t);
+    this.dials.forEach((q, i) => { q.key.removeChildren().forEach(c => c.destroy({ children: true })); if (d === 'touch') return; const n = keycap(BTN[i], d, 26); n.position.set(-(n as any).w / 2, i === 3 ? 33 : 27); q.key.addChild(n); });
     for (const [c, b] of [[this.capL, 'left'], [this.capR, 'right']] as const) { c.removeChildren().forEach(x => x.destroy({ children: true })); const q = keycap(b, d, 44); q.x = -22; c.addChild(q); c.eventMode = 'static'; c.cursor = 'pointer'; c.removeAllListeners(); c.on('pointertap', () => this.pick(this.i + (b === 'left' ? -1 : 1))); }
     const s = this.sound, m = game.audio.muted; s.clear().poly([-19, -6, -9, -6, 2, -15, 2, 15, -9, 6, -19, 6]).fill(COL.pale); if (m) s.moveTo(9, -8).lineTo(22, 8).moveTo(22, -8).lineTo(9, 8).stroke({ color: COL.red, width: 4 }); else s.arc(3, 0, 11, -.8, .8).stroke({ color: COL.pale, width: 3.4 }).moveTo(3 + 19 * Math.cos(-.8), 19 * Math.sin(-.8)).arc(3, 0, 19, -.8, .8).stroke({ color: COL.pale, width: 3.4 });
     this.layout(this.W);
   }
   layout(W: number) {
     this.W = W; this.px = W < 1920 ? lerp(392, 640, (W - 1440) / 480) : lerp(640, 900, (W - 1920) / 600); const x0 = this.px + 556, free = W - x0 - 56, w = Math.min(free, 700); this.panel.position.set(x0 + (free - w) * .35, 0); const P = this.panel as any; P.w = w;
-    this.nameT.position.set(-4, 62); this.nameT.style.fontSize = w < 520 ? 118 : 136; this.roleT.position.set(0, w < 520 ? 196 : 212); this.rule.clear().poly([0, 0, w * .6, -2, w, 1, w * .5, 3]).fill({ color: COL.pale, alpha: .6 }); this.rule.y = 272; this.quoteT.position.set(0, 290); this.quoteT.style.wordWrap = true; this.quoteT.style.wordWrapWidth = w; const k = Math.min(1, w / 560);
-    this.stats.forEach((s, i) => { const l = (s.g as any).label as Text; l.position.set(0, 392 + i * 41); s.g.position.set(104, 414 + i * 41); s.w = Math.min(456, w - 108); }); this.demo.c.scale.set(k); this.demo.c.position.set(0, 852 - 316 * k - (1 - k) * 60);
+    const up = w < 520 ? 0 : 14; this.nameT.position.set(-4, 62 - up); this.nameT.style.fontSize = w < 520 ? 118 : 136; this.roleT.position.set(0, w < 520 ? 196 : 200); this.rule.clear().poly([0, 0, w * .6, -2, w, 1, w * .5, 3]).fill({ color: COL.pale, alpha: .6 }); this.rule.y = 272 - up; this.quoteT.position.set(0, 281 - up); this.about.y = 284 - up; this.quoteT.style.wordWrap = true; this.quoteT.style.wordWrapWidth = w; const k = Math.min(1, w / 560);
+    // dal basso: monitor, quadranti, riga delle andature, citazione
+    const top = 852 - 316 * k - (1 - k) * 60, col = Math.min(w, 560) / 3, y = top - 63, step = Math.min(116, (w - 60) / 3.6); this.demo.c.scale.set(k); this.demo.c.position.set(0, top);
+    this.dials.forEach((d, i) => { d.c.position.set(46 + i * step + (i === 3 ? 8 : 0), y - (i === 3 ? 4 : 0)); d.c.hitArea = new Rectangle(-step / 2, -54, step, 108); }); this.stats.forEach((s, i) => { const l = (s.g as any).label as Text; l.position.set(i * col, y - 111); s.g.position.set(i * col, y - 70); s.w = col - 26; });
+    this.room = y - 50 - 284 + up; this.abText.style.wordWrapWidth = w; this.abCd.position.set(w, 5); this.fit();
     this.shade.position.set(this.px + 470, 0); this.shade.width = W - this.px - 470; this.shade.height = VH; const gap = Math.min(124, (W - 200) / N); this.row.position.set(W / 2, 1052); this.cells.forEach((c, i) => { c.c.x = (i - (N - 1) / 2) * gap; }); this.capL.position.set(-(N / 2) * gap - 38, -118); this.capR.position.set((N / 2) * gap + 38, -118); this.corner.position.set(W, 0); this.head.scale.set(W < 1640 ? .8 : 1); this.motes.size(W, 820); this.stamp.position.set(this.px, 560); this.title.position.set(W / 2, 640);
   }
 
@@ -89,8 +104,15 @@ class SelectScene implements Scene {
   private enter() { if (this.phase !== 'title') return; this.phase = 'select'; game.audio.play('pick'); }
   private pick(i: number) { if (this.phase !== 'select' || this.s < .5) return; const n = ((i % N) + N) % N; if (n === this.i) return; this.i = n; game.audio.play('tick', 1, (n - 4.5) / 6, .9 + n * .03); this.fill(); this.drop(); }
   private fill(first = false) {
-    const h = ROSTER[this.i]; this.nameT.text = h.name; this.roleT.text = h.role.toUpperCase(); this.roleT.style.fill = h.accent; this.quoteT.text = `«${h.quote}»`; STATS.forEach(([, f], i) => { this.stats[i].to = f(h.id); }); this.swap = first ? 1 : 0; this.demo.show(h);
+    const h = ROSTER[this.i]; this.nameT.text = h.name; this.roleT.text = h.role.toUpperCase(); this.roleT.style.fill = h.accent; this.quoteT.text = `«${h.quote}»`; STATS.forEach(([, f], i) => { this.stats[i].to = f(h.id); }); this.swap = first ? 1 : 0; this.icons(); this.demo.show(h);
   }
+  // ------------------------------------------------------------------ abilità
+  /** chi sceglie vuole vedere una mossa: il monitor la recita, con i suoni */
+  private tryOut(i: number) { if (this.phase !== 'select' || this.s < .9 || !this.kits) return; game.audio.play('tick', 1, .4, 1.1 + i * .06); this.demo.play(i); }
+  private icons() { const k = this.kits?.kitOf(ROSTER[this.i].id); if (k) this.dials.forEach((d, i) => k.skills[i].icon(d.ic.clear())); }
+  private show(i: number) { this.seg = i; const k = this.kits?.kitOf(ROSTER[this.i].id); if (!k || i < 0) return; const s = k.skills[i]; this.abName.text = s.name; this.abName.style.fill = ROSTER[this.i].accent; this.abCd.text = `${i === 3 ? 'super, ' : ''}ricarica ${s.cd} s`; this.abText.text = s.text; this.fit(); }
+  /** il testo più lungo deve stare sopra ai quadranti anche sullo schermo più stretto */
+  private fit() { for (const z of [34, 31, 29, 27, 25]) { this.abText.style.fontSize = z; this.abText.style.lineHeight = z + 5; if (this.abText.height <= this.room - 45) break; } }
   private drop() {
     const old = this.actor, h = ROSTER[this.i]; if (old) { this.fx.ghost(old, h.accent, .55, .34); this.fx.ghost(old, 0x17151a, .5, .22); } let a = this.cache.get(h.id); if (!a) { a = new Actor(h.id, this.chars[this.i], this.fx, K); a.treadmill = true; a.onEvent = (e, p) => { if (e === 'land') { game.audio.play('land', .9, -.3, .9); game.shake(.16 + .22 * a!.mv.par.weight); for (const d of [-1, 1]) this.fx.dust(d * 60, FLOOR, d, 7, 2.1 + p); } }; this.cache.set(h.id, a); }
     this.spot.removeChildren(); this.spot.addChild(a.view); this.actor = a; a.vx = 0; a.setPos(0, FLOOR - 250); a.face(1); a.grounded = false; a.vy = 1150;
@@ -104,7 +126,7 @@ class SelectScene implements Scene {
   update(dt: number) {
     this.t += dt; const I = game.input, T = this.t;
     if (this.phase === 'title') { if (this.open && I.pressed.size && !I.hit('mute') && !I.hit('full')) this.enter(); }
-    else if (this.phase === 'select' && this.open) { if (I.menu('left')) this.pick(this.i - 1); if (I.menu('right')) this.pick(this.i + 1); if (I.hit('ok') && this.s > .9) this.confirm(); if (I.hit('back') && !I.hit('dash')) { this.phase = 'title'; } }
+    else if (this.phase === 'select' && this.open) { if (I.menu('left')) this.pick(this.i - 1); if (I.menu('right')) this.pick(this.i + 1); BTN.forEach((b, i) => { if (I.hit(b)) this.tryOut(i); }); if (I.hit('ok') && this.s > .9) this.confirm(); if (I.hit('back') && !I.hit('dash')) { this.phase = 'title'; } }
     const s0 = this.s; this.s = clamp(this.s + dt / 1.05 * (this.phase === 'title' ? -1 : 1)); if (s0 < .52 && this.s >= .52) this.drop(); if (this.s < .5 && this.actor) { this.fx.ghost(this.actor, 0x17151a, .5, .3); this.spot.removeChildren(); this.actor = null; }
     const e = ease.io3(this.s); this.look = damp(this.look, this.lookTo + noise1(T * .12, 2) * .35, 2.4, dt); const c = this.look, sx = this.stageX = lerp(this.W / 2, this.px, e);
     this.hall.x = sx - 1320 - c * 7; this.sky.x = sx - lerp(955, 750, e) - c * 2.5; this.rain.c.x = sx - 500; this.stand.x = this.plate.x = sx - c * 13; this.shade.alpha = e; this.shade.x = lerp(this.W, this.px + 470, e);
@@ -113,8 +135,9 @@ class SelectScene implements Scene {
     // titolo
     const o = clamp(1 - this.s * 2.6); this.title.visible = o > 0; this.title.alpha = o; this.title.y = 640 - (1 - o) * 60; this.press.alpha = .55 + .45 * Math.sin(T * 3); this.head.alpha = clamp(this.s * 3 - 2); this.head.x = lerp(-40, 46, ease.out3(clamp(this.s * 3 - 2)));
     // pannello
-    const p = ease.out3(clamp(this.s * 2.2 - 1.2)), base = this.px + 556; this.panel.alpha = p; const w = (this.panel as any).w as number, free = this.W - base - 56; this.panel.x = base + (free - w) * .35 + (1 - p) * 140; this.swap = Math.min(1, this.swap + dt / .26); const q = ease.out3(this.swap); this.nameT.x = -4 + (1 - q) * 46; this.nameT.alpha = q; this.roleT.x = (1 - q) * 30; this.roleT.alpha = q; this.quoteT.alpha = clamp(q * 1.6 - .6); this.quoteT.x = (1 - q) * 18;
-    const H = ROSTER[this.i]; for (const [i, st] of this.stats.entries()) { st.v = damp(st.v, st.to * p, 9 - i, dt); const W = st.w, x = W * st.v; st.g.clear().poly([0, -5, W, -4, W - 3, 5, 2, 6]).fill({ color: 0x4a434d, alpha: .75 }).poly([0, -7, x * .5, -8, x, -5, x - 7, 7, x * .4, 8, 2, 7]).fill(H.accent); for (let j = 1; j < 10; j++) st.g.rect(W * j / 10 - 1.5, -9, 3, 18).fill({ color: 0x1d1a20, alpha: .85 }); }
+    const p = ease.out3(clamp(this.s * 2.2 - 1.2)), base = this.px + 556; this.panel.alpha = p; const w = (this.panel as any).w as number, free = this.W - base - 56; this.panel.x = base + (free - w) * .35 + (1 - p) * 140; this.swap = Math.min(1, this.swap + dt / .26); const q = ease.out3(this.swap); this.nameT.x = -4 + (1 - q) * 46; this.nameT.alpha = q; this.roleT.x = (1 - q) * 30; this.roleT.alpha = q; this.mix = damp(this.mix, this.seg >= 0 && this.kits ? 1 : 0, 13, dt); const calm = clamp(1 - this.mix * 2); this.quoteT.alpha = clamp(q * 1.6 - .6) * calm; this.quoteT.x = (1 - q) * 18; this.about.alpha = clamp(this.mix * 2 - 1) * q; this.about.x = (1 - this.mix) * 22;
+    this.dials.forEach((d, i) => { const on = i === this.seg, g = d.g, r = i === 3 ? 44 : 38; d.c.alpha = damp(d.c.alpha, this.kits ? 1 : 0, 9, dt); d.ic.alpha = damp(d.ic.alpha, on || this.seg < 0 || d.hv ? 1 : .5, 12, dt); d.c.scale.set(damp(d.c.scale.x, on ? 1.12 : d.hv ? 1.06 : 1, 16, dt)); g.clear(); if (on) { const a = -Math.PI / 2; g.circle(0, 0, r + 5).stroke({ color: COL.ink, width: 5 }).arc(0, 0, r + 5, a, a + Math.PI * 2 * Math.max(.002, this.demo.q)).stroke({ color: ROSTER[this.i].accent, width: 4.5 }); } });
+    const H = ROSTER[this.i]; for (const [i, st] of this.stats.entries()) { st.g.alpha = ((st.g as any).label as Text).alpha = calm; st.v = damp(st.v, st.to * p, 9 - i, dt); const W = st.w, x = W * st.v; st.g.clear().poly([0, -5, W, -4, W - 3, 5, 2, 6]).fill({ color: 0x4a434d, alpha: .75 }).poly([0, -7, x * .5, -8, x, -5, x - 7, 7, x * .4, 8, 2, 7]).fill(H.accent); for (let j = 1; j < 8; j++) st.g.rect(W * j / 8 - 1.5, -9, 3, 18).fill({ color: 0x1d1a20, alpha: .85 }); }
     if (p > 0 && this.s > .5) this.demo.update(dt);
     // nicchie
     const rr = ease.out3(clamp(this.s * 2 - 1)); this.row.y = 1052 + (1 - rr) * 260; this.cells.forEach((n, i) => { const on = i === this.i ? 1 : 0; n.k = damp(n.k, on, 16, dt); const hv = this.hover === i && !on ? .5 : 0; n.c.y = -n.k * 15 - hv * 8; n.c.scale.set(1 + n.k * .07); n.on.alpha = n.k; n.face.tint = tone(lerp(.46 + hv * .5, 1, n.k)); n.name.style.fill = on ? COL.gold : COL.pale; }); this.capL.alpha = this.capR.alpha = .9;

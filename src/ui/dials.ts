@@ -7,15 +7,18 @@ import { COL, keycap, txt } from './ui';
 
 /** QUADRANTI: tre orologi per le abilità e uno grande per la super. La lancetta gira finché la ricarica non è finita. */
 const KEYS: Btn[] = ['a1', 'a2', 'a3', 'ult'], R = [40, 40, 40, 54];
+/** cassa e tacche di un quadrante di raggio r */
+export function dialFace(r: number) {
+  const face = new Graphics(), p: number[] = []; for (let j = 0; j < 14; j++) { const a = j / 14 * TAU + .1, q = r + 6 + (j * 37 % 5) * .7; p.push(Math.cos(a) * q, Math.sin(a) * q); } face.poly(p).fill({ color: COL.ink, alpha: .95 }).circle(0, 0, r).fill(0x2a262d); face.arc(0, 0, r + 3.4, Math.PI * .82, Math.PI * 1.62).stroke({ color: COL.cream, width: 3.2 }); face.arc(0, 0, r + 3, Math.PI * 1.7, Math.PI * .4).stroke({ color: 0x5b545d, width: 1.6 });
+  for (let j = 0; j < 12; j++) { const a = j / 12 * TAU, b = r - 2, e = j % 3 ? 4 : 8; face.moveTo(Math.cos(a) * b, Math.sin(a) * b).lineTo(Math.cos(a) * (b - e), Math.sin(a) * (b - e)).stroke({ color: 0x91888a, width: j % 3 ? 1.6 : 2.6 }); } return face;
+}
 interface Dial { c: Container; ic: Graphics; g: Graphics; key: Container; n: Text; r: number; k: number; shown: number; on: number }
 
 export class Dials {
   readonly c = new Container(); private info = new Container(); private d: Dial[] = []; private stickT = 0; private bar = new Graphics(); private rule = new Graphics(); private label: Text; private t = 0; private hp = 100; private lag = 100; private W = 1920;
   constructor(readonly k: Kit) {
     KEYS.forEach((_, i) => {
-      const c = new Container(), r = R[i], face = new Graphics(), ic = new Graphics(), g = new Graphics(), key = new Container(), n = txt('', { size: i === 3 ? 46 : 38, bold: true, color: COL.white, anchor: [.5, .5], shadow: 1 });
-      const p: number[] = []; for (let j = 0; j < 14; j++) { const a = j / 14 * TAU + .1, q = r + 6 + (j * 37 % 5) * .7; p.push(Math.cos(a) * q, Math.sin(a) * q); } face.poly(p).fill({ color: COL.ink, alpha: .95 }).circle(0, 0, r).fill(0x2a262d); face.arc(0, 0, r + 3.4, Math.PI * .82, Math.PI * 1.62).stroke({ color: COL.cream, width: 3.2 }); face.arc(0, 0, r + 3, Math.PI * 1.7, Math.PI * .4).stroke({ color: 0x5b545d, width: 1.6 });
-      for (let j = 0; j < 12; j++) { const a = j / 12 * TAU, b = r - 2, e = j % 3 ? 4 : 8; face.moveTo(Math.cos(a) * b, Math.sin(a) * b).lineTo(Math.cos(a) * (b - e), Math.sin(a) * (b - e)).stroke({ color: 0x91888a, width: j % 3 ? 1.6 : 2.6 }); }
+      const c = new Container(), r = R[i], face = dialFace(r), ic = new Graphics(), g = new Graphics(), key = new Container(), n = txt('', { size: i === 3 ? 46 : 38, bold: true, color: COL.white, anchor: [.5, .5], shadow: 1 });
       k.def.skills[i].icon(ic); ic.scale.set(r / 40 * .72); c.addChild(face, ic, g, n, key); this.c.addChild(c); this.d.push({ c, ic, g, key, n, r, k: 1, shown: -1, on: 1 });
     });
     this.label = txt(k.def.rule, { size: 26, italic: true, color: COL.pale, shadow: .9 }); this.rule.position.set(0, 26); this.label.position.set(232, 22); this.info.addChild(this.bar, this.rule, this.label); this.c.addChild(this.info);

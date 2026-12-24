@@ -67,6 +67,9 @@ export class Foe {
   /** torna come nuovo */
   revive() { for (const c of this.gear.removeChildren()) c.destroy({ children: true }); this.hp = this.lag = this.max; this.ko = 0; this.st.clear(); this.held = this.gone = false; this.barT = 0; this.spin = this.spinV = 0; this.scale = 1; }
 
+  /** al suo posto, dritto e come nuovo */
+  reset() { this.revive(); this.x = this.home; this.y = this.A.G; this.vx = this.vy = this.wind = this.tilt.x = this.tilt.v = 0; this.grounded = true; }
+
   // ------------------------------------------------------------ fisica e comportamento (tempo di gioco)
   step(dt: number) {
     this.t += dt; for (const [s, v] of this.st) { if (v - dt <= 0) this.drop(s); else this.st.set(s, v - dt); }

@@ -115,7 +115,7 @@ export const MADSTE: KitDef = {
       start(k) { k.vx = 0; },
       clip(p, c) { base(p, c); const j = 1 - win(c.t, .2, .8, .1); p.head *= j; zitti(p, c.t); },
       at: [[.24, k => {
-        const A = k.A, a = k.a; A.sfx('hush', 1); game.audio.duck(.12, 2.5); k.kit.m.hush = 3; k.kit.m.veil = A.t; for (const f of A.near(a.x, 720)) f.put('mute', 2.5); A.word('Silenzio!', a.x, a.y - 280, { size: 66, color: 0xc9c2c4, rot: 0 });
+        const A = k.A, a = k.a; A.sfx('hush', 1); k.A.duck(.12, 2.5); k.kit.m.hush = 3; k.kit.m.veil = A.t; for (const f of A.near(a.x, 720)) f.put('mute', 2.5); A.word('Silenzio!', a.x, a.y - 280, { size: 66, color: 0xc9c2c4, rot: 0 });
         A.paint(.6, 'back', (g, q) => { const r = 60 + 900 * ease.out3(q); g.ellipse(a.x, a.y - 100, r, r * .72).stroke({ color: 0xc9c2c4, width: 26 * (1 - q), alpha: .5 * (1 - q) }); });
         const v = new Graphics(); A.add(v, 'over', (_d, t) => { const on = k.kit.m.hush > 0 ? 1 : 0; k.d.v = lerp(k.d.v ?? 0, on, .12); v.clear().rect(0, 0, game.W, VH).fill({ color: 0x5c6068, alpha: .3 * k.d.v }); return t < .5 || k.d.v > .02; }, true); k.d.v = 0;
         for (const s of A.shots) if (!s.mine) { (s.d as any).g = 2600; s.vx *= .05; s.vy = 0; s.dmg = 0; (s.d as any).bounce = 1; }
@@ -146,4 +146,4 @@ export const MADSTE: KitDef = {
   plan(k) { const a = k.a, F = k.A.near(a.x, 640), n = F.length; if (!n) return -1; if (k.ready(3)) return 3; if (k.ready(2) && k.ready(1)) return 2; if (k.ready(1)) return 1; if (k.ready(0) && k.A.near(a.x, 430, a.facing).length) return 0; return -1; },
 };
 /** il primo rumore rompe il silenzio */
-function endHush(k: Kit) { k.m.hush = 0; game.audio.duck(1, .1); k.A.sfx('drum', 1, .8); }
+function endHush(k: Kit) { k.m.hush = 0; k.A.duck(1, .1); k.A.sfx('drum', 1, .8); }
