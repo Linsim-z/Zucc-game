@@ -12,10 +12,14 @@ import { createCanvas, free, loadImage } from './brush.mjs';
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 for (const [f, n] of [['barlow-condensed/files/barlow-condensed-latin-600-normal', 'Barlow Condensed'], ['grenze-gotisch/files/grenze-gotisch-latin-600-normal', 'Grenze Gotisch'], ['covered-by-your-grace/files/covered-by-your-grace-latin-400-normal', 'Covered By Your Grace']]) GlobalFonts.registerFromPath(`${ROOT}node_modules/@fontsource/${f}.woff2`, n);
 const override = (dir, n) => ['png', 'webp'].map(e => `${ROOT}art/override/${dir}/${n}.${e}`).find(existsSync);
+/** l'immagine fatta a mano con questo nome, se c'è */
+export const drawn = async (dir, n) => { const f = override(dir, n); return f ? loadImage(f) : null; };
 const round = v => Math.round(v * 100) / 100;
+/** l'originale prende la misura del pezzo che sostituisce; se le proporzioni non tornano lo dice, invece di stirarlo in silenzio */
+const fit = (im, c, name) => { const o = createCanvas(c.width, c.height), a = im.width / im.height, b = c.width / c.height; o.getContext('2d').drawImage(im, 0, 0, c.width, c.height); console.log('  a mano:', name); if (Math.abs(a / b - 1) > .03) console.warn(`  ATTENZIONE ${name}: il file è ${im.width}×${im.height} ma il pezzo è ${c.width}×${c.height}, quindi viene stirato. Conviene partire da: npm run art:pieces`); return o; };
 
 /** disegna, ritaglia, e se c'è un originale fatto a mano usa quello */
-async function trimmed(dir, name, make) { const s = make(), t = s.trim(); free(s.c); const own = override(dir, name); if (own) { const im = await loadImage(own), c = createCanvas(t.c.width, t.c.height); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.c = c; console.log('  a mano:', name); } return { name, ...t }; }
+async function trimmed(dir, name, make) { const s = await make(), t = s.trim(); free(s.c); const own = s.hand ? null : await drawn(dir, name); if (own) t.c = fit(own, t.c, name); return { name, ...t }; }
 
 /** rettangoli in fogli quadrati: ogni pezzo nel buco dove avanza meno spazio */
 function pack(items, S = 2048, pad = 8) {
@@ -30,7 +34,7 @@ async function sheets(dir, g, { q = 80, pieces }) {
   const OUT = `${ROOT}public/assets/${dir}/`, list = []; for (const [n, f] of Object.entries(pieces)) list.push(await trimmed(dir, n, f)); const r = [];
   for (const [i, p] of pack(list).entries()) { const c = createCanvas(p.w, p.h), x = c.getContext('2d'), file = `${g}-${i}.webp`, f = {}; for (const { it, x: X, y: Y } of p.items) { x.drawImage(it.c, X, Y); f[it.name] = [X, Y, it.c.width, it.c.height, round(it.ax), round(it.ay), it.k]; } writeFileSync(OUT + file, await c.encode('webp', q)); r.push({ file, f, w: p.w, h: p.h }); } return r;
 }
-async function strips(dir, tiles) { const OUT = `${ROOT}public/assets/${dir}/`, r = {}; for (const [n, { q = 82, make }] of Object.entries(tiles)) { const s = make(), own = override(dir, n); let c = s.c; if (own) { c = createCanvas(s.c.width, s.c.height); c.getContext('2d').drawImage(await loadImage(own), 0, 0, c.width, c.height); } writeFileSync(`${OUT}${n}.webp`, await c.encode('webp', q)); r[n] = [c.width, c.height, s.k]; } return r; }
+async function strips(dir, tiles) { const OUT = `${ROOT}public/assets/${dir}/`, r = {}; for (const [n, { q = 82, make }] of Object.entries(tiles)) { const s = make(), own = await drawn(dir, n), c = own ? fit(own, s.c, n) : s.c; writeFileSync(`${OUT}${n}.webp`, await c.encode('webp', q)); r[n] = [c.width, c.height, s.k]; } return r; }
 /**
  * groups: { nome: { q: qualità, pieces: { nome: () => Sheet } } }; tiles: pezzi che si ripetono, un file ciascuno.
  * Ogni gruppo si disegna in un filo a parte. Con un argomento (`node build_….mjs mid`) rifà solo quello, partendo da `old`.

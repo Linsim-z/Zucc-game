@@ -16,7 +16,8 @@
     "art:gym": "node tools/art/build_gym.mjs",
     "art:bestiary": "node tools/art/build_bestiary.mjs",
     "art:skills": "node tools/art/build_skills.mjs",
-    "art:select": "node tools/art/build_select.mjs"
+    "art:select": "node tools/art/build_select.mjs",
+    "art:pieces": "node tools/art/pieces.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",

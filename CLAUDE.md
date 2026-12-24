@@ -4,16 +4,17 @@ Roguelite 2D parodistico ambientato in una Zucchetti gotica e malinconica, in st
 
 ## Stato
 
-- Fatti: titolo e menu di selezione, atrio (hub), movimenti di tutti i personaggi, ascensore con cartello "Piano 1 in allestimento", audio sintetizzato, tastiera, gamepad e touch.
-- Da fare, da decidere **insieme a chi chiede** e non di propria iniziativa: abilità dei personaggi, nemici, primo piano giocabile, progressione.
-- Provvisori: il titolo "L'Ultimo Piano" e i nomi delle mosse in `roster.ts`.
+- Fatti: titolo e menu di selezione, atrio (hub), sala formazione, movimenti e quaranta abilità dei dieci personaggi, Registro delle Presenze (il bestiario: 26 creature disegnate, con i testi), ascensore con cartello "Piano 1 in allestimento", audio sintetizzato, tastiera, gamepad e touch.
+- Da fare, da decidere **insieme a chi chiede** e non di propria iniziativa: nemici che si muovono e attaccano (il Registro per ora è solo un libro), primo piano giocabile, attacco base, progressione. Le domande aperte sono in fondo a `docs/ABILITA.md` e in `docs/BESTIARIO.md`.
+- Provvisori: il titolo "L'Ultimo Piano", i nomi di mosse e abilità, "Pazienza" come nome della vita.
 
 ## Comandi
 
-- `npm run dev` avvia il gioco; `npm run build` controlla i tipi e crea `dist/`; `npm test` gioca `dist/` da solo in circa dieci secondi (serve Playwright, vedi l'inizio di `tests/run.mjs`).
-- Prima di consegnare una modifica: `npm run build && npm test`, e guarda uno screenshot di quello che hai toccato.
+- `npm run dev` avvia il gioco; `npm run build` controlla i tipi e crea `dist/`; `npm test` gioca `dist/` da solo in circa mezzo minuto (serve Playwright, vedi l'inizio di `tests/run.mjs`). `npm test -- registry` fa solo le prove con quel nome.
+- Prima di consegnare una modifica: `npm run build && npm test`, e guarda uno screenshot di quello che hai toccato. Se hai cambiato i numeri di un'abilità anche `npm run balance` (un minuto): ogni valore deve restare fra −15% e +15%.
+- `npm run art:hub`, `art:gym`, `art:select`, `art:bestiary`, `art:skills` ridisegnano la grafica; con il nome di un gruppo (`npm run art:hub mid`) solo quella parte. `npm run art:pieces hub coffee` esporta un pezzo in PNG.
 - La versione da far giocare è <https://linsim-z.github.io/Zucc-game/>: `.github/workflows/pages.yml` la pubblica da solo a ogni modifica unita a `main`. Esiste anche un artifact intitolato «L'Ultimo Piano», di chi possiede il repository: si aggiorna con il contenuto di `dist/` solo se viene chiesto, senza crearne un altro.
-- Parametri della pagina: `?scene=hub&id=<personaggio>`, `?skip` (salta il titolo), `?q=0.5` (risoluzione fissa), `?manual` (il tempo avanza solo con `window.__game.tick(1/60)`: per prove e screenshot ripetibili).
+- Parametri della pagina: `?scene=hub&id=<personaggio>`, `?scene=prova&id=<personaggio>` (sala formazione), `?skip` (salta il titolo), `?q=0.5` (risoluzione fissa), `?manual` (il tempo avanza solo con `window.__game.tick(1/60)`: per prove e screenshot ripetibili).
 
 ## Come è fatto
 
@@ -21,24 +22,27 @@ TypeScript, PixiJS 8 (WebGL) e Vite. Nessun motore di gioco: è tutto in `src/`.
 
 - `engine/`: `app.ts` (ciclo, scene, ridimensionamento), `input.ts`, `audio.ts` (suoni sintetizzati, nessun file), `assets.ts`, `math.ts`.
 - `rig/`: i personaggi sono i **disegni originali** tagliati in parti e animati con ossa, mesh deformabile e molle per capelli e stoffa. `pose.ts` spiega le convenzioni degli angoli. `yaw.ts` li fa **girare davvero**: tre quarti (la tavola), fronte e schiena sono disegni diversi, e il passaggio dall'uno all'altro scorre sul volume del corpo.
-- `characters/`: `roster.ts` (chi sono), `moves.ts` (numeri di gioco e animazioni di ciascuno), `clips.ts` (pezzi comuni: corsa, salto, scatto…), `props.ts` (racchetta, kite, pagine…), `rigs.ts` (articolazioni), `actor.ts` (fisica e stati).
-- `scenes/`: `select.ts` (titolo e menu), `hub.ts` (atrio), `hub.text.ts` (tutte le battute), `hub.layout.json` (misure condivise fra gioco e disegno), `demo.ts` (monitor del menu).
-- `fx/`, `ui/`: particelle, pioggia, fiamme, dialoghi, pausa, post-it, porte.
-- `tools/art/`: gli sfondi sono disegnati da codice (`ink.mjs` è il "pennello"). `src/scenes/hub.generated.json` e `src/characters/atlas/` sono generati: non modificarli a mano. Le viste di fronte e di schiena dei personaggi nascono in `views.py`.
+- `characters/`: `roster.ts` (chi sono), `moves.ts` (numeri di gioco e animazioni di ciascuno), `clips.ts` (pezzi comuni: corsa, salto, scatto…), `props.ts` (racchetta, kite, pagine…), `rigs.ts` (articolazioni), `actor.ts` (fisica e stati), `skills/` (le abilità, un file per personaggio: `docs/ABILITA.md`).
+- `combat/`: `kit.ts` (ricariche, gesto in corso, regola del personaggio), `arena.ts` (colpi, proiettili, fermo immagine, telecamera: le abilità parlano solo con questa), `foe.ts` (il manichino).
+- `fx/`: `diorama.ts` è il **mondo a strati** (`docs/SFONDI.md`): fogli a distanze diverse, foschia, pavimento in prospettiva. `lamps.ts`, `ambient.ts` (fiamme, pioggia, polvere), `fx.ts` e `strokes.ts` (effetti dei colpi), `leaf.ts` e `boil.ts` (pagine che si voltano, disegni che tremano).
+- `scenes/`: per ogni ambiente il comportamento (`select.ts`, `hub.ts`, `gym.ts`), **che cosa sta dove** (`….set.ts`, solo elenchi) e quello che si muove da solo (`….life.ts`, `gym.room.ts`). `hub.text.ts` ha tutte le battute, `….layout.json` le misure condivise fra gioco e disegno, `reel.ts` e `demo.ts` il monitor del menu.
+- `ui/`: `registry.ts` e `registry.text.ts` (il Registro, si apre con `shelf.ts`), `dials.ts` (quadranti delle abilità), dialoghi, pausa, post-it, porte.
+- `tools/art/`: la grafica è disegnata da codice. `brush.mjs` è il **pennello** (lavatura, tratteggio, china, luci a scalpello), `kit/` contiene i pezzi divisi per argomento, `pack.mjs` li imballa, i `build_….mjs` dicono quali. `ink.mjs` e `skills/` servono solo agli oggetti delle abilità. `public/assets/`, `*.generated.json` e `src/characters/atlas/` sono generati: non modificarli a mano. Le viste di fronte e di schiena dei personaggi nascono in `views.py`.
 
 Per vedere un'animazione fotogramma per fotogramma, con `npm run dev` attivo si apre `/dev/viewer.html` e dalla console si usa `viewer`: `turns([...], 'run' | 'idle' | 'air' | 'dash')`, `doubles`, `dashes`, `flairs`, `table` (girevole), `film` (con effetti e accessori).
 
 Misure: lo schermo è sempre alto 1080 unità, la larghezza (`game.W`) va da 1440 a 2520. Il terreno dell'atrio è a y = 880. La fisica gira a passi fissi di 1/120 s. I testi in gioco stanno sopra le 24 unità e l'interfaccia segue `game.ui`, altrimenti sul telefono non si leggono.
 
-Una scena nuova implementa `Scene` di `engine/app.ts` e si apre con `game.go(...)`, che chiude e riapre le porte dell'ascensore. `hub.ts` è l'esempio da seguire per un piano giocabile: strati con parallasse, `Level` con solidi e ripiani, `Actor` per chi si comanda.
+Una scena nuova implementa `Scene` di `engine/app.ts` e si apre con `game.go(...)`, che chiude e riapre le porte dell'ascensore. Per un piano giocabile gli esempi sono `gym.ts` (combattimento: `Arena`, `Kit`, `Actor`, `Level`) e `hub.set.ts` (scenografia a strati).
 
 ## Regole
 
-- **Stile**: carbone, crema e oro, bordeaux con parsimonia; bordi chiari su un solo lato delle sagome; forme spigolose, grana, luci calde nel buio. Font: Grenze Gotisch per i titoli, Barlow Condensed per il resto. Niente bianco puro né nero puro.
+- **Mondo a strati**: ogni ambiente è un diorama. Lontano = chiaro, freddo e poco contrastato; vicino = quasi nero e sfocato. Un oggetto nuovo si disegna con `brush.mjs` e si mette in scena con una riga nel `.set.ts`; mai un fondale unico. In ogni strato succede qualcosa di piccolo.
+- **Stile**: carbone, crema e oro, bordeaux con parsimonia; bordi chiari su un solo lato delle sagome; forme spigolose, grana, luci calde nel buio. Font: Grenze Gotisch per i titoli, Barlow Condensed per il resto, Covered By Your Grace solo per gli appunti a mano. Niente bianco puro né nero puro.
 - **Mai figurine di carta**: chi si gira passa di fronte e chi piroetta mostra la schiena. Il cambio di direzione è automatico; per una piroetta si usa `twirl` di `clips.ts` (canale `yaw`), mai un `sx` che si stringe o cambia segno. Le mani restano attaccate a quello che tengono: se un braccio deve arrivare al viso serve un disegno apposta, come il sorso di BECALE (`sip` in `rigs.ts`).
 - **Personaggi**: usa solo i nomi in codice (TACMAR, SARLUC…). Mai nomi veri, foto o dettagli personali di chi c'è dietro. Nei testi evita di dare un genere ai personaggi: scrivi «Tieni pronta la racchetta», non «Sei pronto».
-- **Tono**: parodia affettuosa della vita d'ufficio. Niente accuse o giudizi reali sull'azienda, sui clienti o sulle persone. La scritta «Non è un prodotto ufficiale Zucchetti» nel titolo resta.
+- **Tono**: parodia affettuosa della vita d'ufficio, con un fondo malinconico. Niente accuse o giudizi reali sull'azienda, sui clienti o sulle persone; niente nomi di prodotti interni. Nessuna creatura muore: i componenti si chiudono, la cancelleria torna al suo posto, i colleghi vanno a casa. La scritta «Non è un prodotto ufficiale Zucchetti» nel titolo resta.
 - Commenti nel codice in italiano, identificatori in inglese.
 - Il gioco deve girare anche dentro un riquadro isolato (artifact): percorsi relativi, nessuna risorsa esterna, `localStorage` solo dentro `try/catch`, niente `alert` o `confirm`, audio e schermo intero solo dopo un clic.
-- Le immagini fornite da chi disegna vanno in `art/override/` (vedi `docs/IMMAGINI.md`), non sopra i file generati.
+- Le immagini fornite da chi disegna vanno in `art/override/<cartella>/<pezzo>.png` (vedi `docs/IMMAGINI.md`), non sopra i file generati.
 - Un ramo per ogni lavoro e una pull request verso `main`: qui si lavora in più persone.

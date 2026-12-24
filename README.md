@@ -8,11 +8,14 @@ Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.
 
 ## Cosa c'è già
 
-- **Menu di selezione** con i dieci personaggi della tavola originale e un monitor che mostra dal vivo come si muove ciascuno.
+- **Titolo e menu** in un'unica scena: dalla finestra si vede la Torre, poi la telecamera arretra nella sala dove si sceglie fra i dieci personaggi della tavola originale. Un monitor mostra dal vivo come si muove e combatte ciascuno.
 - **Atrio della Torre**: portineria, timbratrice, bacheca, macchina del caffè, armadietti per cambiare personaggio, altare dei server, ripiani su cui saltare e l'ascensore.
+- **Quaranta abilità**: tre più una super a testa, ognuna con la sua ricarica e i suoi gesti. Si provano nella **sala formazione**, dietro la porta rossa dell'atrio. Tutto in [docs/ABILITA.md](docs/ABILITA.md).
+- **Registro delle Presenze**: il bestiario, un libro da sfogliare sul leggio dell'atrio. Ventisei creature fra componenti, cancelleria e colleghi: [docs/BESTIARIO.md](docs/BESTIARIO.md).
 - **Movimenti** diversi per ogni personaggio: attesa, corsa, frenata, salto, doppio salto, scatto, atterraggio, accucciata e un gesto proprio. Chi cambia direzione si gira con il corpo e chi piroetta mostra la schiena.
+- **Un mondo a strati**: ogni ambiente è fatto di fogli disegnati a distanze diverse, con foschia, luci e piccole cose che succedono da sole: [docs/SFONDI.md](docs/SFONDI.md).
 
-Mancano ancora le abilità, i piani e i nemici.
+Mancano ancora i piani da scalare, i nemici in carne e ossa e la progressione.
 
 ## Avviarlo sul proprio computer
 
@@ -34,13 +37,15 @@ Poi si apre http://localhost:5173.
 |---|---|---|
 | Camminare | ← → oppure A D | levetta o croce |
 | Saltare (due volte per il doppio salto) | Spazio, W o ↑ | A |
-| Scattare, anche in aria | Maiusc, K o X | X, RB o RT |
+| Scattare, anche in aria | Maiusc, K o X | X o B |
+| Abilità 1, 2, 3 | 1 2 3, oppure U I O, oppure C V B | LB, RB, LT |
+| Super | R o 4, oppure L, oppure N | RT |
 | Scendere da un ripiano | ↓ + salto | giù + A |
 | Usare, parlare, leggere | E o Invio | Y |
 | Pausa | Esc o P | Start |
 | Audio, schermo intero | M, F | |
 
-Su telefono compaiono i pulsanti a schermo.
+Sul telefono compaiono i pulsanti a schermo. Le abilità si usano nella sala formazione, dove `T` (o Select) rende velocissime le ricariche.
 
 ## Dove si mettono le mani
 
@@ -48,12 +53,14 @@ Su telefono compaiono i pulsanti a schermo.
 |---|---|
 | Nomi, ruoli, frasi e nomi delle mosse | `src/characters/roster.ts` |
 | Velocità, altezza del salto, animazioni | `src/characters/moves.ts` |
+| Abilità: danni, ricariche, gesti, descrizioni | `src/characters/skills/`, un file per personaggio: [docs/ABILITA.md](docs/ABILITA.md) |
+| Creature del Registro e loro testi | `src/ui/registry.text.ts`: [docs/BESTIARIO.md](docs/BESTIARIO.md) |
 | Come sono fatti di fronte e di schiena | `tools/art/views.py`, oppure disegni propri: [docs/IMMAGINI.md](docs/IMMAGINI.md) |
 | Battute della portineria, cartelli, bacheca | `src/scenes/hub.text.ts` |
-| Posizione di oggetti e ripiani nell'atrio | `src/scenes/hub.layout.json` |
-| Comportamento dell'atrio | `src/scenes/hub.ts` |
-| Menu di selezione | `src/scenes/select.ts` |
-| Sfondi e oggetti disegnati | `tools/art/`, oppure immagini proprie: [docs/IMMAGINI.md](docs/IMMAGINI.md) |
+| Quali oggetti ci sono e a che distanza | `src/scenes/hub.set.ts`, `gym.set.ts`, `select.set.ts`: [docs/SFONDI.md](docs/SFONDI.md) |
+| Ripiani su cui si salta nell'atrio | `src/scenes/hub.layout.json` |
+| Comportamento di atrio, sala formazione e menu | `src/scenes/hub.ts`, `gym.ts`, `select.ts` |
+| Sfondi e oggetti disegnati | `tools/art/kit/`, oppure immagini proprie: [docs/IMMAGINI.md](docs/IMMAGINI.md) |
 
 Per lavorarci in due, ognuno con il proprio Claude: [docs/COLLABORARE.md](docs/COLLABORARE.md).
 
@@ -62,12 +69,14 @@ Per lavorarci in due, ognuno con il proprio Claude: [docs/COLLABORARE.md](docs/C
 | Comando | A cosa serve |
 |---|---|
 | `npm run build` | controlla i tipi e crea la versione da pubblicare in `dist/` |
-| `npm test` | fa giocare `dist/` a un browser vero: tutti i personaggi, come si girano, menu, atrio, ascensore |
-| `npm run art:hub`, `npm run art:select` | ridisegna atrio e sala di selezione |
+| `npm test` | fa giocare `dist/` a un browser vero: personaggi, abilità, menu, atrio, sala formazione, Registro |
+| `npm run balance` | misura quanto rendono le abilità di ciascuno e dice se qualcuno è fuori scala |
+| `npm run art:hub`, `art:gym`, `art:select`, `art:bestiary` | ridisegna atrio, sala formazione, titolo e menu, Registro |
+| `npm run art:pieces hub coffee` | esporta un pezzo in PNG, per ritoccarlo a mano |
 | `npm run art:characters` | ricrea i personaggi animabili dalla tavola (serve Python con `opencv-python` e `numpy`) |
 
-Con `npm run dev` attivo, http://localhost:5173/dev/viewer.html mostra ogni animazione da sola, anche al rallentatore. `http://localhost:5173/?scene=hub&id=tacmar` entra subito in atrio con il personaggio scelto.
+Con `npm run dev` attivo, http://localhost:5173/dev/viewer.html mostra ogni animazione da sola, anche al rallentatore. `http://localhost:5173/?scene=hub&id=tacmar` entra subito in atrio con il personaggio scelto, `?scene=prova&id=tacmar` in sala formazione.
 
 ## Crediti
 
-Personaggi: tavola originale del team HRIF (`art/source/`). Codice basato su [PixiJS](https://pixijs.com) (licenza MIT). Caratteri: Barlow Condensed e Grenze Gotisch (SIL Open Font License 1.1).
+Personaggi: tavola originale del team HRIF (`art/source/`). Codice basato su [PixiJS](https://pixijs.com) (licenza MIT). Caratteri: Barlow Condensed, Grenze Gotisch e Covered By Your Grace di Kimberly Geswein (SIL Open Font License 1.1). Sfondi, oggetti e creature sono disegnati dal codice in `tools/art/`.
