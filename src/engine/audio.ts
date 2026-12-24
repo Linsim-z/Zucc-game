@@ -8,7 +8,9 @@ export type Sfx = 'step' | 'jump' | 'djump' | 'dash' | 'land' | 'turn' | 'tick' 
   // abilità
   | 'punch' | 'cut' | 'ball' | 'zap' | 'palm' | 'flip' | 'fwoosh' | 'chime' | 'clink' | 'thud' | 'holo' | 'squeak' | 'super' | 'ready' | 'readyBig' | 'whoosh' | 'bell' | 'gong' | 'boom' | 'pop' | 'hic' | 'shout' | 'inhale' | 'hush' | 'glass' | 'crowd' | 'key' | 'snap' | 'chain' | 'saw' | 'drum' | 'clap' | 'tock' | 'rewind' | 'call' | 'rip' | 'drone' | 'zip'
   // la vita dell'atrio
-  | 'drip' | 'flap';
+  | 'drip' | 'flap'
+  // chi abita i piani
+  | 'groan' | 'creak' | 'spring' | 'toast' | 'siren' | 'growl' | 'wheels' | 'buzz' | 'gate' | 'gavel' | 'yawn' | 'stick' | 'peel';
 /** equilibrio fra i suoni, misurato: chi si muove resta sopra la musica, i colpi non saturano */
 const MIX: Partial<Record<Sfx, number>> = { step: 1.15, jump: 1.6, djump: 1.7, dash: 1.1, turn: 1.6, pick: 1.2, stamp: .8, doors: 2.6, lift: 2.6, blip: 1.4, coffee: 1.6, thunder: 1.7, clock: 1.6, ding: .85 };
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -136,6 +138,19 @@ export class Sound {
       case 'drone': this.osc('sawtooth', 55 * p, t, 1.4, this.env(t, .3, .12 * v, 1, to), 82 * p); this.osc('sine', 110 * p, t, 1.4, this.env(t, .3, .16 * v, 1, to), 165 * p); break;
       case 'drip': this.osc('sine', 620 * r * p, t, .07, this.env(t, .001, .16 * v, .07, to), 1480 * p); this.osc('sine', 1240 * r * p, t + .05, .05, this.env(t + .05, .001, .05 * v, .05, to), 2100); break;
       case 'flap': for (let i = 0; i < 6; i++) this.hiss(t + i * .072, .05, .3 * v * (1 - i * .12), 'bandpass', 900 * r, 420, to, .012, .8); break;
+      case 'groan': { const o = this.osc('sawtooth', 128 * p * r, t, .55, this.env(t, .07, .1 * v, .46, to), 92 * p); o.detune.linearRampToValueAtTime(70, t + .25); this.osc('triangle', 256 * p * r, t, .5, this.env(t, .09, .07 * v, .4, to), 180 * p); this.hiss(t, .4, .1 * v, 'bandpass', 520 * p, 360, to, .08, 2); break; }
+      case 'yawn': this.osc('triangle', 210 * p, t, .9, this.env(t, .3, .12 * v, .55, to), 130 * p); this.hiss(t, .8, .14 * v, 'bandpass', 480, 260, to, .3, 1.6); break;
+      case 'creak': for (let i = 0; i < 9; i++) { const u = t + i * .042 + Math.random() * .012; this.osc('sawtooth', (230 + i * 22 + Math.random() * 40) * p, u, .026, this.env(u, .002, .06 * v, .026, to), 180 * p); } this.hiss(t, .36, .07 * v, 'bandpass', 900 * p, 1500, to, .05, 4); break;
+      case 'spring': this.osc('sine', 190 * p, t, .34, this.env(t, .002, .3 * v, .32, to), 620 * p); for (let i = 0; i < 6; i++) this.osc('triangle', (900 + (i % 2) * 260) * p, t + .02 + i * .034, .04, this.env(t + .02 + i * .034, .001, .07 * v * (1 - i * .14), .04, to)); this.hiss(t, .05, .3 * v, 'bandpass', 2100, 1300, to, .001, 1.6); break;
+      case 'toast': this.osc('sine', 1318 * p, t, 1.1, this.env(t, .002, .24 * v, 1.05, to)); this.osc('sine', 1318 * 2.76 * p, t, .5, this.env(t, .001, .07 * v, .45, to)); this.osc('square', 210, t, .05, this.env(t, .001, .1 * v, .05, to), 380); break;
+      case 'siren': for (let i = 0; i < 2; i++) { const o = this.osc('sawtooth', 520 * p, t + i * .34, .32, this.env(t + i * .34, .02, .09 * v, .28, to), 860 * p); o.frequency.exponentialRampToValueAtTime(520 * p, t + i * .34 + .33); } this.hiss(t, .5, .06 * v, 'bandpass', 1500, 2200, to, .1, 2); break;
+      case 'growl': { const o = this.osc('sawtooth', 64 * p * r, t, .5, this.env(t, .04, .2 * v, .44, to), 46 * p); for (let i = 1; i < 8; i++) o.detune.setValueAtTime(i % 2 ? 180 : -120, t + i * .055); this.hiss(t, .42, .22 * v, 'lowpass', 520 * p, 240, to, .05, 2); break; }
+      case 'wheels': for (let i = 0; i < 7; i++) this.hiss(t + i * .055, .04, .16 * v, 'bandpass', 760 * p * r + (i % 2) * 220, 620, to, .006, 2.6); this.hiss(t, .42, .16 * v, 'lowpass', 420 * p, 300, to, .05); break;
+      case 'buzz': this.osc('square', 118 * p, t, .16, this.env(t, .004, .1 * v, .15, to)); this.osc('square', 121 * p, t, .16, this.env(t, .004, .1 * v, .15, to)); break;
+      case 'gate': this.hiss(t, .32, .34 * v, 'bandpass', 520, 900, to, .06, 1.4); for (let i = 0; i < 5; i++) this.hiss(t + i * .06, .03, .2 * v, 'bandpass', 1300, 900, to, .002, 2); this.osc('sine', 96, t + .3, .28, this.env(t + .3, .001, .6 * v, .26, to), 38); this.hiss(t + .3, .08, .4 * v, 'lowpass', 1900, 300, to, .001); break;
+      case 'gavel': for (const d of [0, .16]) { this.osc('sine', 250 * p, t + d, .12, this.env(t + d, .001, .55 * v, .11, to), 90); this.hiss(t + d, .05, .4 * v, 'bandpass', 1700, 800, to, .001, 1.3); } break;
+      case 'stick': this.osc('sine', 330 * p * r, t, .06, this.env(t, .001, .22 * v, .06, to), 200); this.hiss(t, .04, .22 * v, 'lowpass', 1700, 600, to, .001); break;
+      case 'peel': this.hiss(t, .16, .26 * v, 'highpass', 1700 * p, 5200, to, .05, 1); this.osc('sine', 480 * p, t, .1, this.env(t, .004, .06 * v, .1, to), 820); break;
       case 'no': this.osc('triangle', 170, t, .12, this.env(t, .003, .2 * v, .11, to), 130); this.osc('triangle', 150, t + .11, .16, this.env(t + .11, .003, .2 * v, .15, to), 110); break;
     }
   }
