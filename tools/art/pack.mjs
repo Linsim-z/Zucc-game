@@ -10,7 +10,7 @@ import { GlobalFonts } from '@napi-rs/canvas';
 import { createCanvas, free, loadImage } from './brush.mjs';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-for (const [f, n] of [['barlow-condensed/files/barlow-condensed-latin-600-normal', 'Barlow Condensed'], ['grenze-gotisch/files/grenze-gotisch-latin-600-normal', 'Grenze Gotisch']]) GlobalFonts.registerFromPath(`${ROOT}node_modules/@fontsource/${f}.woff2`, n);
+for (const [f, n] of [['barlow-condensed/files/barlow-condensed-latin-600-normal', 'Barlow Condensed'], ['grenze-gotisch/files/grenze-gotisch-latin-600-normal', 'Grenze Gotisch'], ['covered-by-your-grace/files/covered-by-your-grace-latin-400-normal', 'Covered By Your Grace']]) GlobalFonts.registerFromPath(`${ROOT}node_modules/@fontsource/${f}.woff2`, n);
 const override = (dir, n) => ['png', 'webp'].map(e => `${ROOT}art/override/${dir}/${n}.${e}`).find(existsSync);
 const round = v => Math.round(v * 100) / 100;
 

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/covered-by-your-grace": "^5.3.1",
     "@fontsource/grenze-gotisch": "^5.3.1",
     "pixi.js": "^8.24.0"
   },
