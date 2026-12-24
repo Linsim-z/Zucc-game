@@ -1,0 +1,24 @@
+{
+  "comment": "Misure del Piano 1. Pixel di gioco: lo schermo è alto 1080. Che cosa sta dove è in floor1.set.ts; chi arriva in ogni stanza è qui sotto.",
+  "width": 18400,
+  "ground": 880,
+  "start": 400,
+  "exit": 18040,
+  "roses": [2900, 12562],
+  "portals": [1770, 6770, 11420, 14020],
+  "organ": 5870,
+  "kanban": 9720,
+  "coffee": 7215,
+  "tables": [7600, 7990],
+  "desks": [[3330, 2], [4980, 0], [9060, 1], [10360, 0]],
+  "cabs": [[5340, 0], [6085, 1], [11800, 1], [13050, 0]],
+  "racks": [5710, 12425],
+  "neon": [2500, 3500, 4900, 5900, 8950, 10250, 11900, 12900, 15000, 16640],
+  "rooms": [
+    { "l": 2050, "r": 4050 },
+    { "l": 4450, "r": 6550 },
+    { "l": 8640, "r": 10740 },
+    { "l": 11340, "r": 13480 },
+    { "l": 14680, "r": 16960, "boss": true }
+  ]
+}
