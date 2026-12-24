@@ -61,8 +61,15 @@ export class Sound {
     const [ch, mel] = BARS[i % BARS.length], round = Math.floor(i / BARS.length) % 3, v = .9 + Math.random() * .2;
     this.pluck(midi(ch[0] - 12), t, 2.2, .16 * v); this.pad([ch[1], ch[2], ch[3]], t, beat * 3.2, .022);
     for (const b of [1, 2]) for (const n of [ch[2], ch[3]]) this.box(midi(n), t + beat * b + Math.random() * .02, .035, .9);
-    if (round === 2 && i % 4 !== 3) return;                             // ogni tanto il carillon tace
+    if (this.heat > .06) this.march(t, beat, i, ch[0]); if (round === 2 && i % 4 !== 3) return;                             // ogni tanto il carillon tace
     let q = 0; for (const [n, d] of mel) { this.box(midi(n + (round === 1 ? 12 : 0)), t + q * beat + Math.random() * .025, .1 * v, 1.9); q += d; }
+  }
+  /** stanza chiusa: grancassa sul primo quarto, un basso che insiste, i tasti di una macchina per scrivere e, a fine riga, il campanello */
+  private march(t: number, beat: number, i: number, root: number) {
+    const h = clamp(this.heat), to = this.mus; for (const [b, v] of [[0, 1], [1, .34], [2, .56]]) this.osc('sine', 84, t + b * beat, .3, this.env(t + b * beat, .003, .42 * h * v, .27, to), 36);
+    for (const [b, n] of [[.5, 0], [1.5, 7], [2.5, 12]]) this.pluck(midi(root - 12 + n), t + b * beat, .42, .085 * h);
+    for (let k = 0; k < 6; k++) if (k % 2 || Math.random() < .5) { const u = t + k * beat / 2 + Math.random() * .014; this.hiss(u, .016, (k % 3 ? .1 : .16) * h, 'bandpass', 2700, 1900, to, .001, 2.2); this.osc('triangle', 460 + 60 * Math.random(), u, .03, this.env(u, .001, .035 * h, .03, to), 300); }
+    if (i % 4 === 3) { const u = t + 2.5 * beat; this.osc('sine', 1661, u, .7, this.env(u, .002, .06 * h, .65, to)); this.osc('sine', 4584, u, .2, this.env(u, .001, .02 * h, .18, to)); }
   }
   private env(t: number, a: number, peak: number, d: number, to: AudioNode) { const g = this.ac!.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(to); return g; }
   private osc(type: OscillatorType, f: number, t: number, d: number, to: AudioNode, f1?: number) { const o = this.ac!.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); o.connect(to); o.start(t); o.stop(t + d + .05); return o; }

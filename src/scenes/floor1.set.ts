@@ -44,7 +44,7 @@ export const BEHIND: Put[] = [
 export const STAGE: Put[] = [
   { n: 'endWall', x: 74, f: true, y: G, tint: 0x9fb4b6 }, { n: 'endWall', x: LAY.width - 70, y: G, tint: 0x9fb4b6 }, ...LAY.desks.map(([x, k]): Put => ({ n: `desk${k}`, x })), ...LAY.cabs.map(([x, k]): Put => ({ n: `cabs${k}`, x })), ...LAY.racks.map((x): Put => ({ n: 'rack', x })), { n: 'coffee', x: LAY.coffee }, ...LAY.tables.map((x): Put => ({ n: 'high', x, p: .985 })),
 ];
-export const STEPS = { desk: 118, cabs: 236, rack: 368 } as const;
+export const STEPS = { desk: 118, cabs: 236, rack: 312 } as const;
 /** davanti a chi cammina: roba per terra */
 export const NEAR: Put[] = [
   { n: 'litter0', x: 1240, p: 1.06 }, { n: 'bin', x: 3700, p: 1.05 }, { n: 'litter1', x: 2900, p: 1.07 }, { n: 'strip', x: 4260, p: 1.06 }, { n: 'litter2', x: 5520, p: 1.05 }, { n: 'heap0', x: 6300, p: 1.09 }, { n: 'wetsign', x: 7420, p: 1.08 }, { n: 'litter0', x: 8250, p: 1.06, f: true }, { n: 'litter2', x: 9350, p: 1.06 }, { n: 'bin', x: 9950, p: 1.07 }, { n: 'litter1', x: 10640, p: 1.05, f: true },

@@ -28,7 +28,7 @@ export class Hall {
 }
 
 export class Rooms {
-  readonly halls: Hall[]; /** la stanza chiusa in cui si è adesso */ now: Hall | null = null; private count = 0; private stray: Foe[] = [];
+  readonly halls: Hall[]; /** la stanza chiusa in cui si è adesso */ now: Hall | null = null; private count = 0; private stray: Foe[] = []; private run = 0; private against = 0;
   onShut: (h: Hall) => void = () => {}; onFree: (h: Hall) => void = () => {}; onWave: (h: Hall) => void = () => {};
   /** `edge`: i confini del piano; `board`: la lavagna da cui si staccano i post-it (x nel mondo, vicinanza, altezza dei foglietti) */
   constructor(private A: Arena, private d: Diorama, defs: RoomDef[], private edge: [number, number], private loose: Spawn[] = [], private board?: { x: number; p: number; y: number }) { this.halls = defs.map((r, i) => new Hall(i, r, new Gate(d, r.l, A.G, A.fx), new Gate(d, r.r, A.G, A.fx))); }
@@ -61,6 +61,8 @@ export class Rooms {
     // finché una stanza è chiusa le altre restano vuote: i suoi confini valgono per tutti
     const x = this.A.me.x, h = this.now; for (const o of this.halls) { if (Math.abs(x - o.d.l) < 3400 || Math.abs(x - o.d.r) < 3400) { o.a.update(real); o.b.update(real); } if (!h && o.state === 'wait' && x > o.d.l - NEAR && x < o.d.r + NEAR) this.fill(o); }
     if (!on) return; if (!h) { for (const o of this.halls) if (o.state === 'wait' && x > o.d.l + IN && x < o.d.r - IN) { this.shut(o); break; } return; }
+    // chi va a sbattere contro il cancello chiuso lo fa ondeggiare
+    const m = this.A.me, side = m.x < h.d.l + 16 ? -1 : m.x > h.d.r - 16 ? 1 : 0; if (side && side !== this.against && this.run * side > 260) (side < 0 ? h.a : h.b).bump(this.run); this.against = side; this.run = m.vx;
     h.t += dt; if (h.due) { if (h.t > h.pause) { h.due = false; for (const s of h.d.waves![h.wave]) if (!(h.wave === 0 && s[2] === 'doze')) h.crew.push(...this.spawn(s)); this.onWave(h); } return; }
     if (h.left) { h.t = 0; return; } if (h.t < .5) return;   // un attimo per riprendere fiato
     if (!h.d.boss && h.wave < h.d.waves!.length - 1) { h.wave++; h.due = true; h.t = 0; h.pause = .35; } else this.free(h);
