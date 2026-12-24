@@ -210,8 +210,10 @@ function benmir(a: Actor): Prop {
       // cambiando lato passa sopra la testa e si inclina: i due versi si danno il cambio, non si ribalta
       const w = sstep(-.45, .45, fc), bank = 1 - Math.abs(fc); side[0].alpha = clamp(w * 2); side[1].alpha = clamp(2 - w * 2); kite.setChildIndex(side[w > .5 ? 0 : 1], 1);
       kite.position.set(X.x * k, Y.x * k); kite.scale.set(k * (1 - .1 * bank), k * (1 - .06 * bank)); kite.rotation = R.x + .05 * Math.sin(T * 2.3) - .3 * bank * a.facing;
+      // guidata da un'abilità: la vela resta sempre rivolta alla mano che la tiene
+      const W = a.sail; if (W && W.q > 0) { X.x = lerp(X.x, W.x / k, W.q); Y.x = lerp(Y.x, W.y / k, W.q); X.v = Y.v = 0; const h = a.rig.handF(.6), dx = h[0] * a.body.scale.x - X.x * k, dy = h[1] * k - Y.x * k, z = k * lerp(1, W.s, W.q), to = Math.atan2(dy, dx) - (w > .5 ? 1.92 : 1.22); kite.position.set(X.x * k, Y.x * k); kite.scale.set(z); kite.rotation = lerp(kite.rotation, Math.atan2(Math.sin(to), Math.cos(to)), W.q); }
       const hand = a.rig.handF(.6), hy = hand[1] * k; let hx = hand[0] * a.body.scale.x; if (a.rig.facing !== was) { was = a.rig.facing; slip += hx0 - hx; } slip *= Math.exp(-14 * dt); hx0 = hx += slip;
-      const at = (q: V2): V2 => { const lx = (q[0] - c0[0]) * kite.scale.x * lerp(-1, 1, w), ly = (q[1] - c0[1]) * k, c = Math.cos(kite.rotation), s = Math.sin(kite.rotation); return [kite.x + lx * c - ly * s, kite.y + lx * s + ly * c]; };
+      const at = (q: V2): V2 => { const lx = (q[0] - c0[0]) * kite.scale.x * lerp(-1, 1, w), ly = (q[1] - c0[1]) * kite.scale.y, c = Math.cos(kite.rotation), s = Math.sin(kite.rotation); return [kite.x + lx * c - ly * s, kite.y + lx * s + ly * c]; };
       const A = at([1133, 565]), B = at([1166, 590]), C = at([1177, 641]), jx = lerp(kite.x, hx, .42), jy = lerp(kite.y, hy, .42), sag = 5 * k + Math.abs(Math.sin(T * 1.7)) * 4 * k; lines.clear();
       for (const q of [A, B, C]) lines.moveTo(...q).lineTo(jx, jy); lines.stroke({ color: CREAM, width: 1.5 * Math.max(.7, k), alpha: .85 }); lines.moveTo(jx, jy).quadraticCurveTo((jx + hx) / 2 + sag, (jy + hy) / 2 + sag, hx, hy).stroke({ color: CREAM, width: 1.8 * Math.max(.7, k), alpha: .9 });
     },

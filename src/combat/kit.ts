@@ -76,7 +76,9 @@ export class Kit {
   power(f: Foe, b: Blow) { return this.def.power?.(this, f, b) ?? 1; }
   landed(f: Foe, n: number, b: Blow) { if (this.cast?.i !== 3) this.cut(3, .5); this.def.landed?.(this, f, n, b); }
 
-  press(i: number) { this.pressT[i] = 1; this.want = i; this.wantT = .22; }
+  /** battuta (con la virgola) dell'ultima pressione: serve a chi deve andare a tempo */
+  pressB = 0;
+  press(i: number) { this.pressB = this.A.beatT; this.pressT[i] = 1; this.want = i; this.wantT = .22; }
   start(i: number) {
     const s = this.def.skills[i]; this.stop(true); this.uses[i]++; this.full[i] = s.cd; this.cds[i] = this.quick ? Math.min(s.cd, i === 3 ? 1.6 : .5) : s.cd; this.def.cast?.(this, i);
     if (s.aim && !this.ax) { const a = this.a, f = this.A.near(a.x, s.aim)[0]; if (f && !this.A.near(a.x, s.aim, a.facing).length) a.look(f.x - a.x); }

@@ -116,11 +116,11 @@ export class Arena {
     if (pow > .3) this.fx.emit({ tex: S.ring, x, y, s0: .1, s1: r / 95, life: .26, tint: K.b, a0: .8, a1: 0, hold: 0 });
   }
   number(n: number, x: number, y: number, crit = false, tint = COL.cream, sign = '', lane = this.rnd(-.5, .5)) {
-    const c = digits(sign + n, crit ? 0xffd27a : mixTint(tint, 0xf3eadc, .55)), k = (crit ? .9 : .5 + clamp(n / 60) * .28) * clamp(game.ui, 1, 1.25); x += lane * 46; y += Math.abs(lane) * 14; this.said = this.said.filter(o => this.t - o.t < .3 && this.t >= o.t); const wide = (sign + n).length * 19 * k; for (let i = 0; i < 4 && this.said.some(o => Math.abs(o.x - x) < o.w + wide && Math.abs(o.y - y) < 40); i++) y -= 44; this.said.push({ x, y, t: this.t, w: wide }); c.position.set(x, y); const dx = lane * 52; let t = 0; this.nums.addChild(c); c.scale.set(k);
+    const c = digits(sign + n, crit ? 0xffd27a : mixTint(tint, 0xf3eadc, .55)), k = (crit ? .9 : .5 + clamp(n / 60) * .28) * clamp(game.ui, 1, 1.25); x += lane * 46; y += Math.abs(lane) * 14; this.said = this.said.filter(o => this.t - o.t < o.T && this.t >= o.t); const wide = (sign + n).length * 19 * k; for (let i = 0; i < 5 && this.said.some(o => Math.abs(o.x - x) < o.w + wide && Math.abs(o.y - y) < o.h); i++) y -= 44; this.said.push({ x, y, t: this.t, w: wide, h: 40, T: .3 }); c.position.set(x, y); const dx = lane * 52; let t = 0; this.nums.addChild(c); c.scale.set(k);
     this.live2.push({ c, up: dt => { t += dt; const q = t / (crit ? .95 : .7), p = ease.outBack(clamp(t / .16), crit ? 3 : 2); c.scale.set(k * p * (1 - .25 * smooth((q - .7) / .3))); c.position.set(x + dx * ease.out3(clamp(q)), y - 52 * ease.out3(clamp(q * 1.2)) + 30 * q * q); c.alpha = 1 - smooth((q - .62) / .38); return q < 1; } });
   }
   /** dove sono appena usciti gli altri numeri, per non scriverci sopra */
-  private said: { x: number; y: number; t: number; w: number }[] = [];
+  private said: { x: number; y: number; t: number; w: number; h: number; T: number }[] = [];
   private live2: { c: Container; up: (dt: number) => boolean }[] = [];
 
   /** colpisce chi si comanda, se non è protetto */
@@ -176,7 +176,7 @@ export class Arena {
   slash(x: number, y: number, r: number, a0: number, a1: number, o: { w?: number; tint?: number; core?: number; T?: number; flat?: number; layer?: LayerName; rot?: number } = {}) { return this.paint(o.T ?? .24, o.layer ?? 'front', (g, q) => { g.position.set(x, y); g.rotation = o.rot ?? 0; crescent(g, r, a0, a1, o.w ?? 26, q, o.tint ?? 0xd9a85c, o.core ?? 0xf3eadc, o.flat ?? 1); }); }
   /** parola che piomba in scena */
   word(s: string, x: number, y: number, o: { size?: number; color?: number; rot?: number; T?: number; rise?: number; ui?: boolean; layer?: LayerName; back?: number; real?: boolean } = {}) {
-    const c = new Container(), k = clamp(game.ui, 1, 1.3), t = txt(s, { size: (o.size ?? 60) * k, font: o.ui ? UI : GOTH, bold: true, color: o.color ?? COL.white, anchor: [.5, .5], shadow: .9 }), T = o.T ?? .9; c.addChild(t); c.position.set(x, y); c.rotation = o.rot ?? this.rnd(-.07, .07);
+    const c = new Container(), k = clamp(game.ui, 1, 1.3), t = txt(s, { size: (o.size ?? 60) * k, font: o.ui ? UI : GOTH, bold: true, color: o.color ?? COL.white, anchor: [.5, .5], shadow: .9 }), T = o.T ?? .9; c.addChild(t); c.position.set(x, y); c.rotation = o.rot ?? this.rnd(-.07, .07); if ((o.layer ?? 'front') === 'front') this.said.push({ x, y: y - (o.rise ?? 36) * .6, t: this.t, w: t.width / 2, h: 26 + t.height * .36, T: T * .7 });
     return this.add(c, o.layer ?? 'front', (_, u) => { const q = u / T; if (q >= 1) return false; const p = u < .1 ? lerp(1.9, .92, ease.out3(u / .1)) : u < .2 ? lerp(.92, 1, smooth((u - .1) / .1)) : 1; c.scale.set(p); c.alpha = clamp(u / .05) * (1 - smooth((q - .72) / .28)); c.y = y - (o.rise ?? 36) * ease.out3(q); }, o.real);
   }
   /** linee cinetiche che convergono su un punto dello schermo */

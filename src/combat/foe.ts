@@ -50,6 +50,8 @@ export class Foe {
   /** quanto è vulnerabile adesso (a prescindere da chi colpisce) */
   frail(b: Blow) { let m = 1; if (this.has('sleep')) m *= 1.5; if (this.has('split')) m *= 1.4; if (this.has('open')) m *= 1.3; if (this.has('hang') && b.kind === 'punch') m *= 1.4; return m; }
 
+  /** molleggia: v positivo si allunga, negativo si schiaccia */
+  squeeze(v: number) { this.squash.kick(v); }
   /** riceve un colpo: dir = verso della spinta */
   struck(n: number, dir: number, b: Blow) {
     this.lag = Math.max(this.lag, this.hp); this.hp -= n; this.barT = 2.6; this.hurtT = Math.max(this.hurtT, .28 + n * .008); this.flash = 1; const heavy = clamp(n / 40, .12, 1);
@@ -103,7 +105,7 @@ export class Foe {
     const sq = clamp(this.squash.step(0, dt), -.35, .35), flat = this.has('flat') ? 1 : 0; this.low0 = damp(this.low0, flat, flat ? 60 : 9, dt); const f = this.low0, bounce = flat ? 0 : Math.sin(f * 9) * .12 * f;
     this.body.scale.set((1 - sq * .7) * lerp(1, 1.55, f) * this.scale, (1 + sq) * lerp(1, .2, f) * (1 + bounce) * this.scale);
     // dondola sul fondo tondo: il punto d'appoggio rotola con lui
-    const a = clamp(this.tilt.x, -88, 88), r = a * Math.PI / 180; if (this.has('hang')) { this.rock.pivot.set(0, -200); this.rock.position.set(0, -200); this.rock.rotation = r; } else { this.rock.pivot.set(0, -58); this.rock.position.set(r * 46, -58 - Math.max(0, 52 * (Math.cos(r) + Math.sin(Math.abs(r))) - 58)); this.rock.rotation = r + this.spin * Math.PI / 180; }
+    const a = clamp(this.tilt.x, -88, 88), r = a * Math.PI / 180; if (this.has('hang')) { this.rock.pivot.set(0, -200); this.rock.position.set(0, -200); this.rock.rotation = r; } else { const h = r + this.spin * Math.PI / 180, c = Math.cos(h), e = Math.abs(Math.sin(h)), up = this.A.G - this.y; this.rock.pivot.set(0, -58); this.rock.position.set(r * 46, -58 - Math.max(0, Math.max(52 * (c + e), c < 0 ? 138 * -c + 30 * e : 0) - 58 - (Math.abs(this.spin % 360) > 1 ? up : 0))); this.rock.rotation = h; }
     if (frozen && this.flash > .2) this.body.position.set((Math.random() - .5) * 9, (Math.random() - .5) * 4); else this.body.position.set(0, 0);
     this.headC.rotation = clamp(this.neck.step(0, dt), -40, 40) * Math.PI / 180 - r * .25;
     // tagliato in due: la metà di sopra galleggia per conto suo

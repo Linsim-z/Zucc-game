@@ -33,6 +33,9 @@ export function anim(keys: KeyPose[], lag = 1) {
   };
 }
 
+/** da una posa all'altra in T secondi, con gli stessi ritardi per parte del corpo: per i gesti il cui ritmo lo decide la musica */
+export function morph(p: Pose, a: Pz, b: Pz, t: number, T = .12, e: Ease = BACK) { for (const c of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<Ch>) { const base = p[c]; p[c] = lerp(a[c] ?? base, b[c] ?? base, e(clamp((t - (LAG[c] ?? 0) * 1.4) / T))); } }
+
 /** gambe di profilo pronte a muoversi: ferme e aperte a terra, raccolte se si è in aria */
 export function legs(p: Pose, c: Ctx, w = 1) { if (c.air) airLegs(p, c, .8); else stance(p, c, w); }
 /** base viva di quasi tutti i gesti: respiro e gambe pronte */

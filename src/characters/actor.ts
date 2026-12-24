@@ -48,6 +48,8 @@ export class Actor {
   doing: Doing | null = null; private did: Doing | null = null;
   /** ritocco alla posa di tutti gli stati (chi barcolla, chi trema): casting = c'è un'abilità in corso */
   tweak: ((p: Pose, c: Ctx, casting: boolean) => void) | null = null;
+  /** la vela di BENMIR guidata da un'abilità: posto rispetto ai piedi, misura, quanto comanda (0..1) */
+  sail: { x: number; y: number; s: number; q: number } | null = null;
   onEvent: (e: ActorEvent, power: number) => void = () => {};
   readonly ctx: Ctx; readonly pose: Pose = zeroPose();
   private blend = new PoseBlender();
