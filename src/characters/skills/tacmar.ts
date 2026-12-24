@@ -93,11 +93,11 @@ export const TACMAR: KitDef = {
       tick(k) { const t = k.t, d = k.dir; if (k.d.up && t > .5) { k.vx = d * 90; k.vy = t < .66 ? -900 * (1 - (t - .5) / .26) : null; k.grav = .8; return; } k.vx = d * (t > .06 && t < .12 ? 460 : t > .21 && t < .28 ? 560 : t > .46 && t < .54 ? 500 : 0); if (!k.a.grounded) k.vy = Math.min(k.a.vy, 60); },
       at: [
         [.03, k => k.A.sfx('whoosh', .5, 1.4)],
-        [.095, k => { k.A.strike(k.front(150), { dmg: 7, kx: 60, stun: .25, stop: .03 }); }], [.2, k => k.A.sfx('whoosh', .7, 1.15)],
-        [.25, k => { k.A.strike(k.front(165), { dmg: 11, kx: 90, stun: .35, stop: .045 }); }], [.44, k => k.A.sfx('whoosh', .9, .85)],
+        [.095, k => { k.A.strike(k.front(150), { dmg: 6, kx: 60, stun: .25, stop: .03 }); }], [.2, k => k.A.sfx('whoosh', .7, 1.15)],
+        [.25, k => { k.A.strike(k.front(165), { dmg: 10, kx: 90, stun: .35, stop: .045 }); }], [.44, k => k.A.sfx('whoosh', .9, .85)],
         [.51, k => {
-          if (k.d.up) { k.A.slash(k.a.x + k.dir * 30, k.a.y - 120, 120, k.dir > 0 ? 1.4 : Math.PI - 1.4, k.dir > 0 ? -1.7 : Math.PI + 1.7, { tint: GOLD, w: 34, T: .34 }); k.A.strike(k.front(170, 260), { dmg: 34, kx: 40, ky: -980, stun: 1, stop: .13, crit: true }); k.A.word('Montante!', k.a.x, k.a.y - 290, { size: 58, color: 0xffd27a }); return; }
-          k.A.slash(k.a.x + k.dir * 58, k.a.y - 128, 88, k.dir > 0 ? 2.7 : .44, k.dir > 0 ? -.5 : Math.PI + .5, { tint: RED, w: 30, flat: .42 }); k.A.strike(k.front(175), { dmg: 20, kx: 430, ky: -240, stun: .5, stop: .1 });
+          if (k.d.up) { k.A.slash(k.a.x + k.dir * 30, k.a.y - 120, 120, k.dir > 0 ? 1.4 : Math.PI - 1.4, k.dir > 0 ? -1.7 : Math.PI + 1.7, { tint: GOLD, w: 34, T: .34 }); k.A.strike(k.front(170, 260), { dmg: 32, kx: 40, ky: -980, stun: 1, stop: .13, crit: true }); k.A.word('Montante!', k.a.x, k.a.y - 290, { size: 58, color: 0xffd27a }); return; }
+          k.A.slash(k.a.x + k.dir * 58, k.a.y - 128, 88, k.dir > 0 ? 2.7 : .44, k.dir > 0 ? -.5 : Math.PI + .5, { tint: RED, w: 30, flat: .42 }); k.A.strike(k.front(175), { dmg: 17, kx: 430, ky: -240, stun: .5, stop: .1 });
         }],
       ],
     },
@@ -141,7 +141,7 @@ export const TACMAR: KitDef = {
         [1.98, k => { k.A.dark(.84, 1); k.A.look(k.d.cx + k.dir * 10, 1.42, .95); k.A.slow(.5, .42); k.A.sfx('inhale', .8, .8); k.A.paint(.4, 'front', (g, q) => { const a = k.pt('lN', GN); for (let i = 0; i < 9; i++) { const h = i / 9 * TAU + q * 2, r = 130 * (1 - q) + 8; g.moveTo(a.x + Math.cos(h) * r, a.y + Math.sin(h) * r).lineTo(a.x + Math.cos(h) * (r + 34), a.y + Math.sin(h) * (r + 34)).stroke({ color: 0xffc877, width: 5 * q + 1, alpha: q }); } }); }],
         [2.4, k => {
           const A = k.A, m = k.d.main as Foe | undefined; A.smear(() => k.pt('lN', GN), .2, { tint: 0xffa860, w: 34, life: .16 }); A.sfx('boom', .9, 1.2); A.flashScreen(0xffe9c8, .42); A.rush(game_x(k), 520, .4); A.shake(.75); A.slash(k.a.x + k.dir * 60, k.a.y - 130, 150, k.dir > 0 ? 2.9 : .24, k.dir > 0 ? -.4 : Math.PI + .4, { tint: 0xffa860, w: 52, flat: .5, T: .4 });
-          if (m) { m.held = false; m.drop('grab'); A.hit(m, { dmg: 55, kx: 1050, ky: -330, stun: 2, stop: .24, crit: true }); if (m.ko > 0) m.ko = 2.3; } for (const f of k.d.rest as Foe[]) { f.held = false; f.drop('grab'); A.hit(f, { dmg: 22, kx: 260, ky: -420, stun: 1, quiet: true }); }
+          if (m) { m.held = false; m.drop('grab'); A.hit(m, { dmg: 55, kx: 1050, ky: -330, stun: 2, stop: .24, crit: true }); if (m.ko > 0) m.ko = 2.3; } for (const f of k.d.rest as Foe[]) { f.held = false; f.drop('grab'); A.hit(f, { dmg: 50, kx: 260, ky: -420, stun: 1, quiet: true }); }
         }],
         ...Array.from({ length: 10 }, (_, i): [number, (k: Cast) => void] => [2.95 + i * .072, k => { k.A.word(String(i + 1), k.d.cx, k.A.G - 520, { size: 240, color: i === 9 ? 0xffd27a : 0xcfc4ba, T: i === 9 ? .15 : .075, layer: 'back', rise: 0, rot: 0 }); k.A.sfx('tick', .9, 1 + i * .05); }]),
         [3.76, k => { k.A.word('K.O.!', k.d.cx, k.A.G - 520, { size: 200, color: 0xffd27a, T: .9, rise: 10 }); k.A.sfx('bell', 1); k.A.sfx('crowd', .8); k.A.shake(.3); }],

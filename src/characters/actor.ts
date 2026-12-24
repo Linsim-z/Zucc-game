@@ -54,7 +54,7 @@ export class Actor {
   readonly ctx: Ctx; readonly pose: Pose = zeroPose();
   private blend = new PoseBlender();
   private px = 0; private py = 0; private coyote = 0; private buffer = 0; private dashCd = 0; private dashLeft = 0; private dashDir = 1; private airDash = true; private airJump = true;
-  private dropT = 0; private dropS: Solid | null = null; private skidT = 0; private landQ = 1; private djQ = 1; private flairLeft = 0; private idleT = 0; private nextFlair = 5; private crouching = false;
+  /** chi cade di peso sfonda i ripiani */ heavy = false; private dropT = 0; private dropS: Solid | null = null; private skidT = 0; private landQ = 1; private djQ = 1; private flairLeft = 0; private idleT = 0; private nextFlair = 5; private crouching = false;
   // giro: phi = da che parte sta guardando il corpo (gradi, vedi rig/yaw.ts); la fisica cambia verso subito, lui ci arriva
   private phi = REST; private turnFrom = REST; private turnQ = 1; private turnT = TURN; private psi = REST; private spinV = 0; private spinDir = 1; private rotDir = 1; private armSide = 1; private spinning = false; private sym = 1; private settling = false;
   private squash = new Spring(0, 420, 20); private lean = new Spring(0, 260, 21); private lvx = 0; private stepOff = 0; private ghostT = 0; private groundY = 0; private lastPh = 0;
@@ -151,7 +151,7 @@ export class Actor {
     if (this.vy >= 0) {
       const ny = this.y + this.vy * dt, look = was ? STEP_UP : 0;
       for (const s of lvl.solids) {
-        if (s === this.dropS && this.dropT > 0) continue;
+        if (s === this.dropS && this.dropT > 0 || this.heavy && s.oneWay) continue;
         if (this.x + reach < s.x0 || this.x - reach > s.x1) continue;
         if (Math.min(y0, this.y) <= s.y0 + .5 && ny + look >= s.y0 && (!hit || s.y0 < hit.y0)) hit = s;
       }

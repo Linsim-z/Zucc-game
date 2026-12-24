@@ -74,7 +74,7 @@ export class Kit {
   tired() { this.hp = 100; this.A.word('Pausa caffè!', this.a.x, this.a.y - 280, { size: 54 }); }
   guard(dmg: number, x: number, s?: Shot) { const c = this.cast; if (c?.safe) { c.s.dodge?.(c, x, s); return 0; } if (this.safeT > 0) return 0; const v = this.def.guard?.(this, dmg, x, s); return v ?? dmg; }
   power(f: Foe, b: Blow) { return this.def.power?.(this, f, b) ?? 1; }
-  landed(f: Foe, n: number, b: Blow) { if (this.cast?.i !== 3) this.cut(3, .5); this.def.landed?.(this, f, n, b); }
+  landed(f: Foe, n: number, b: Blow) { if (this.cast?.i !== 3) this.cut(3, Math.min(1.5, n * .03)); this.def.landed?.(this, f, n, b); }
 
   /** battuta (con la virgola) dell'ultima pressione: serve a chi deve andare a tempo */
   pressB = 0;
@@ -86,7 +86,7 @@ export class Kit {
   }
   /** gesto fuori elenco (una volée, un colpo di ritorno): si anima come un'abilità ma non ha una ricarica sua */
   act(s: Skill, i: number) { this.stop(true); const c = this.cast = new Cast(s, i, this); this.a.begin(c); s.start?.(c); return c; }
-  stop(cut: boolean) { const c = this.cast; if (!c) return; this.cast = null; if (this.a.doing === c) this.a.doing = null; c.s.end?.(c, cut); }
+  stop(cut: boolean) { const c = this.cast; if (!c) return; this.cast = null; this.a.heavy = false; if (this.a.doing === c) this.a.doing = null; c.s.end?.(c, cut); }
 
   /** un passo di fisica: restituisce i comandi che restano al personaggio */
   step(dt: number, cmd: Cmd): Cmd {

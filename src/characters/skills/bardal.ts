@@ -65,7 +65,7 @@ function serve(k: Kit, x: number, y: number, dir: number, dmg: number, v: number
       r.trail.push({ x: s.x, y: s.y }); if (r.trail.length > 26) r.trail.shift(); if (r.mode === 'lost') { s.vy += 1700 * dt; if (s.y > A.G - 12 && s.vy > 0) { s.y = A.G - 12; s.vy *= -.6; } return; }
       const a = k.a, T: P2 = r.mode === 'out' ? (r.to?.alive ? { x: r.to.cx, y: r.to.cy - 16 } : { x: s.x + Math.sign(s.vx) * 400, y: A.G - 60 }) : { x: a.x + a.facing * 46, y: a.y - 132 }; if (r.mode === 'out' && !r.to?.alive) { r.to = pick(); if (!r.to && s.t > .45) { r.mode = 'back'; s.vy = -420; } }
       const dx = T.x - s.x, dy = T.y - s.y, d = Math.hypot(dx, dy) || 1, sp = r.mode === 'out' ? r.v : r.v * .74, turn = 1 - Math.exp(-(r.mode === 'out' ? 16 : 5 + s.t * 5) * dt); s.vx = lerp(s.vx, dx / d * sp, turn); s.vy = lerp(s.vy, dy / d * sp, turn);
-      if (r.mode === 'out' && r.to && d < 52) { const f = r.to; r.last = f; r.n++; A.hit(f, { dmg: r.dmg + 2 * (r.n - 1), kind: 'ball', dir: Math.sign(s.vx) || 1, kx: 170, stun: .3, at: { x: s.x, y: s.y }, stop: .045 }); r.to = r.n % 3 && k.m.go !== r ? pick() : null; if (k.m.go === r) { k.m.go = null; r.mode = 'lost'; s.vx *= -.3; s.vy = -520; s.t = 3.4; if (k.m.ball === r) k.m.ball = null; A.sfx('crowd', .5); return; } if (!r.to) { r.mode = 'back'; s.vx *= -.55; s.vy = -560; s.t = 0; } }
+      if (r.mode === 'out' && r.to && d < 52) { const f = r.to; r.last = f; r.n++; A.hit(f, { dmg: r.dmg + 1.5 * (r.n - 1), kind: 'ball', dir: Math.sign(s.vx) || 1, kx: 170, stun: .3, at: { x: s.x, y: s.y }, stop: .045 }); r.to = r.n % 3 && k.m.go !== r ? pick() : null; if (k.m.go === r) { k.m.go = null; r.mode = 'lost'; s.vx *= -.3; s.vy = -520; s.t = 3.4; if (k.m.ball === r) k.m.ball = null; A.sfx('crowd', .5); return; } if (!r.to) { r.mode = 'back'; s.vx *= -.55; s.vy = -560; s.t = 0; } }
       if (r.mode === 'back' && k.m.vol > 0 && d < 175) { k.m.vol = 0; k.act(VOLEA, 0); return; } if (r.mode === 'back' && d < 30) { r.mode = 'lost'; s.vx = -a.facing * 260; s.vy = -300; s.t = 3.2; if (k.m.ball === r) k.m.ball = null; }
     }, end() { if (k.m.ball === r) k.m.ball = null; } });
   const g = new Graphics(); let fade = 1; A.add(g, 'back', (dt, t) => { g.clear(); if (r.s.dead || r.mode === 'lost') fade -= dt * 5; if (fade <= 0) return false; drawSnake(g, r.trail, t, k.m.pts === 3, fade); if (r.mode === 'back' && !r.s.dead) { const d = Math.hypot(r.s.x - k.a.x, r.s.y - k.a.y + 132), q = clamp((d - 30) / 420); if (q < 1) { const near = d < 175; g.circle(k.a.x + k.a.facing * 40, k.a.y - 128, 40 + 110 * q).stroke({ color: near ? YL : YEL, width: near ? 6 : 3, alpha: near ? .95 : .55 * (1 - q) }); } } return; });
@@ -77,7 +77,7 @@ const VOLEA: Skill = {
   start(k) { const r = k.kit.m.ball as Rally | null; if (!r) return; k.d.r = r; const f = k.A.near(k.a.x, 820)[0]; if (f) { k.dir = Math.sign(f.x - k.a.x) || k.dir; k.a.look(k.dir); } k.A.smear(() => k.pt('hF', RK), .14, { tint: YEL, w: 24 }); k.A.sfx('whoosh', .6, 1.2); },
   clip(p, c) { base(p, c); volea(p, c.t); p.armFz = 1; },
   tick(k) { const r = k.d.r as Rally | undefined; if (r && !k.d.go) { const h = k.pt('hF', RK), w = clamp(k.t / .075); r.s.x = lerp(r.s.x, h.x, w); r.s.y = lerp(r.s.y, h.y, w); r.s.vx = r.s.vy = 0; } },
-  at: [[.075, k => { const r = k.d.r as Rally | undefined; k.d.go = true; if (!r || r.s.dead) return; r.mode = 'out'; r.to = null; r.last = null; r.v = Math.min(1900, r.v * 1.12); r.dmg *= 1.12; r.s.t = 0; r.s.vx = k.dir * r.v; r.s.vy = 0; r.trail = []; if (k.kit.m.pts === 3) k.kit.m.go = r; k.A.sfx('ball', 1, 1.05 + r.n * .04); k.A.impact(r.s.x, r.s.y, 'ball', .25, k.dir); k.A.freeze(.04); }]],
+  at: [[.075, k => { const r = k.d.r as Rally | undefined; k.d.go = true; if (!r || r.s.dead) return; r.mode = 'out'; r.to = null; r.last = null; r.v = Math.min(1900, r.v * 1.12); r.dmg *= 1.08; r.s.t = 0; r.s.vx = k.dir * r.v; r.s.vy = 0; r.trail = []; if (k.kit.m.pts === 3) k.kit.m.go = r; k.A.sfx('ball', 1, 1.05 + r.n * .04); k.A.impact(r.s.x, r.s.y, 'ball', .25, k.dir); k.A.freeze(.04); }]],
 };
 
 /** il campo della super: vetri, lampioni e tabellone */
@@ -106,7 +106,7 @@ export const BARDAL: KitDef = {
       start(k) { k.vx = 0; const A = k.A; const b = ballArt(k.kit.m.pts === 3), x0 = k.a.x + k.dir * 34, y0 = k.a.y - 120; A.add(b, 'front', (_d, t) => { const q = clamp(t / .2); b.position.set(x0 + k.dir * 34 * q, y0 - 150 * Math.sin(q * Math.PI * .62)); b.rotation = t * 9; return t < .205; }); A.smear(() => k.pt('hF', RK), .2, { tint: YEL, w: 26, wait: .165 }); },
       clip(p, c) { base(p, c); vibora(p, c.t); p.armFz = c.t < .175 ? -1 : c.t < .5 ? 1 : 0; },
       tick(k) { k.vx = k.t > .16 && k.t < .24 ? k.dir * 260 : null; if (!k.a.grounded && k.t < .24) k.vy = -30; else k.vy = null; },
-      at: [[.13, k => k.A.sfx('whoosh', .8, 1)], [.205, k => { const x = k.a.x + k.dir * 70, y = k.a.y - 238; k.A.impact(x, y, 'ball', .32, k.dir); k.A.sfx('ball', 1, .95); k.A.freeze(.035); serve(k.kit, x, y, k.dir, 9, 1250, 0); }]],
+      at: [[.13, k => k.A.sfx('whoosh', .8, 1)], [.205, k => { const x = k.a.x + k.dir * 70, y = k.a.y - 238; k.A.impact(x, y, 'ball', .32, k.dir); k.A.sfx('ball', 1, .95); k.A.freeze(.035); serve(k.kit, x, y, k.dir, 8, 1250, 0); }]],
     },
     {
       name: '¡Olé!', cd: 8, T: .82, cancel: .56, safe: [.04, .6], grav: .4, text: 'Un passo da torero: il bersaglio carica l’asciugamano, passa oltre e inciampa. I proiettili finiscono addosso a chi sta dietro.',
@@ -139,7 +139,7 @@ export const BARDAL: KitDef = {
         base(p, c); const t = c.t, q = ease.io3(clamp(t / .24)), o = smooth((t - 1.55) / .2), w = q * (1 - o), s = Math.sin((t - .3) * 3.6) * 5 * clamp((t - .3) * 3); p.air = w > .1 ? 1 : p.air; p.rot = (-84 + s) * w; p.y = lerp(p.y, -54, w) - 70 * Math.sin(Math.PI * clamp(t / .24)) - 40 * Math.sin(Math.PI * clamp((t - 1.55) / .2)); p.x = lerp(p.x, 12, w); p.yaw = -12 * w; p.tor = lerp(p.tor, 16, w); p.head = lerp(p.head, 14, w) + Math.sin(t * 3.6) * 2 * w; arm(p, 'F', 24, 96, 150, w); arm(p, 'N', -58 - s, -76 - s * 2, -80, w); foot(p, 'F', 18, -8, -10, w); foot(p, 'N', -4, 0, 14, w); void k;
       },
       at: [
-        ...[.5, .8, 1.1, 1.4].map((t): [number, (k: Cast) => void] => [t, k => k.kit.heal(5)]),
+        ...[.5, .8, 1.1, 1.4].map((t): [number, (k: Cast) => void] => [t, k => k.kit.heal(4)]),
         ...[.42, .7, .98].map((t, i): [number, (k: Cast) => void] => [t, k => {   // una Z che cerca un bersaglio sveglio
           const A = k.A, a = k.a, g = new Graphics(), F = A.near(a.x, 640).filter(f => !f.has('sleep')), f = F.find(o => !((o as any).zz > A.t)) ?? F[0], x0 = a.x - k.dir * 60, y0 = a.y - 190; zed(g, 0, 0, 15, YEL, 7); if (f) (f as any).zz = A.t + 1; A.sfx('hush', .3, 1.3 + i * .15);
           A.add(g, 'front', (_d, u) => { const q = clamp(u / .75), tx = f ? f.x : x0 + (i - 1) * 90, ty = f ? f.y - 210 : y0 - 160; g.position.set(lerp(x0, tx, smooth(q)) + Math.sin(u * 9) * 12, lerp(y0, ty, q) - 150 * Math.sin(q * Math.PI)); g.rotation = Math.sin(u * 7) * .3; g.scale.set(.5 + .8 * q); g.alpha = 1 - smooth((q - .85) / .15); if (q >= 1) { if (f?.alive) { f.put('sleep', 2.6); A.sfx('chime', .4, .7); } return false; } return; });
@@ -165,14 +165,14 @@ export const BARDAL: KitDef = {
       },
       at: [
         ...Array.from({ length: RALLY }, (_, i): [number, (k: Cast) => void] => [beat(i), k => { const A = k.A, h = k.pt('hF', RK); k.d.hit = { x: h.x, y: h.y }; A.sfx('ball', .8, .95 + i * .05); A.impact(h.x, h.y, 'ball', .2, k.dir); A.smear(() => k.pt('hF', RK), .1, { tint: GOLD, w: 22 }); if (i === 3) A.word('¡Gran willy!', k.a.x, k.a.y - 270, { size: 50, color: YEL }); }]),
-        ...Array.from({ length: RALLY }, (_, i): [number, (k: Cast) => void] => [beat(i) + .055, k => { const m = k.d.m as Foe | undefined; if (m?.alive) k.A.hit(m, { dmg: 7, kind: 'ball', kx: 0, stop: .02 }); if (i % 2) for (const f of k.d.rest as Foe[]) if (Math.abs(f.x - k.d.cx) < 560) k.A.hit(f, { dmg: 4, kind: 'ball', kx: 30, quiet: true }); }]),
+        ...Array.from({ length: RALLY }, (_, i): [number, (k: Cast) => void] => [beat(i) + .055, k => { const m = k.d.m as Foe | undefined; if (m?.alive) k.A.hit(m, { dmg: 7, kind: 'ball', kx: 0, stop: .02 }); if (i % 2) for (const f of k.d.rest as Foe[]) if (Math.abs(f.x - k.d.cx) < 560) k.A.hit(f, { dmg: 6, kind: 'ball', kx: 30, quiet: true }); }]),
         [2.5, k => { k.A.sfx('jump', 1, .8); k.a.kick(3); k.A.fx.dust(k.a.x, k.a.y, 0, 7, 1.3); k.A.dark(.8, .9, 0x10140f); k.A.look(k.d.cx - k.dir * 60, 1.3, 1, null); }],
         [2.78, k => { k.A.slow(.35, .3); k.A.sfx('inhale', .7, 1.1); }],
         [2.985, k => {
           const A = k.A, m = k.d.m as Foe | undefined, h = k.pt('hF', RK); k.d.smash = { x: h.x, y: h.y }; A.sfx('ball', 1, .7); A.sfx('boom', .7, 1.4); A.impact(h.x, h.y, 'ball', 1, k.dir); A.flashScreen(YL, .35); A.smear(() => k.pt('hF', RK), .16, { tint: GOLD, w: 40, life: .15 });
           void m;
         }],
-        [3.05, k => { const A = k.A, m = k.d.m as Foe | undefined; if (m) { m.held = false; m.drop('grab'); A.hit(m, { dmg: 45, kind: 'ball', dir: k.dir, kx: 620, ky: -520, stun: 1.4, stop: .2, crit: true }); } for (const f of k.d.rest as Foe[]) { f.drop('grab'); if (Math.abs(f.x - k.d.cx) < 560) A.hit(f, { dmg: 24, kind: 'ball', kx: 260, ky: -380, stun: 1, quiet: true }); } A.shake(.7); }],
+        [3.05, k => { const A = k.A, m = k.d.m as Foe | undefined; if (m) { m.held = false; m.drop('grab'); A.hit(m, { dmg: 45, kind: 'ball', dir: k.dir, kx: 620, ky: -520, stun: 1.4, stop: .2, crit: true }); } for (const f of k.d.rest as Foe[]) { f.drop('grab'); if (Math.abs(f.x - k.d.cx) < 560) A.hit(f, { dmg: 40, kind: 'ball', kx: 260, ky: -380, stun: 1, quiet: true }); } A.shake(.7); }],
         [3.2, k => { k.d.crack = { x: k.d.cx + k.dir * 470, y: k.A.G - 280 }; k.A.sfx('glass', 1); k.A.sfx('crowd', 1); k.A.word('¡Por tres!', k.d.cx, k.A.G - 520, { size: 150, color: GOLD, T: 1.1 }); for (let i = 0; i < 16; i++) k.A.fx.emit({ tex: shapes().shard, x: k.d.crack.x, y: k.d.crack.y, vx: k.A.rnd(-300, 300), vy: k.A.rnd(-500, 60), g: 1300, life: k.A.rnd(.5, 1), r: i, vr: k.A.rnd(-9, 9), s0: k.A.rnd(.1, .26), s1: .04, tint: 0xe8f0ea }); }],
       ],
       end(k) { const m = k.d.m as Foe | undefined; if (m) { m.held = false; m.drop('grab'); } for (const f of (k.d.rest ?? []) as Foe[]) f.drop('grab'); },
