@@ -26,7 +26,7 @@ export class Foe {
   /** governato da un'abilità: niente fisica finché è vero */
   held = false;
   /** scomparso per un attimo (botola) */
-  gone = false; ko = 0; private hurtT = 0; private shown = 'calm'; private flash = 0; private atk: number; private wind = 0; aim = 0; private t = Math.random() * 9; private hangX = 0; private hangY = 0; private low0 = 0; scale = 1; private lean = 0; private hop = 0; private sep = new Spring(0, 130, 11); private hops = 0;
+  gone = false; ko = 0; private hurtT = 0; private shown = 'calm'; private flash = 0; private atk: number; private wind = 0; aim = 0; private t = Math.random() * 9; private hangX = 0; private low0 = 0; scale = 1; private lean = 0; private hop = 0; private sep = new Spring(0, 130, 11); private hops = 0;
   /** ritardo della barra: si vede quanto è costato l'ultimo colpo */
   lag: number; barT = 0; /** quanti numeri ha già mostrato: si alternano ai due lati */ shownN = 0; readonly max: number;
 
@@ -39,7 +39,7 @@ export class Foe {
 
   // ------------------------------------------------------------ stati
   has(s: State) { return this.st.has(s); }
-  put(s: State, T: number) { if (this.gone || this.ko > 0) return; if (s !== 'mark' && s !== 'link' && this.st.has('flat') && s !== 'flat') return; this.st.set(s, Math.max(T, this.st.get(s) ?? 0)); this.len.set(s, T); if (s === 'hang') { this.hangX = this.x; this.hangY = this.y; } if (BUSY.includes(s)) this.wind = 0; }
+  put(s: State, T: number) { if (this.gone || this.ko > 0) return; if (s !== 'mark' && s !== 'link' && this.st.has('flat') && s !== 'flat') return; this.st.set(s, Math.max(T, this.st.get(s) ?? 0)); this.len.set(s, T); if (s === 'hang') { this.hangX = this.x; } if (BUSY.includes(s)) this.wind = 0; }
   drop(s: State) { this.st.delete(s); if (s === 'hang') { this.held = false; } }
   left(s: State) { return this.st.get(s) ?? 0; }
   get busy() { return this.ko > 0 || this.gone || this.held || BUSY.some(s => this.st.has(s)); }

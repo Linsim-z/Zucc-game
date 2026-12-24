@@ -79,10 +79,10 @@ function ring(k: Cast, cx: number, T: number) {
 }
 
 export const TACMAR: KitDef = {
-  id: 'tacmar', verb: 'incalza', accent: RED, line: 'e il verbale lo scrive il gong', rule: 'Pressione', ruleText: 'Con un bersaglio a portata di guantone le ricariche corrono del 40% in più.',
+  id: 'tacmar', verb: 'incalza', accent: RED, line: 'e il verbale lo scrive il gong', rule: 'Pressione', ruleText: 'Con un bersaglio a portata di guantone le ricariche corrono del 30% in più.',
   init(k) { k.m.near = 0; k.m.counter = 0; },
   step(k, dt) { const on = k.A.near(k.a.x, 290).length > 0; k.m.near = clamp(k.m.near + (on ? dt * 4 : -dt * 1.6)); k.m.counter = Math.max(0, k.m.counter - dt); },
-  rate: k => 1 + .4 * k.m.near,
+  rate: k => 1 + .3 * k.m.near,
   meter(g, k, t) { const n = k.m.near; for (let i = 0; i < 6; i++) { const on = n * 6 > i, h = 10 + i * 3.4; g.poly([i * 30, 30, i * 30 + 6, 30 - h, i * 30 + 26, 30 - h, i * 30 + 20, 30]).fill({ color: on ? RED : 0x3a343c, alpha: on ? .75 + .25 * Math.sin(t * 9 + i) : 1 }); } if (k.m.counter > 0) glove(g, 200, 18, .8, 1, GOLD); },
   skills: [
     {
@@ -129,7 +129,7 @@ export const TACMAR: KitDef = {
         const A = k.A, a = k.a, t = k.t, m = k.d.main as Foe | undefined, cx = k.d.cx as number; k.vx = clamp((cx - k.dir * 100 - a.x) * 9, -900, 900) * (t < 2.4 ? 1 : 0); if (t < 2.41) { if (m?.held) { const w = 1 - Math.exp(-.09), sh = t > .5 && t < 2 ? Math.sin(t * 60) * 5 : 0; m.x += (cx + k.dir * 34 - m.x) * w + sh * .3; m.y += (A.G - m.y) * w; m.vx = m.vy = 0; } (k.d.rest as Foe[]).forEach((f, i) => { f.x += (cx + k.dir * (178 + i * 72) - f.x) * .08; f.y += (A.G - f.y) * .08; f.vx = f.vy = 0; }); }
         else if (m && !k.d.rope && (m.x - cx) * k.dir > 330) { k.d.rope = true; k.d.ring.hit(k.dir, 1500); m.vx = -k.dir * 420; m.vy = -260; A.sfx('drum', 1, .7); A.shake(.4); }
       },
-      clip(p, c, k) {
+      clip(p, c) {
         base(p, c, 1.2); const t = c.t; if (t < .5) { p.y += 5 * Math.abs(Math.sin(t * 13)); arm(p, 'N', 58, 124, 126, win(t, .16, .4)); arm(p, 'F', 60, 122, 124, win(t, .16, .4)); return; }
         if (t < 1.96) { // raffica: spalle che girano a ogni colpo, altezze sempre diverse
           const u = Math.pow((t - .5) / 1.46, 1.12) * 16, n = Math.floor(u), f = u - n, s = n % 2 ? 'N' : 'F', e = Math.sin(Math.PI * Math.pow(f, .55)), h = [0, -20, 16, 6, -10, 24, -26, 10][n % 8]; p.yaw = (s === 'N' ? 50 : -30) * e; p.x = 8 + 16 * e; p.y = 8 + (h < 0 ? 10 : 0) * e; p.tor = 11 + 8 * e; p.sx = 1 + .05 * e; arm(p, s, 88 + h, 90 + h * 1.1, 92 + h * 1.1, e); arm(p, s === 'N' ? 'F' : 'N', s === 'N' ? 30 : -30, 150, 158, .6 * e); p.head += Math.sin(u * Math.PI) * 3; foot(p, 'F', 46, 0); foot(p, 'N', -34, 0, 20 + 14 * e); if (s === 'F') p.armFz = 1; return;

@@ -10,7 +10,7 @@ import { Pause, PauseHint, Voice } from '../ui/pause';
 import { PostIt, Todo } from '../ui/postit';
 import { Sign } from '../ui/sign';
 import { Card, Talk } from '../ui/talk';
-import { COL, keycap, spr, tip, txt } from '../ui/ui';
+import { COL, spr, tip } from '../ui/ui';
 import GEN from './hub.generated.json';
 import LAY from './hub.layout.json';
 import { T } from './hub.text';

@@ -71,11 +71,11 @@ const WORDS = ['URGENTE', 'ASAP', 'RIUNIONE', 'SCADENZA'];
 /** le lettere escono dal megafono, diventano pietra e cadono una dopo l'altra; per quattro secondi ci si può salire sopra */
 function stoneWord(k: Cast, cx: number) {
   const A = k.A, w = WORDS[(k.kit.m.word = (k.kit.m.word + 1) % WORDS.length)], m = mouth(k), step = 62, W = w.length * step, x0 = clamp(cx - W / 2, A.bounds[0] + 10, A.bounds[1] - W - 10), hit = new Set<Foe>(), S: Solid = { x0, x1: x0 + W, y0: A.G - 100, y1: A.G - 76, oneWay: true }; let on = false;
-  const L = [...w].map((ch, i) => { const s = piece('madste', 'l-' + ch), x = x0 + step * (i + .5), a = A.rnd(-.4, .4); let down = false, r = 0; A.add(s, 'back', (dt, t) => {
+  [...w].forEach((ch, i) => { const s = piece('madste', 'l-' + ch), x = x0 + step * (i + .5), a = A.rnd(-.4, .4); let down = false; A.add(s, 'back', (dt, t) => {
     const f = i * .018, u = clamp((t - f) / .19), fall = t - f - .2 - i * .022, H = 400; if (fall < 0) { s.position.set(lerp(m.x, x, ease.out3(u)), lerp(m.y, A.G - H, ease.out3(u)) - 60 * Math.sin(u * Math.PI)); s.scale.set(lerp(.1, 1, ease.outBack(u)) / 1.7); s.rotation = a * (1 - u) * 5; s.alpha = clamp(u * 4); return; }
-    const y = Math.min(0, -H + .5 * 9000 * fall * fall); s.position.set(x, A.G + y + 3); r = lerp(a * .14, 0, 0); s.rotation = r; if (y >= 0 && !down) { down = true; if (!on) { on = true; A.lvl.solids.push(S); } A.sfx('thud', .75, .62 + (i % 3) * .07); A.shake(.2); A.fx.dust(x, A.G, 0, 3, 1.1); for (const o of A.box(x - step * .7, x + step * .7, A.G - 260, A.G + 20)) if (!hit.has(o)) { hit.add(o); A.hit(o, { dmg: 24, kind: 'thud', dir: o.x > cx ? 1 : -1, kx: 90, stun: .8, stop: .08 }); } }
+    const y = Math.min(0, -H + .5 * 9000 * fall * fall); s.position.set(x, A.G + y + 3); s.rotation = a * .14; if (y >= 0 && !down) { down = true; if (!on) { on = true; A.lvl.solids.push(S); } A.sfx('thud', .75, .62 + (i % 3) * .07); A.shake(.2); A.fx.dust(x, A.G, 0, 3, 1.1); for (const o of A.box(x - step * .7, x + step * .7, A.G - 260, A.G + 20)) if (!hit.has(o)) { hit.add(o); A.hit(o, { dmg: 24, kind: 'thud', dir: o.x > cx ? 1 : -1, kx: 90, stun: .8, stop: .08 }); } }
     const sq = down ? Math.exp(-(fall - .3) * 14) * Math.cos((fall - .3) * 40) * .1 : 0; s.scale.set((1 + sq) / 1.7, (1 - sq) / 1.7); const out = t - 4.6 - i * .05; if (out > 0) { if (on) { on = false; A.lvl.solids.splice(A.lvl.solids.indexOf(S), 1); } s.y += 900 * out * out; s.rotation = a * out * 5; s.alpha = 1 - clamp(out / .4); if (dt > 0 && out < .05) A.fx.dust(x, A.G - 40, 0, 2, .8); return out < .4; } return;
-  }); return s; }); void L;
+  }); });
 }
 /** vetro dello schermo che si crepa e cade a pezzi */
 function shatter(k: Cast) {

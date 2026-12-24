@@ -1,6 +1,6 @@
 /** Il bancone del dopolavoro: bicchierino, tappo, fiammifero, campanello del bar. Il liquido lo disegna il gioco. */
-import { circle, hex, lerp, rect } from '../ink.mjs';
-const L = [-.75, -.66], GOLD = '#d9a85c', INKC = '#17151a';
+import { circle, hex } from '../ink.mjs';
+const L = [-.75, -.66], GOLD = '#d9a85c';
 export default {
   // bicchiere da amaro: l'interno resta trasparente, così il liquido si vede salire (origine al centro della base)
   glass: [150, 170, 75, 150, (k, x, y) => {
@@ -15,4 +15,3 @@ export default {
   // testata dello scontrino
   logo: [340, 96, 170, 48, (k, x, y) => { k.text('BAR DELLA TORRE', x, y + 2, '700 46px "Barlow Condensed"', '#2b2730', { align: 'center', spacing: 2 }); k.text('aperto dopo le 18', x, y + 34, 'italic 600 26px "Barlow Condensed"', '#6b5a48', { align: 'center' }); for (const s of [-1, 1]) k.stroke([[x + s * 150, y - 30], [x + s * 24, y - 34]], '#2b2730', 3, .8, 1); k.poly([[x - 12, y - 42], [x + 12, y - 42], [x - 4, y - 28], [x + 12, y - 28], [x + 12, y - 24], [x - 13, y - 24], [x + 3, y - 38], [x - 12, y - 38]], '#2b2730'); }, 2],
 };
-void lerp; void rect; void INKC;

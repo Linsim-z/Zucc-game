@@ -6,7 +6,7 @@ import { copyPose, zeroPose } from '../rig/pose';
 import { Rig } from '../rig/rig';
 import type { Sfx } from '../engine/audio';
 import { VH, game } from '../engine/app';
-import { DEG, TAU, clamp, damp, ease, lerp, noise1, rng, smooth, sstep } from '../engine/math';
+import { TAU, clamp, damp, ease, lerp, rng, smooth } from '../engine/math';
 import { Fx, shapes } from '../fx/fx';
 import { P2, Ribbon, crescent, starburst } from '../fx/strokes';
 import { COL, GOTH, UI, txt } from '../ui/ui';
@@ -209,4 +209,3 @@ function glyph(ch: string) {
 }
 export function digits(s: string, tint: number) { const c = new Container(), step = 40; [...s].forEach((ch, i) => { const q = new Sprite(glyph(ch)); q.anchor.set(.5); q.x = (i - (s.length - 1) / 2) * step; q.tint = tint; c.addChild(q); }); return c; }
 export const mixTint = (a: number, b: number, t: number) => { const f = (s: number) => Math.round(lerp(a >> s & 255, b >> s & 255, t)) << s; return f(16) | f(8) | f(0); };
-void DEG; void noise1; void sstep;

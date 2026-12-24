@@ -118,7 +118,7 @@ function call(k: Cast) {
   let made = 0; A.add(new Container(), 'over', () => { if (made < 9) shoot(made++); return made < 9; }, true);   // uno per fotogramma, mentre passa il titolo
   k.d.tiles = tiles; k.d.win = win0; win0.position.set(W / 2, 0);
   A.add(win0, 'over', (_dt, t) => {
-    const T = k.t, open = clamp((t - .28) / .2), shut = clamp((T - END - .16) / .09), o = ease.outBack(open, 1.3), S = Math.min(1, (game.W - 60) / (w + 40)); win0.scale.set(S * lerp(.7, 1, o) * lerp(1, 1.15, shut), S * lerp(.05, 1, o) * lerp(1, .012, ease.in3(shut))); win0.alpha = clamp(open * 3); win0.y = lerp(0, 0, 0) + shut * 330; hang.scale.set((T > END + .15 ? .86 : 1 + .04 * Math.sin(t * 6)) / 2);
+    const T = k.t, open = clamp((t - .28) / .2), shut = clamp((T - END - .16) / .09), o = ease.outBack(open, 1.3), S = Math.min(1, (game.W - 60) / (w + 40)); win0.scale.set(S * lerp(.7, 1, o) * lerp(1, 1.15, shut), S * lerp(.05, 1, o) * lerp(1, .012, ease.in3(shut))); win0.alpha = clamp(open * 3); win0.y = shut * 330; hang.scale.set((T > END + .15 ? .86 : 1 + .04 * Math.sin(t * 6)) / 2);
     rec.clear().circle(PX0 + w - 10, PY0 - 33, 7).fill({ color: 0xd0705c, alpha: Math.sin(t * 6) > -.3 ? 1 : .25 });
     tiles.forEach((q, i) => {
       const u = clamp((t - .4 - i * .055) / .16), st = T - (T0 + i * BEAT), on = st > -.17 && st < .12, gone = st >= .02 && T < END + 9; q.c.scale.set(ease.outBack(u, 2) * (on ? 1.07 : 1)); q.c.visible = u > 0; if (on) win0.addChild(q.c); const glitch = Math.floor(t * 5 + i * 1.7); q.f.forEach((m, n) => { m.visible = !gone && n === (on ? 1 : glitch % 3 === 0 ? 1 : 0); }); q.face.position.set((glitch * 7 + i * 5) % 5 - 2, on ? -4 + 3 * Math.sin(t * 40) : ((glitch * 3 + i) % 4) - 1); q.say.visible = on; const sw = q.say.width;
@@ -145,6 +145,10 @@ function leap(k: Cast, i: number) {
   });
 }
 
+/** ticket tornato al mittente: CAPFRA lo chiude da sé, e la spunta si disegna sopra al bersaglio */
+function solve(A: Kit['A'], f: Foe) {
+  A.later(.12, () => { if (!f.alive) return; A.hit(f, { dmg: 10, kind: 'paper', kx: 40, stun: .4, stop: .06 }); A.sfx('ding', .7, 1.5); const P = [[-34, 2], [-10, 26], [38, -34]]; A.paint(.6, 'front', (g, q) => { const u = clamp(q * 4.5) * 2, x = f.x, y = f.y - 262 - 26 * ease.out3(q), a = 1 - smooth((q - .6) / .4), at = (v: number) => { const i = Math.min(1, Math.floor(v)), w = v - i; return [x + lerp(P[i][0], P[i + 1][0], w), y + lerp(P[i][1], P[i + 1][1], w)]; }; for (const [w, c] of [[17, 0x17151a], [10, TEAL]]) { g.moveTo(x + P[0][0], y + P[0][1]); if (u > 1) g.lineTo(x + P[1][0], y + P[1][1]); const [X, Y] = at(Math.min(u, 1.999)); g.lineTo(X, Y).stroke({ color: c, width: w, alpha: a, cap: 'round', join: 'round' }); } }); });
+}
 export const CAPFRA: KitDef = {
   id: 'capfra', verb: 'delega', accent: TEAL, line: 'basta una mail? no.', rule: 'Organico', ruleText: 'Fino a due avatar insieme. Ognuno in campo accorcia le ricariche del 12%.',
   init(k) { k.m.av = []; k.m.pool = new Map(); k.m.deck = []; k.m.want = 0; },
@@ -156,7 +160,7 @@ export const CAPFRA: KitDef = {
       name: 'Crea avatar', cd: 8, T: .62, cancel: .36, grav: .5, text: 'Evoca un collega in ologramma: per dieci secondi corre, scatta e colpisce per conto suo. Al massimo due insieme.',
       icon: g => { g.circle(-6, -14, 11).fill(TEAL); F(g, [[-26, 24], [-20, 2], [8, 2], [14, 24]], TEAL); L(g, [[-34, 31], [22, 31]], 4, PALE); L(g, [[25, -30], [25, -8]], 6); L(g, [[14, -19], [36, -19]], 6); },
       start(k) { k.vx = 0; k.d.holo = 1; },
-      clip(p, c, k) { ready(p, c); crea(p, c.t); p.e0 = c.t < .19 ? 1 : 0; void k; if (c.t > .13 && c.t < .5) p.armFz = 1; },
+      clip(p, c) { ready(p, c); crea(p, c.t); p.e0 = c.t < .19 ? 1 : 0; if (c.t > .13 && c.t < .5) p.armFz = 1; },
       at: [[.05, k => k.A.sfx('inhale', .3, 1.5)], [.13, k => k.A.smear(() => k.pt('hF', PALM), .12, { w: 24, tint: TEAL, core: PALE })], [.2, k => { const A = k.A, q = k.pt('hF', PALM), x = k.a.x + k.dir * 170; A.sfx('holo', 1); A.fx.sparks(q.x, q.y, 8, PALE, .8); hire(k.kit, x, k.dir, 10, false); A.paint(.3, 'front', (g, u) => band(g, [q, { x: (q.x + x) / 2, y: q.y - 60 }, { x, y: k.a.y - 20 }], t => 14 * Math.sin(t * Math.PI) * (1 - u), PALE, .8 * (1 - u))); }]],
     },
     {
@@ -165,11 +169,11 @@ export const CAPFRA: KitDef = {
       start(k) { k.vx = 0; },
       clip(p, c) { ready(p, c); delega(p, c.t); p.e0 = 0; if (c.t > .04 && c.t < .4) p.armFz = 1; },
       at: [[.145, k => {
-        const A = k.A, a = k.a, q = k.pt('hF', PALM), T = team(k.kit).filter(v => !v.out && !v.away), solo = !T.length, F0 = A.near(a.x, 860, k.dir)[0], c = new Container(), s = piece('capfra', 'ticket', .8); c.addChild(s); A.sfx('flip', .9, 1.2); A.sfx('whoosh', .5, 1.5); let back = false, V = 0;
+        const A = k.A, a = k.a, q = k.pt('hF', PALM), T = team(k.kit).filter(v => !v.out && !v.away), solo = !T.length, F0 = A.near(a.x, 860, k.dir)[0], c = new Container(), s = piece('capfra', 'ticket', .8); c.addChild(s); A.sfx('flip', .9, 1.2); A.sfx('whoosh', .5, 1.5); let back = false, V = 0, mine: Foe | null = null;
         A.smear(() => c.destroyed ? null : { x: c.x, y: c.y }, .9, { w: 13, tint: TEAL, core: PALE, life: .09 });
         A.shoot({ x: q.x, y: q.y, vx: k.dir * 1900, vy: 0, r: 22, life: 1.3, mine: true, free: true, pierce: true, dmg: 10, c, spin: 16 * k.dir, blow: { kind: 'paper', kx: 60, stun: .3, stop: .05 },
-          up(h, dt) { const d = h.d as any; if (!back) { if (F0?.alive && h.t < .5) { const dy = F0.cy - h.y; h.vy += (clamp(dy * 14, -900, 900) - h.vy) * Math.min(1, dt * 18); } if (h.t > (solo ? .36 : .5)) { if (solo) { back = true; h.seen.clear(); } else h.dead = true; } } else { V += dt * 5200; const X = a.x - h.x, Y = a.y - 120 - h.y, m = Math.hypot(X, Y) || 1; h.vx = X / m * Math.min(1900, V); h.vy = Y / m * Math.min(1900, V); if (m < 50) { h.dead = true; A.sfx('snap', .7, 1.2); A.word('Faccio io…', a.x, a.y - 262, { ui: true, size: 32, color: PALE, rot: 0, T: .8 }); } } void d; },
-          hit(h, f) { if (h.seen.size > 1 && !solo) return false; f.put('mark', 5); if (solo && !back) { back = true; h.t = .4; h.seen.clear(); h.seen.add(f); V = 0; k.A.later(.12, () => h.seen.clear()); } if (!solo) { h.dead = true; } A.word(solo ? 'Ticket' : 'Assegnato!', f.x, f.y - 268, { size: 46, color: PALE, T: .8 }); if (!solo) { team(k.kit).filter(v => !v.out).forEach((v, i) => { v.strike = { f, in: .1 + i * .16, dmg: 12 }; }); A.sfx('ding', .5, 1.3); } } });
+          up(h, dt) { if (!back) { if (F0?.alive && h.t < .5) { const dy = F0.cy - h.y; h.vy += (clamp(dy * 14, -900, 900) - h.vy) * Math.min(1, dt * 18); } if (h.t > (solo ? .36 : .5)) { if (solo) { back = true; h.seen.clear(); } else h.dead = true; } } else { V += dt * 5200; const X = a.x - h.x, Y = a.y - 120 - h.y, m = Math.hypot(X, Y) || 1; h.vx = X / m * Math.min(1900, V); h.vy = Y / m * Math.min(1900, V); if (m < 50) { h.dead = true; A.sfx('snap', .7, 1.2); A.word('Faccio io…', a.x, a.y - 262, { ui: true, size: 32, color: PALE, rot: 0, T: .8 }); if (mine) solve(A, mine); } } },
+          hit(h, f) { if (h.seen.size > 1 && !solo) return false; f.put('mark', 5); if (solo && !back) { back = true; h.t = .4; h.seen.clear(); h.seen.add(f); V = 0; mine = f; } if (!solo) { h.dead = true; } A.word(solo ? 'Ticket' : 'Assegnato!', f.x, f.y - 268, { size: 46, color: PALE, T: .8 }); if (!solo) { team(k.kit).filter(v => !v.out).forEach((v, i) => { v.strike = { f, in: .1 + i * .16, dmg: 12 }; }); A.sfx('ding', .5, 1.3); } } });
       }]],
     },
     {

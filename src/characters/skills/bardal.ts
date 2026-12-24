@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { Shot } from '../../combat/arena';
 import type { Cast, Kit, KitDef, Skill } from '../../combat/kit';
 import type { Foe } from '../../combat/foe';
-import { Cloth, P2, band, curve, starburst } from '../../fx/strokes';
+import { Cloth, P2, band, curve } from '../../fx/strokes';
 import { TAU, clamp, ease, lerp, smooth } from '../../engine/math';
 import { shapes } from '../../fx/fx';
 import { UI, txt } from '../../ui/ui';
@@ -82,12 +82,11 @@ const VOLEA: Skill = {
 
 /** il campo della super: vetri, lampioni e tabellone */
 function court(k: Cast, cx: number, T: number) {
-  const A = k.A, G = A.G, back = new Container(), W = 470, g = new Graphics(), items = [-1, 1].flatMap(s => [0, 1].map(i => { const q = piece('bardal', 'glass', i ? .92 : 1); q.position.set(cx + s * (W + i * 96 * 0 + (i ? 88 : 0)), G + (i ? -16 : 0)); if (i) q.tint = 0xa8a0a4; return { q, y: q.y, d: i * .05 }; })), posts = [-1, 1].map(s => { const q = piece('bardal', 'net', 1.05); q.position.set(cx + s * 236, G - 14); q.tint = 0xb8b0b2; return q; }), board = piece('bardal', 'board', 1.1), t1 = txt('40 – 40', { font: UI, bold: true, size: 50, color: YL, anchor: [.5, .5] }), t2 = txt('Punto de oro', { size: 34, color: GOLD, anchor: [.5, .5] }), bc = new Container(); bc.addChild(board, t1, t2); t1.position.set(0, 48); t2.position.set(0, 92);
-  back.addChild(g, ...posts, ...items.map(i => i.q).reverse()); A.above(back); const seed = [3, 5, 8, 13]; let crack = 0;
+  const A = k.A, G = A.G, back = new Container(), W = 470, g = new Graphics(), items = [-1, 1].flatMap(s => [0, 1].map(i => { const q = piece('bardal', 'glass', i ? .92 : 1); q.position.set(cx + s * (W + (i ? 88 : 0)), G + (i ? -16 : 0)); if (i) q.tint = 0xa8a0a4; return { q, y: q.y, d: i * .05 }; })), posts = [-1, 1].map(s => { const q = piece('bardal', 'net', 1.05); q.position.set(cx + s * 236, G - 14); q.tint = 0xb8b0b2; return q; }), board = piece('bardal', 'board', 1.1), t1 = txt('40 – 40', { font: UI, bold: true, size: 50, color: YL, anchor: [.5, .5] }), t2 = txt('Punto de oro', { size: 34, color: GOLD, anchor: [.5, .5] }), bc = new Container(); bc.addChild(board, t1, t2); t1.position.set(0, 48); t2.position.set(0, 92);
+  back.addChild(g, ...posts, ...items.map(i => i.q).reverse()); A.above(back); let crack = 0;
   A.add(back, 'back', (dt, t) => { const up = (d: number) => ease.outBack(clamp((t - d) / .3), 1.1) * (1 - ease.in3(clamp((t - T + .28) / .28))); items.forEach(i => { i.q.y = i.y + 480 * (1 - up(i.d)); }); posts.forEach(q => { q.y = G - 14 + 340 * (1 - up(.08)); }); crack = k.d.crack ? Math.min(1, crack + dt * 6) : 0; const e = up(.05); g.clear().poly([cx - W - 70, G + 3, cx - W - 150, G - 26, cx + W + 150, G - 26, cx + W + 70, G + 3]).fill({ color: 0x5b7a62, alpha: .5 * e }); g.moveTo(cx - 236, G - 14).lineTo(cx + 236, G - 14).stroke({ color: YL, width: 3, alpha: .6 * e }); for (let i = 0; i < 12; i++) { const x = cx - 236 + i * 43; g.moveTo(x, G - 14).lineTo(x, G - 14 - 62 * e); } g.moveTo(cx - 236, G - 76 * e).lineTo(cx + 236, G - 76 * e).stroke({ color: 0x9c9189, width: 2, alpha: .35 * e }); return t < T; });
   A.add(bc, 'back', (_d, t) => { const e = ease.outBounce(clamp(t / .5)) * (1 - ease.in3(clamp((t - T + .3) / .3))); bc.position.set(cx, G - 700 - 500 * (1 - e)); t2.text = k.d.crack ? '¡Juego!' : 'Punto de oro'; t1.text = k.d.crack ? 'Oro' : '40 – 40'; t1.alpha = k.d.crack || Math.sin(t * 9) > -.5 ? 1 : .35; return t < T; });
-  A.add(new Graphics(), 'front', () => { const o = back; if (!k.d.crack) return; void o; return false; });
-  A.paint(T, 'front', (h, _q, t) => { if (!crack) return; const al = crack * (1 - clamp((t - T + .3) / .3)), p = k.d.crack as P2; for (const s of seed) starburst(h, 0, 3, s, YL, 0); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .2, r = (60 + 60 * ((i * 7) % 5) / 5) * crack; let x = p.x, y = p.y; h.moveTo(x, y); for (let j = 1; j < 4; j++) { x = p.x + Math.cos(a + (j % 2 ? .16 : -.12)) * r * j / 3; y = p.y + Math.sin(a + (j % 2 ? .16 : -.12)) * r * j / 3; h.lineTo(x, y); } } h.stroke({ color: 0xf0f4ea, width: 3, alpha: .8 * al }); });
+  A.paint(T, 'front', (h, _q, t) => { if (!crack) return; const al = crack * (1 - clamp((t - T + .3) / .3)), p = k.d.crack as P2; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .2, r = (60 + 60 * ((i * 7) % 5) / 5) * crack; let x = p.x, y = p.y; h.moveTo(x, y); for (let j = 1; j < 4; j++) { x = p.x + Math.cos(a + (j % 2 ? .16 : -.12)) * r * j / 3; y = p.y + Math.sin(a + (j % 2 ? .16 : -.12)) * r * j / 3; h.lineTo(x, y); } } h.stroke({ color: 0xf0f4ea, width: 3, alpha: .8 * al }); });
 }
 const RALLY = 8, beat = (i: number) => .62 + 1.72 * (1 - Math.pow(1 - i / RALLY, 1.35));       // istanti dei colpi: sempre più fitti
 
@@ -101,7 +100,7 @@ export const BARDAL: KitDef = {
   skills: [
     {
       name: 'Víbora', cd: 5, T: .55, cancel: .32, aim: 700, grav: .25, move: .25, text: 'Palla tagliata che morde e rimbalza da un bersaglio all’altro. Quando torna, ripremi: la volée la rimanda più forte.',
-      icon: g => { const p = [[-34, 20], [-20, 6], [-6, 18], [8, 2], [16, -10]]; g.moveTo(-34, 20); g.bezierCurveTo(-24, -6, -10, 34, 4, 10).bezierCurveTo(10, 0, 8, -6, 16, -10).stroke({ color: YEL, width: 7, cap: 'round' }); void p; O(g, 20, -16, 13, 0, CREAM); L(g, [[11, -22], [20, -15], [15, -5]], 3, 0x5f6f34); },
+      icon: g => { g.moveTo(-34, 20).bezierCurveTo(-24, -6, -10, 34, 4, 10).bezierCurveTo(10, 0, 8, -6, 16, -10).stroke({ color: YEL, width: 7, cap: 'round' }); O(g, 20, -16, 13, 0, CREAM); L(g, [[11, -22], [20, -15], [15, -5]], 3, 0x5f6f34); },
       again(k) { const r = k.m.ball as Rally | null; if (!r || r.mode !== 'back') return false; k.m.vol = .3; return true; }, more(k) { return k.m.ball?.mode === 'back'; },
       start(k) { k.vx = 0; const A = k.A; const b = ballArt(k.kit.m.pts === 3), x0 = k.a.x + k.dir * 34, y0 = k.a.y - 120; A.add(b, 'front', (_d, t) => { const q = clamp(t / .2); b.position.set(x0 + k.dir * 34 * q, y0 - 150 * Math.sin(q * Math.PI * .62)); b.rotation = t * 9; return t < .205; }); A.smear(() => k.pt('hF', RK), .2, { tint: YEL, w: 26, wait: .165 }); },
       clip(p, c) { base(p, c); vibora(p, c.t); p.armFz = c.t < .175 ? -1 : c.t < .5 ? 1 : 0; },
@@ -154,7 +153,7 @@ export const BARDAL: KitDef = {
         const ball = ballArt(true), tr: P2[] = [], g = new Graphics(); k.d.ball = ball; A.add(g, 'back', (dt, t) => { g.clear(); if (dt > 0 && ball.visible) { tr.push({ x: ball.x, y: ball.y }); if (tr.length > 15) tr.shift(); } if (ball.visible) band(g, curve(tr, 3), u => 13 * Math.pow(u, .7), GOLD, .5), band(g, curve(tr.slice(5), 3), u => 6 * Math.pow(u, .7), YL, .9); return t < 4.1; });
         A.add(ball, 'front', (_d, t) => { const p = goldBall(k, t); ball.visible = !!p; if (p) { ball.position.set(p.x, p.y); ball.rotation = t * 20; ball.scale.set(1.25); } return t < 4.1; });
       },
-      clip(p, c, k) {
+      clip(p, c) {
         base(p, c); const t = c.t, b: any = {}; for (const n of KEYS) b[n] = (p as any)[n]; if (t < .3) return;
         if (t < 2.4) { let i = 0; while (i < RALLY && t >= beat(i)) i++; const i1 = Math.min(i, RALLY - 1), t0 = i ? beat(i - 1) : .3, t1 = beat(i1), u = i < RALLY ? clamp((t - t0) / (t1 - t0)) : 0, S = STROKE[ORDER[i1]], P = STROKE[ORDER[Math.max(0, i - 1)]]; if (i > 0) mixTo(p, P[1], 1 - smooth(u / .4), b); mixTo(p, S[0], smooth((u - .05) / .5) * (i < RALLY ? 1 : 0), b); const s = i < RALLY ? ease.in3(clamp((u - .66) / .34)) : 0; mixTo(p, S[1], s, b); if (i > 0 && u < .25) mixTo(p, P[1], 1 - u / .25, b); p.armFz = ORDER[i1] === 2 && u > .1 && u < .72 ? -1 : 1; p.sx = 1 + .05 * s; if (S[1].air && s > .4) p.air = 1; return; }
         porTres(p, t); p.armFz = t > 2.94 && t < 3.3 ? 1 : t > 2.45 && t < 2.94 ? -1 : 0; if (t > 2.55 && t < 3.25) p.air = 1;
@@ -169,8 +168,7 @@ export const BARDAL: KitDef = {
         [2.5, k => { k.A.sfx('jump', 1, .8); k.a.kick(3); k.A.fx.dust(k.a.x, k.a.y, 0, 7, 1.3); k.A.dark(.8, .9, 0x10140f); k.A.look(k.d.cx - k.dir * 60, 1.3, 1, null); }],
         [2.78, k => { k.A.slow(.35, .3); k.A.sfx('inhale', .7, 1.1); }],
         [2.985, k => {
-          const A = k.A, m = k.d.m as Foe | undefined, h = k.pt('hF', RK); k.d.smash = { x: h.x, y: h.y }; A.sfx('ball', 1, .7); A.sfx('boom', .7, 1.4); A.impact(h.x, h.y, 'ball', 1, k.dir); A.flashScreen(YL, .35); A.smear(() => k.pt('hF', RK), .16, { tint: GOLD, w: 40, life: .15 });
-          void m;
+          const A = k.A, h = k.pt('hF', RK); k.d.smash = { x: h.x, y: h.y }; A.sfx('ball', 1, .7); A.sfx('boom', .7, 1.4); A.impact(h.x, h.y, 'ball', 1, k.dir); A.flashScreen(YL, .35); A.smear(() => k.pt('hF', RK), .16, { tint: GOLD, w: 40, life: .15 });
         }],
         [3.05, k => { const A = k.A, m = k.d.m as Foe | undefined; if (m) { m.held = false; m.drop('grab'); A.hit(m, { dmg: 45, kind: 'ball', dir: k.dir, kx: 620, ky: -520, stun: 1.4, stop: .2, crit: true }); } for (const f of k.d.rest as Foe[]) { f.drop('grab'); if (Math.abs(f.x - k.d.cx) < 560) A.hit(f, { dmg: 40, kind: 'ball', kx: 260, ky: -380, stun: 1, quiet: true }); } A.shake(.7); }],
         [3.2, k => { k.d.crack = { x: k.d.cx + k.dir * 470, y: k.A.G - 280 }; k.A.sfx('glass', 1); k.A.sfx('crowd', 1); k.A.word('¡Por tres!', k.d.cx, k.A.G - 520, { size: 150, color: GOLD, T: 1.1 }); for (let i = 0; i < 16; i++) k.A.fx.emit({ tex: shapes().shard, x: k.d.crack.x, y: k.d.crack.y, vx: k.A.rnd(-300, 300), vy: k.A.rnd(-500, 60), g: 1300, life: k.A.rnd(.5, 1), r: i, vr: k.A.rnd(-9, 9), s0: k.A.rnd(.1, .26), s1: .04, tint: 0xe8f0ea }); }],

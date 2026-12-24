@@ -1,5 +1,5 @@
 /** Corda, amaca, asciugamano, pareti di vetro e tabellone del campo da padel. */
-import { circle, hex, lerp, rect } from '../ink.mjs';
+import { circle, hex, rect } from '../ink.mjs';
 const L = [-.75, -.66], F = (n, w = 700, f = 'Barlow Condensed') => `${w} ${n}px "${f}"`;
 export default {
   // amaca: il corpo ci finisce dentro; l'origine è a metà della conca
@@ -18,5 +18,5 @@ export default {
   // vetro di fondo del campo
   glass: [150, 470, 75, 462, (k, x, y) => { const p = [[x - 52, y], [x - 44, y - 438], [x + 44, y - 446], [x + 52, y]]; k.poly(p, '#a8c0bc', { alpha: .16 }); for (const [a, b, al] of [[-30, 20, .2], [6, 12, .14]]) k.poly([[x + a - 18, y - 6], [x + a + 30, y - 436], [x + a + 30 + b, y - 436], [x + a - 18 + b, y - 6]], '#f0f4ea', { alpha: al }); const f = 6; for (const q of [[[x - 52 - f, y + 4], [x - 44 - f, y - 442], [x - 44 + f, y - 442], [x - 52 + f, y + 4]], [[x + 52 - f, y + 4], [x + 44 - f, y - 450], [x + 44 + f, y - 450], [x + 52 + f, y + 4]], [[x - 52, y - 436], [x - 52, y - 450], [x + 52, y - 456], [x + 52, y - 442]]]) { k.poly(q, '#37323a'); k.rim(q, { dir: L, w: 3 }); } for (const h of [90, 330]) for (const s of [-1, 1]) k.poly(circle(x + s * 40, y - h, 5, 9), '#d9a85c'); }, 1.4],
   // tabellone
-  board: [330, 150, 165, 20, (k, x, y) => { for (const s of [-1, 1]) k.line([[x + s * 110, y - 20], [x + s * 110, y + 8]], '#746c73', 5); const p = [[x - 150, y + 6], [x + 150, y + 2], [x + 154, y + 112], [x - 154, y + 116]]; k.poly(p, '#1f1c22'); k.grad(p, 0, y, 0, y + 116, [[0, hex('#4a434d', .6)], [1, hex('#1f1c22', 0)]]); k.rim(p, { dir: L, w: 5 }); k.poly(rect(x - 140, y + 16, 280, 84), '#121014'); for (let i = 0; i < 12; i++) k.poly(circle(x - 137 + i * 25, y + 10, 2.4, 8), i % 2 ? '#d9a85c' : '#746c73'); void lerp; void F; }, 1.6],
+  board: [330, 150, 165, 20, (k, x, y) => { for (const s of [-1, 1]) k.line([[x + s * 110, y - 20], [x + s * 110, y + 8]], '#746c73', 5); const p = [[x - 150, y + 6], [x + 150, y + 2], [x + 154, y + 112], [x - 154, y + 116]]; k.poly(p, '#1f1c22'); k.grad(p, 0, y, 0, y + 116, [[0, hex('#4a434d', .6)], [1, hex('#1f1c22', 0)]]); k.rim(p, { dir: L, w: 5 }); k.poly(rect(x - 140, y + 16, 280, 84), '#121014'); for (let i = 0; i < 12; i++) k.poly(circle(x - 137 + i * 25, y + 10, 2.4, 8), i % 2 ? '#d9a85c' : '#746c73'); }, 1.6],
 };

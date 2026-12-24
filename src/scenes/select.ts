@@ -1,15 +1,15 @@
 import { Container, Graphics, Rectangle, RenderTexture, Sprite, Text, Texture } from 'pixi.js';
 import { Actor, NO_CMD } from '../characters/actor';
 import { RIGS } from '../characters/rigs';
-import { Hero, ROSTER, STATS, hero } from '../characters/roster';
+import { Hero, ROSTER, STATS } from '../characters/roster';
 import { Scene, VH, game } from '../engine/app';
 import { ATLAS, characterTexture, loadTexture } from '../engine/assets';
 import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
 import type { Btn } from '../engine/input';
 import { Flames, Motes, Rain, Storm, halo } from '../fx/ambient';
-import { Fx, shapes } from '../fx/fx';
+import { Fx } from '../fx/fx';
 import { Rig } from '../rig/rig';
-import { COL, GOTH, gradTex, hints, keycap, slab, spr, txt } from '../ui/ui';
+import { COL, GOTH, gradTex, keycap, slab, spr, txt } from '../ui/ui';
 import { dialFace } from '../ui/dials';
 import { Demo, reels } from './demo';
 
@@ -27,10 +27,10 @@ type Tex = Record<'sky' | 'h0' | 'h1' | 'plinth' | 'niche' | 'nicheOn' | 'mask' 
 
 class SelectScene implements Scene {
   readonly name = 'select'; readonly root = new Container();
-  private sky = new Container(); private hall = new Container(); private stand = new Container(); private panel = new Container(); private row = new Container(); private title = new Container(); private head = new Container(); private corner = new Container(); private foot = new Container();
+  private sky = new Container(); private hall = new Container(); private stand = new Container(); private panel = new Container(); private row = new Container(); private title = new Container(); private head = new Container(); private corner = new Container();
   private rain = new Rain(1000, 800, .9); private flames = new Flames(CANDLES, 1.35); private motes = new Motes(1200, 800, 46); private storm = new Storm(); private flash: Sprite; private lift = new Container(); private beam: Graphics; private shade: Sprite;
   private fx = new Fx(); private spot = new Container(); private cache = new Map<string, Actor>(); private actor: Actor | null = null; private demo: Demo; private flare = halo(0, 560, 520, COL.gold, 0);
-  private i: number; private s: number; private phase: 'title' | 'select' | 'done'; private W = 1920; private t = 0; private acc = 0; private look = 0; private lookTo = 0; private stageX = 960; private px = 0; private open = false; private spin = 0;
+  private i: number; private s: number; private phase: 'title' | 'select' | 'done'; private W = 1920; private t = 0; private acc = 0; private look = 0; private lookTo = 0; private stageX = 960; private px = 0; private open = false;
   private nameT = txt('', { size: 136, bold: true, color: COL.white, shadow: .7 }); private roleT = txt('', { size: 43, italic: true }); private quoteT = txt('', { size: 35, italic: true, color: COL.pale, lh: 40 }); private rule = new Graphics(); private stats: { g: Graphics; v: number; to: number; w: number }[] = []; private swap = 1; private plate = new Container(); private press!: Text; private pressC = new Container();
   private cells: { c: Container; off: Sprite; on: Sprite; face: Sprite; name: Text; k: number }[] = []; private stamp = new Container(); private stampT = -1; private hover = -1; private capL = new Container(); private capR = new Container(); private sound = new Graphics();
 
@@ -152,4 +152,3 @@ class SelectScene implements Scene {
 const tone = (v: number) => { const c = Math.round(clamp(v) * 255); return (c << 16) | (c << 8) | c; };
 /** ritocchi all'inquadratura dei ritratti (di base centrata sulla testa): x, y, ingrandimento */
 const PORTRAIT: Record<string, [number, number, number]> = {};
-void hero; void hints; void shapes;

@@ -16,7 +16,7 @@ import { A as Arc, CREAM, DIM, F, L, page, tip } from './icons';
  * SARLUC, precisione. Verbo: MISURA. Ogni colpo ha un punto esatto in cui vale più del doppio, e un errore si annulla.
  * Movimenti brevi, senza sprechi: la mano arriva, si ferma di colpo e tiene la posa. Il disegno attorno fa il resto.
  */
-const OR = 0xf39a3c, ORL = 0xffd7a0, HAND: [number, number] = [532, 297], REACH = 460, S0 = 372, S1 = 492;
+const OR = 0xf39a3c, ORL = 0xffd7a0, REACH = 460, S0 = 372, S1 = 492;
 const base = (p: any, c: any, w = 1) => { ready(p, c, w); palm(p); p.e0 = 1; };
 /** maniglie quadrate di una selezione */
 const handle = (g: Graphics, x: number, y: number, s = 5, a = 1) => g.rect(x - s, y - s, s * 2, s * 2).fill({ color: 0xf3eadc, alpha: a }).rect(x - s, y - s, s * 2, s * 2).stroke({ color: OR, width: 2.4, alpha: a });
@@ -70,7 +70,7 @@ export const SARLUC: KitDef = {
   guard(k) { k.m.hurtT = k.A.t; k.m.acts.push([k.A.t, 'Colpo subito']); return undefined; },
   landed(k, f, n, b) {
     if (!f.has('link') || b.raw) return; const A = k.A, L = A.live.filter(o => o !== f && o.has('link'));
-    if (L.length) for (const o of L) A.hit(o, { dmg: n * .6, dir: b.dir, kx: 40, kind: 'cut', raw: true, stop: .02 }); else { let t = 0; A.add(new Container(), 'front', dt => { t += dt; if (t > .16) { if (f.alive) A.hit(f, { dmg: n * .35, kx: 20, kind: 'cut', raw: true, stop: .02 }); return false; } return; }); }
+    if (L.length) for (const o of L) A.hit(o, { dmg: n * .7, dir: b.dir, kx: 40, kind: 'cut', raw: true, stop: .02 }); else { let t = 0; A.add(new Container(), 'front', dt => { t += dt; if (t > .16) { if (f.alive) A.hit(f, { dmg: n * .5, kx: 20, kind: 'cut', raw: true, stop: .02 }); return false; } return; }); }
   },
   // il punto esatto, segnato a terra: si accende quando dentro c'è qualcuno
   aura(g, k, t) {
@@ -115,7 +115,7 @@ export const SARLUC: KitDef = {
       },
     },
     {
-      name: 'Componente', cd: 12, T: .66, cancel: .5, aim: 640, grav: .2, text: 'Seleziona fino a tre bersagli, li allinea e li collega: per cinque secondi il 60% di ogni colpo arriva anche agli altri.',
+      name: 'Componente', cd: 12, T: .66, cancel: .5, aim: 640, grav: .2, text: 'Seleziona fino a tre bersagli, li allinea e li collega: per cinque secondi il 70% di ogni colpo arriva anche agli altri.',
       icon: g => { const d = (x: number, y: number, s: number, c: number) => F(g, [[x, y - s], [x + s, y], [x, y + s], [x - s, y]], c); d(0, -17, 13, 0xf39a3c); d(-17, 0, 13, CREAM); d(17, 0, 13, CREAM); d(0, 17, 13, CREAM); },
       start(k) {
         k.vx = 0; const A = k.A, a = k.a, d = k.dir, F = A.near(a.x, 680, d).slice(0, 3); k.d.F = F; const far = F.length ? Math.max(...F.map(f => Math.abs(f.x - a.x))) + 90 : 420, top = Math.max(FOE_H + 40, ...F.map(f => A.G - f.y + FOE_H + 30)), X0 = a.x + d * 70, y0 = a.y + 10; k.d.far = far; k.d.top = top;
