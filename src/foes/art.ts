@@ -28,6 +28,11 @@ export class Strip {
     const p = this.pos, n = this.n; for (let i = 0; i <= n; i++) { along(this.u0 + this.len * i / n, O); const c = Math.cos(O.a), s = Math.sin(O.a), j = i * 4; if (this.up) { p[j] = O.x + c * this.c0; p[j + 1] = O.y + s * this.c0; p[j + 2] = O.x + c * this.c1; p[j + 3] = O.y + s * this.c1; } else { p[j] = O.x - s * this.c0; p[j + 1] = O.y + c * this.c0; p[j + 2] = O.x - s * this.c1; p[j + 3] = O.y + c * this.c1; } }
     this.mesh.geometry.attributes.aPosition.buffer.update();
   }
+  /** stoffa tesa fra due orli: a ogni quota (0 = in basso, 1 = in alto) il centro, quanto è inclinata e quanto si stringe */
+  drape(at: (t: number, o: Spot) => void, k: (t: number) => number) {
+    const p = this.pos, n = this.n; for (let i = 0; i <= n; i++) { const t = i / n, j = i * 4; at(t, O); const c = Math.cos(O.a) * k(t), s = Math.sin(O.a) * k(t); p[j] = O.x + c * this.c0; p[j + 1] = O.y + s * this.c0; p[j + 2] = O.x + c * this.c1; p[j + 3] = O.y + s * this.c1; }
+    this.mesh.geometry.attributes.aPosition.buffer.update();
+  }
 }
 /** arto di gomma fra due punti: L = quanto è lungo, (ex, ey) = verso dove punta il gomito. Restituisce la direzione del polso */
 export function hose(s: Strip, x0: number, y0: number, x1: number, y1: number, L: number, ex: number, ey: number) {

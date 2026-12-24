@@ -64,9 +64,11 @@ export class Guest extends Mob {
     }
     this.body.scale.set(1); const out = this.mode === 'out', gone = this.gone; // il posto a tavola, visto da qui; e quanto lo si può tirare via da lì
     const sx = this.seat - this.x + Math.sin(B.rock * DEG) * 0, sy = B.y - B.top - this.y + SEAT[this.i] * Math.sin(B.rock * DEG), dx = this.x - this.seat, dy = this.y - A.G, L = Math.hypot(dx, dy), m = L > 1 ? 165 * (1 - Math.exp(-L / 165)) / L : 1, flat = this.has('flat') ? 1 : 0; this.low = damp(this.low, flat, flat ? 50 : 9, dt);
-    const lift = 34 * this.up + 3 + (out ? 26 * ease.outBack(clamp(this.mt / .3)) + 8 * Math.sin(this.mt * 40) * clamp(this.mt - .4) : 0) + 2 * Math.sin(t * 1.6 + this.i), hx = sx + dx * m, hy = sy - lift + dy * m; this.rock.visible = !gone; this.wc.visible = !gone;
+    const lift = 34 * this.up + 3 + (out ? 26 * ease.outBack(clamp(this.mt / .3)) + 8 * Math.sin(this.mt * 40) * clamp(this.mt - .4) : 0) + 2 * Math.sin(t * 1.6 + this.i), hx = sx + dx * m, hy = sy - lift - Math.abs(dx * m) * .3 + dy * m; this.rock.visible = !gone; this.wc.visible = !gone;
     const sq = clamp(this.squash.step(0, dt), -.3, .3), tl = clamp(this.tilt.x * .7 + (Math.abs(this.spin % 360) > 1 ? this.spin : 0), -400, 400), low = this.low, k = this.scale; this.rock.position.set(hx, hy); this.rock.rotation = tl * DEG + B.rock * DEG * .5; this.rock.scale.set((1 - sq * .5) * lerp(1, 1.4, low) * k, (1 + sq) * lerp(1, .3, low) * k);
-    this.ring.position.set(sx, sy + 2); hose(this.waist, sx / GK, (sy + 10) / GK, hx / GK, (hy - 8) / GK, 188, 0, 0);
+    this.ring.position.set(sx, sy + 2);
+    // la giacca resta larga come il posto a tavola, si tende verso il busto e in mezzo si stringe
+    const pull = clamp(Math.hypot(hx - sx, hy - sy) / 170), tip = this.rock.rotation; this.waist.drape((t, o) => { o.x = lerp(sx, hx, smooth(t)) / GK; o.y = lerp(sy + 10, hy - 8, t) / GK; o.a = tip * t; }, t => 1 - .34 * pull * Math.sin(t * Math.PI));
     // che cosa sta facendo
     const P: FolkPose = { ...REST, lean: 5, curl: 14, head: 5, nx: -46, ny: 196, fx: 92, fy: 190 }, br = Math.sin(t * 1.5 + this.i * 2), e = B.talkQ, loc = this.yaw < 0 ? -1 : 1; let mood: Mood = this.i === 3 ? 'doze' : 'flat', rate = 12, hn = 'hand-open', hf = 'hand-open'; P.head += br * 3 + noise1(t * .5, this.i) * 6;
     if (this.i === 3) { P.head = 26 + br * 4; P.curl = 16; P.lean = -5 + br; } if (this.i === 0) { P.nx = 20; P.fx = 66; P.head += 4; }
