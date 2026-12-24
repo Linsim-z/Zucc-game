@@ -10,6 +10,7 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.mjs",
+    "balance": "node tests/balance.mjs",
     "art:characters": "python3 tools/art/build_characters.py",
     "art:hub": "node tools/art/build_hub.mjs",
     "art:gym": "node tools/art/build_gym.mjs",
