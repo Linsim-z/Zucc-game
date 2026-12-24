@@ -78,10 +78,11 @@ export class Kit {
   power(f: Foe, b: Blow) { return this.def.power?.(this, f, b) ?? 1; }
   landed(f: Foe, n: number, b: Blow) { if (this.cast?.i === 4) this.cut(3, Math.min(.5, n * .015)); else if (this.cast?.i !== 3) this.cut(3, Math.min(1.5, n * .03)); this.def.landed?.(this, f, n, b); }
 
+  /** quante volte si è premuto qualcosa: serve a divincolarsi */ taps = 0;
   /** battuta (con la virgola) dell'ultima pressione: serve a chi deve andare a tempo */
   pressB = 0;
   /** 0..2 le abilità, 3 la super, 4 il colpo semplice */
-  press(i: number) { if (i < 4) { this.pressB = this.A.beatT; this.pressT[i] = 1; } this.want = i; this.wantT = i < 4 ? .22 : .3; }
+  press(i: number) { this.taps++; if (i < 4) { this.pressB = this.A.beatT; this.pressT[i] = 1; } this.want = i; this.wantT = i < 4 ? .22 : .3; }
   private bash() {
     const B = this.def.basic, a = this.a, i = this.chainT > 0 ? this.chain % B.length : 0; if (this.ax) a.look(this.ax); else { const f = this.A.near(a.x, 240)[0]; if (f && !this.A.near(a.x, 240, a.facing).length) a.look(f.x - a.x); }
     this.air++; this.bashes++; const c = this.act(B[i], 4); this.chain = i + 1; this.chainT = c.T + .3;
@@ -98,7 +99,7 @@ export class Kit {
   /** un passo di fisica: restituisce i comandi che restano al personaggio */
   step(dt: number, cmd: Cmd): Cmd {
     const c = this.cast; this.ax = Math.abs(cmd.x) > .2 ? Math.sign(cmd.x) : 0; for (let i = 0; i < 4; i++) { const was = this.cds[i]; if (was > 0) { this.cds[i] = Math.max(0, was - dt * (this.def.rate?.(this, i) ?? 1)); if (this.cds[i] <= 0) { this.readyT[i] = 1; this.A.sfx(i === 3 ? 'readyBig' : 'ready', i === 3 ? .8 : .35); } } }
-    this.safeT -= dt; this.flash = Math.max(0, this.flash - dt * 5); this.def.step?.(this, dt); this.wantT -= dt; if (cmd.dashP) this.holdDash = .16; if (cmd.jumpP) this.holdJump = .16; this.holdDash -= dt; this.holdJump -= dt;
+    this.safeT -= dt; this.flash = Math.max(0, this.flash - dt * 5); this.def.step?.(this, dt); this.wantT -= dt; if (cmd.dashP) { this.holdDash = .16; this.taps++; } if (cmd.jumpP) { this.holdJump = .16; this.taps++; } this.holdDash -= dt; this.holdJump -= dt;
     const free = !c || c.t >= (c.s.cancel ?? c.T * .62), soft = free || c?.i === 4; this.chainT -= dt; if (this.a.grounded) this.air = 0; if (this.hold && this.want < 0) { this.want = 4; this.wantT = .02; }
     if (this.want === 4 && this.wantT > 0) { if (free) { this.want = -1; this.bash(); return { ...cmd, dashP: false, jumpP: false }; } }
     else if (this.want >= 0 && this.wantT > 0) { const i = this.want, s = this.def.skills[i]; if (this.ready(i)) { if (soft) { this.want = -1; this.start(i); return { ...cmd, dashP: false, jumpP: false }; } } else if (s.again && s.again(this)) this.want = -1; else if (free) { this.want = -1; this.A.sfx('no', .4, 1.3); this.pressT[i] = -1; } } else this.want = -1;

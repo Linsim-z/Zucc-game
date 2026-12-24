@@ -65,8 +65,11 @@ export class Arena {
   remove(f: Foe) { const i = this.foes.indexOf(f); if (i >= 0) this.foes.splice(i, 1); f.view.removeFromParent(); this.off.push(f); }
   private off: Foe[] = [];
   destroy() { for (const f of this.off) f.view.destroy({ children: true }); this.off = []; this.things.forEach(t => t.c.destroy({ children: true })); this.things = []; this.fx.clear(); }
+  /** da chiamare quando si ripulisce tutto: chi tiene qualcosa fuori da `add` lo toglie qui */ readonly tidy = new Set<() => void>();
+  /** quello che rallenta chi si comanda (post-it addosso, sonno): conta il peggiore, e sparisce con chi l'ha messo */
+  private loads = new Map<unknown, number>(); weigh(who: unknown, k = 1) { if (k < 1) this.loads.set(who, k); else this.loads.delete(who); if (this.me) this.me.drag = Math.min(1, ...this.loads.values()); }
   /** via tutto quello che è in volo */
-  clear() { for (const t of this.things) t.kill(); for (const s of this.shots) s.d.c.destroy({ children: true }); this.shots = []; this.things = this.things.filter(t => { t.c.destroy({ children: true }); return false; }); this.lure = null; this.held = this.stop = this.slowT = this.foeStop = 0; this.slowK = 1; this.dimTo = 0; this.dimT = 0; this.cam = null; this.fx.clear(); this.live2 = []; this.said = []; for (const n of this.nums.removeChildren()) n.destroy({ children: true }); }
+  clear() { for (const f of [...this.tidy]) f(); this.tidy.clear(); this.loads.clear(); if (this.me) this.me.drag = 1; for (const t of this.things) t.kill(); for (const s of this.shots) s.d.c.destroy({ children: true }); this.shots = []; this.things = this.things.filter(t => { t.c.destroy({ children: true }); return false; }); this.lure = null; this.held = this.stop = this.slowT = this.foeStop = 0; this.slowK = 1; this.dimTo = 0; this.dimT = 0; this.cam = null; this.fx.clear(); this.live2 = []; this.said = []; for (const n of this.nums.removeChildren()) n.destroy({ children: true }); }
 
   // ================================================================= tempo
   /** secondi di gioco che passano in dt secondi veri */

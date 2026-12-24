@@ -43,7 +43,7 @@ export class Actor {
   treadmill = false;
   autoFlair = true; frozen = false;
   /** moltiplicatore di velocità (il caffè dell'atrio) */
-  boost = 1;
+  boost = 1; /** quanto lo rallenta quello che ha addosso (i post-it): sta a parte, così non litiga con le abilità che cambiano `boost` */ drag = 1;
   /** abilità in corso */
   doing: Doing | null = null; private did: Doing | null = null;
   /** ritocco alla posa di tutti gli stati (chi barcolla, chi trema): casting = c'è un'abilità in corso */
@@ -110,7 +110,7 @@ export class Actor {
       if (this.dashLeft <= 0) this.vx = this.dashDir * P.speed * (want === this.dashDir ? 1.05 : .55);
     } else {
       this.crouching = this.grounded && !D && cmd.down && Math.abs(this.vx) < 160;
-      const top = P.speed * this.boost * (D ? D.move : 1), target = this.crouching ? 0 : cmd.x * top, over = Math.abs(this.vx) > top && want === Math.sign(this.vx);
+      const top = P.speed * this.boost * this.drag * (D ? D.move : 1), target = this.crouching ? 0 : cmd.x * top, over = Math.abs(this.vx) > top && want === Math.sign(this.vx);
       const acc = (this.grounded ? (want === 0 ? 1.15 : want !== Math.sign(this.vx || want) ? 1.5 : 1) : want === 0 ? .42 : .8) * P.accel * (over ? .35 : 1);
       if (this.grounded && want && want !== Math.sign(this.vx) && Math.abs(this.vx) > P.speed * .62 && this.skidT <= 0) { this.skidT = .1; this.fx?.dust(this.x + Math.sign(this.vx) * 26, this.y, Math.sign(this.vx), 4, .9); this.onEvent('turn', 1); }
       this.vx = D && D.vx !== null ? D.vx : approach(this.vx, target, acc * dt * (D && !this.grounded ? .5 : 1));
@@ -245,8 +245,8 @@ export class Actor {
     p.y += this.turnQ < 1 && this.grounded ? 5 * Math.sin(this.turnQ * Math.PI) : 0;
     r.vx = this.vx * m / this.k; r.vy = this.vy / this.k; r.wind = noise1(c.T * .35, 4) * 26;
   }
-  /** punto dello scheletro in coordinate "view" (px schermo rispetto ai piedi) */
   /** punta del piede davanti, qualunque sia il disegno delle gambe in uso */
   toe() { const q = this.pose.legs === 'run' ? this.rig.point('OF', [28, -4], true) : this.rig.point('oF', RIGS[this.id].legF[3]); return { x: q[0] * this.body.scale.x, y: q[1] * this.k + this.body.position.y }; }
+  /** punto dello scheletro in coordinate "view" (px schermo rispetto ai piedi) */
   at(bone: Parameters<Rig['point']>[0], v: [number, number]) { const q = this.rig.point(bone, v); return { x: q[0] * this.body.scale.x, y: q[1] * this.k + this.body.position.y }; }
 }

@@ -52,7 +52,7 @@ export abstract class Mob extends Foe {
     this.yaw = damp(this.yaw, this.dir, 13, dt); if (Math.abs(this.yaw - this.dir) < .02) this.yaw = this.dir; this.tilt.step(this.sway(dt) + (this.busy ? 0 : this.posture()), dt);
   }
   /** non stanno mai uno dentro l'altro */
-  private crowd(dt: number) { if (this.small || !this.grounded || this.held) return; for (const o of this.A.foes) if (o !== this && o.alive && !o.small && o.grounded && Math.abs(o.y - this.y) < 40) { const d = this.x - o.x, m = (this.w + o.w) * .86, a = Math.abs(d); if (a < m) this.x += (Math.sign(d) || (this.n > o.n ? 1 : -1)) * (m - a) * Math.min(1, dt * 3); } }
+  protected crowd(dt: number) { if (this.small || !this.grounded || this.held) return; for (const o of this.A.foes) if (o !== this && o.alive && !o.small && o.grounded && Math.abs(o.y - this.y) < 40) { const d = this.x - o.x, m = (this.w + o.w) * .86, a = Math.abs(d); if (a < m) this.x += (Math.sign(d) || (this.n > o.n ? 1 : -1)) * (m - a) * Math.min(1, dt * 3); } }
   /** dove sta chi si comanda (o chi l'ha ingannato), e quanto dista */
   protected get prey() { return this.A.target(this); }
   /** gira verso x */ protected face(x: number) { const d = x - this.x; if (Math.abs(d) > 24) this.dir = d > 0 ? 1 : -1; }

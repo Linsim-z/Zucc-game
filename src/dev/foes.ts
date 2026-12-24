@@ -12,6 +12,7 @@ import type { Btn } from '../engine/input';
 import { clamp, damp } from '../engine/math';
 import { loadFoes } from '../foes/art';
 import { FOES } from '../foes';
+import { Meeting } from '../foes/meeting';
 
 /**
  * Banco di prova dei nemici:  npm run dev  ->  /dev/foes.html?id=tacmar&foes=numb,numb  (&manual: il tempo avanza solo con tick)
@@ -22,7 +23,7 @@ class Bench implements Scene {
   readonly name = 'bench'; readonly root = new Container(); readonly pad = true; readonly A = new Arena(G, [100, W0 - 100]); readonly me: Actor; readonly k: Kit; private lvl: Level = { left: 100, right: W0 - 100, solids: [{ x0: -500, x1: W0 + 500, y0: G, y1: G + 300 }] }; private x = 0; private acc = 0; private jp = false; private dp = false; cmd: Partial<Cmd> = {}; W = 1920; z = 1;
   constructor(id: string, tex: import('pixi.js').Texture) {
     const A = this.A; A.grace = .8; this.me = new Actor(id, tex, A.fx); this.k = new Kit(this.me, A, KITS[id]); A.join(this.me, this.k, this.lvl); this.me.setPos(700, G); this.root.addChild(new Graphics().rect(-200, -200, W0 + 400, G + 200).fill(0x4d5a60).rect(-200, G, W0 + 400, 500).fill(0x2a2f33), A.world, A.over);
-    (q.get('foes') ?? 'numb').split(',').forEach((n, i) => { const f: Foe = FOES[n](A, 1150 + i * 260, i); A.addFoe(f); });
+    (q.get('foes') ?? 'numb').split(',').forEach((n, i) => { if (n === 'meeting') { new Meeting(A, 1300).join(); return; } const f: Foe = FOES[n](A, 1150 + i * 260, i); A.addFoe(f); });
   }
   layout(W: number) { this.W = W; } destroy() {}
   update(dt: number) {

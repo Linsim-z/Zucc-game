@@ -54,7 +54,7 @@ class Glue {
   add(i: number) {
     const A = this.A, used = new Set(this.list.map(o => o.b)), b = BONES.findIndex((_, k) => !used.has(k)); if (b < 0) return; const s = part('stuck' + i, 0, 0, .44); A.me.infront.addChild(s); this.list.push({ s, b, t: 0, r: A.rnd(-.4, .4), i }); A.sfx('stick', .7, .8 + b * .06, A.me.x); this.weigh(); this.run = 0; if (this.n === 3) { A.word('Pesantissimo!', A.me.x, A.me.y - 280, { size: 44, color: 0xe0bd55, ui: true, T: 1.1 }); A.sfx('thud', .6, .6); }
   }
-  private weigh() { this.A.me.boost = [1, .88, .76, .56, .5, .46, .43, .4][Math.min(7, this.n)]; }
+  private weigh() { this.A.weigh(this, [1, .88, .76, .56, .5, .46, .43, .4][Math.min(7, this.n)]); }
   private shed() { const o = this.list.pop(); if (!o) return; const m = this.A.me; flutter(this.A, m.x + o.s.x, m.y + o.s.y, TINT[o.i]); o.s.destroy(); this.A.sfx('peel', .4, 1.1, m.x); this.weigh(); }
   private tick(dt: number) {
     const m = this.A.me; if (m.view.destroyed) return false; if (m.dashing) while (this.n) this.shed(); if (Math.abs(m.vx) > 90 && m.grounded || this.A.kit.cast) this.run += dt; else this.run = Math.max(0, this.run - dt * .5); if (this.run > .75 && this.n) { this.run = .5; this.shed(); }
@@ -63,4 +63,4 @@ class Glue {
   clear() { for (const o of this.list) o.s.destroy(); this.list = []; this.weigh(); }
 }
 const GLUE = new WeakMap<Arena, Glue>();
-export const glueOf = (A: Arena) => { let g = GLUE.get(A); if (!g) GLUE.set(A, g = new Glue(A)); return g; };
+export const glueOf = (A: Arena) => { let g = GLUE.get(A); if (!g) { const me = g = new Glue(A); GLUE.set(A, me); A.tidy.add(() => { me.clear(); GLUE.delete(A); }); } return g; };
