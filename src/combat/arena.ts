@@ -166,6 +166,8 @@ export class Arena {
   add(c: Container, layer: LayerName, up: (dt: number, t: number) => unknown, real = false) { this[layer].addChild(c); const t = new Thing(c, up, real); this.things.push(t); up(0, 0); return t; }
   /** nasconde quello che di c sta sotto il pavimento: serve a chi sale da terra o ci sprofonda */
   above(c: Container, extra = 5) { const m = new Graphics().rect(-9e3, -9e3, 2.4e4, 9e3 + this.G + extra).fill(0xffffff); this.world.addChild(m); c.mask = m; c.once('destroyed', () => m.destroy()); return c; }
+  /** fra s secondi di gioco */
+  later(s: number, f: () => void) { let d = false; return this.add(new Container(), 'back', (_, t) => { if (t >= s && !d) { d = true; f(); } return !d; }); }
   /** disegno rifatto a ogni fotogramma per T secondi; q = avanzamento */
   paint(T: number, layer: LayerName, f: (g: Graphics, q: number, t: number) => void, real = false) { const g = new Graphics(); return this.add(g, layer, (_, t) => { g.clear(); if (t >= T) return false; f(g, clamp(t / T), t); }, real); }
   /** scia attaccata a un punto per T secondi, dopo `wait` */

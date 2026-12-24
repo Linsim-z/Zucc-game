@@ -2,6 +2,7 @@ import { Container, Mesh } from 'pixi.js';
 import type { Ctx } from '../clips';
 import { Actor, Cmd, Doing, Level, NO_CMD } from '../actor';
 import type { Pose } from '../../rig/pose';
+import type { BoneName, V2 } from '../../rig/rig';
 import { characterTextureNow } from '../../engine/assets';
 
 /** tinge un personaggio (o una sua istantanea) con un colore pieno: a = quanto */
@@ -27,4 +28,9 @@ export class Double {
     if (this.d) { this.d.t += dt; if (this.d.t >= this.d.T) { this.d = this.a.doing = null; } } if (lvl) { const n = Math.max(1, Math.round(dt * 120)); for (let i = 0; i < n; i++) this.a.step(dt / n, i ? { ...cmd, jumpP: false, dashP: false } : cmd, lvl); } if (dt > 0) this.a.animate(dt, 1);
   }
   at(x: number, y: number) { this.a.x = x; this.a.y = y; }
+}
+
+/** tiene un pezzo in mano o in testa: p = dove si appoggia, v = verso dove punta (coordinate della tavola). up = il pezzo sta "in piedi" lungo quel verso */
+export function stick(a: Actor, s: Container, bone: BoneName, p: V2, v: V2, k = 1, up = false, turn = 0) {
+  const o = a.at(bone, p), q = a.at(bone, v), d = a.facing, r = Math.atan2(q.y - o.y, q.x - o.x); s.position.set(a.view.x + o.x, a.view.y + o.y); s.rotation = r + (up ? Math.PI / 2 : 0) + turn * d; s.scale.set(up ? k * d : k, up ? k : k * d);
 }

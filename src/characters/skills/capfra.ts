@@ -169,7 +169,7 @@ export const CAPFRA: KitDef = {
         A.smear(() => c.destroyed ? null : { x: c.x, y: c.y }, .9, { w: 13, tint: TEAL, core: PALE, life: .09 });
         A.shoot({ x: q.x, y: q.y, vx: k.dir * 1900, vy: 0, r: 22, life: 1.3, mine: true, free: true, pierce: true, dmg: 10, c, spin: 16 * k.dir, blow: { kind: 'paper', kx: 60, stun: .3, stop: .05 },
           up(h, dt) { const d = h.d as any; if (!back) { if (F0?.alive && h.t < .5) { const dy = F0.cy - h.y; h.vy += (clamp(dy * 14, -900, 900) - h.vy) * Math.min(1, dt * 18); } if (h.t > (solo ? .36 : .5)) { if (solo) { back = true; h.seen.clear(); } else h.dead = true; } } else { V += dt * 5200; const X = a.x - h.x, Y = a.y - 120 - h.y, m = Math.hypot(X, Y) || 1; h.vx = X / m * Math.min(1900, V); h.vy = Y / m * Math.min(1900, V); if (m < 50) { h.dead = true; A.sfx('snap', .7, 1.2); A.word('Faccio io…', a.x, a.y - 262, { ui: true, size: 32, color: PALE, rot: 0, T: .8 }); } } void d; },
-          hit(h, f) { if (h.seen.size > 1 && !solo) return false; f.put('mark', 5); if (solo && !back) { back = true; h.t = .4; h.seen.clear(); h.seen.add(f); V = 0; setTimeout0(k, .12, () => h.seen.clear()); } if (!solo) { h.dead = true; } A.word(solo ? 'Ticket' : 'Assegnato!', f.x, f.y - 268, { size: 46, color: PALE, T: .8 }); if (!solo) { team(k.kit).filter(v => !v.out).forEach((v, i) => { v.strike = { f, in: .1 + i * .16, dmg: 12 }; }); A.sfx('ding', .5, 1.3); } } });
+          hit(h, f) { if (h.seen.size > 1 && !solo) return false; f.put('mark', 5); if (solo && !back) { back = true; h.t = .4; h.seen.clear(); h.seen.add(f); V = 0; k.A.later(.12, () => h.seen.clear()); } if (!solo) { h.dead = true; } A.word(solo ? 'Ticket' : 'Assegnato!', f.x, f.y - 268, { size: 46, color: PALE, T: .8 }); if (!solo) { team(k.kit).filter(v => !v.out).forEach((v, i) => { v.strike = { f, in: .1 + i * .16, dmg: 12 }; }); A.sfx('ding', .5, 1.3); } } });
       }]],
     },
     {
@@ -193,7 +193,7 @@ export const CAPFRA: KitDef = {
         [END + .16, k => { k.A.sfx('stamp', 1, .8); k.A.sfx('clink', .5, .6); k.A.shake(.3); }],
         [END + .27, k => {
           const A = k.A, a = k.a, F = A.near(a.x, 1300), x = F[0]?.x ?? a.x + k.dir * 380, W = 1000; A.paint(.34, 'front', (g, q) => { const y = lerp(A.view.y + A.view.h * .4, A.G - 8, clamp(q / .3) ** 2), al = 1 - smooth((q - .35) / .65); band(g, [{ x: x - W / 2, y }, { x, y: y - 4 }, { x: x + W / 2, y }], t => (q < .3 ? 26 : 26 + 60 * (q - .3)) * Math.pow(Math.sin(t * Math.PI), .4), TEAL, .9 * al); band(g, [{ x: x - W / 2 + 30, y }, { x, y: y - 3 }, { x: x + W / 2 - 30, y }], t => 11 * Math.pow(Math.sin(t * Math.PI), .4), PALE, al); });
-          setTimeout0(k, .1, () => { A.sfx('boom', .9, 1.1); A.shake(.9); A.flashScreen(PALE, .4); for (const f of A.near(x, 560)) A.hit(f, { dmg: 20, kind: 'holo', x, kx: 340, ky: -460, stun: 1.2, stop: .16, crit: true }); for (let i = 0; i < 10; i++) pixels(k.kit, x + A.rnd(-460, 460), A.G, 4); A.word('Ci aggiorniamo!', x, A.G - 380, { size: 96, color: PALE, T: 1.2 }); });
+          k.A.later(.1, () => { A.sfx('boom', .9, 1.1); A.shake(.9); A.flashScreen(PALE, .4); for (const f of A.near(x, 560)) A.hit(f, { dmg: 20, kind: 'holo', x, kx: 340, ky: -460, stun: 1.2, stop: .16, crit: true }); for (let i = 0; i < 10; i++) pixels(k.kit, x + A.rnd(-460, 460), A.G, 4); A.word('Ci aggiorniamo!', x, A.G - 380, { size: 96, color: PALE, T: 1.2 }); });
         }],
         [END + .5, k => { for (const v of team(k.kit)) { v.away = false; v.t = 0; v.born = 0; v.wait = .5; v.D.view.mask = null; v.c.addChildAt(v.D.view, 0); v.D.a.setPos(v.D.a.x, k.A.G); v.D.a.doing = null; } }]],
       end(k) { for (const v of team(k.kit)) if (v.away) { v.away = false; v.born = 0; v.c.addChildAt(v.D.view, 0); } },
@@ -202,4 +202,3 @@ export const CAPFRA: KitDef = {
   plan(k) { const a = k.a, n = k.A.near(a.x, 860).length, T = team(k).filter(v => !v.out); if (!n) return -1; if (k.ready(3)) return 3; if (k.ready(0) && T.length < 2) return 0; if (k.ready(2) && T.some(v => !v.senior)) return 2; if (k.ready(1)) return 1; if (k.ready(0)) return 0; return -1; },
 };
 /** fra s secondi di gioco */
-function setTimeout0(k: Cast, s: number, f: () => void) { let d = false; k.A.add(new Container(), 'back', (_dt, t) => { if (t >= s && !d) { d = true; f(); } return !d; }); }
