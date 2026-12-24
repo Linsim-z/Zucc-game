@@ -145,6 +145,7 @@ class Hub implements Scene {
   }
   private prompts(dt: number) {
     let best: Spot | null = null, bd = 1e9; if (this.free && this.me.grounded) for (const s of this.spots) { const d = Math.abs(this.me.x - s.x), low = s.id === 'portineria' ? DESK - 4 : s.id === 'ascensore' ? EY - 4 : G - 60; if (d < s.r && this.me.y >= low && d / s.r < bd) { best = s; bd = d / s.r; } } this.near = best;
+    if (best) this.card.hide();   // il cartello d'arrivo lascia il posto al suggerimento
     for (const s of this.spots) { s.pop = clamp(s.pop + dt / .17 * (s === best ? 1 : -1.4)); s.c.visible = s.pop > 0; if (s.c.visible) { const e = s === best ? ease.outBack(s.pop, 1.6) : s.pop; s.c.scale.set(e * game.ui); s.c.alpha = clamp(s.pop * 2); s.c.y = s.y + Math.sin(this.t * 3) * 3; } }
   }
   /** usati dai test */
