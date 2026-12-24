@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ROOT, build } from './pack.mjs';
 import * as F from './kit/folk.mjs';
+import * as T from './kit/things.mjs';
 
 /** tre teste (di fronte, a metà, di tre quarti) per ogni espressione, tre busti, una manica e una gamba */
 const TURN = [0, .5, 1], MOODS = ['numb', 'yell', 'ouch', 'doze', 'flat', 'awake'];
@@ -17,5 +18,9 @@ const person = (id, { head, body, legs }, moods = MOODS) => ({
 const JSN = ROOT + 'src/foes/art.generated.json'; let old = null; try { old = JSON.parse(readFileSync(JSN, 'utf8')); } catch { /* prima volta */ }
 const t0 = Date.now(), out = await build(import.meta.url, 'foes', {
   folk: { q: 86, pieces: { ...Object.assign({}, ...Object.entries(CAST).map(([id, c]) => person(id, c))), ...Object.fromEntries(['open', 'fist', 'flop', 'point'].map(k => ['hand-' + k, () => F.hand(k)])), mug: () => F.mugHand(), shoe: () => F.shoe(), shoeF: () => F.shoe(true), badge: () => F.badge(), memo: () => F.memo(), memo2: () => F.memo(['non', 'qui'], '#e0a48c'), memo3: () => F.memo(['chiamare', 'casa'], '#a9bd86'), keyboard: () => F.keyboard(), files: () => F.loadFiles(), tube: () => F.loadTube(), carton: () => F.loadBox(), paper0: () => F.leafPaper(0), paper1: () => F.leafPaper(1), paper2: () => F.leafPaper(2), ball: () => F.ballPaper(), bag: () => F.bag() } },
+  // la sedia si gira su se stessa: sedici lati, otto con la bocca aperta, otto da sedia qualunque
+  chair: { q: 86, pieces: { 'chair-base': () => T.chairBase(), ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => ['chair-' + i, () => T.chair(i * 22.5)])), ...Object.fromEntries([1, 2, 3, 4, 12, 13, 14, 15].map(i => ['chairO-' + i, () => T.chair(i * 22.5, { open: 1 })])), ...Object.fromEntries([0, 2, 4, 6, 10, 12, 14].map(i => ['chairC-' + i, () => T.chair(i * 22.5, { calm: 1 })])) } },
+  desk: { q: 86, pieces: { ...Object.fromEntries(TURN.flatMap((y, i) => ['calm', 'load', 'fire', 'ouch', 'off'].map(m => [`toast${i}-${m}`, () => T.toaster(y, m)]))), lever: () => T.lever(), ...Object.fromEntries([0, 1, 2].map(i => ['slice' + i, () => T.slice(i)])), ...Object.fromEntries(T.NOTES.flatMap((_, i) => [['wing' + i, () => T.wing(i)], ['wingL' + i, () => T.wing(i, 1)], ['stuck' + i, () => T.stuck(i, ['ieri', 'chi?', 'subito', 'firma', 'call'][i])]])), moth: () => T.moth(), corkboard: () => T.corkboard(),
+    ...Object.fromEntries(TURN.flatMap((y, i) => ['grin', 'yell', 'panic', 'ouch', 'off'].map(m => [`alert${i}-${m}`, () => T.alert(y, m)]))), limbB: () => T.limbB(), clawB: () => T.clawB(), siren: () => T.siren(), sirenOff: () => T.siren(0), flagS: () => T.flagS(), p2: () => T.minor('P2', '#c98f3a'), p3: () => T.minor('P3', '#8c9a4a') } },
 }, {}, old);
 writeFileSync(JSN, JSON.stringify(out)); console.log('nemici', Date.now() - t0, 'ms');

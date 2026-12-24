@@ -1,7 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Arena, Blow } from '../combat/arena';
 import { Foe } from '../combat/foe';
-import { clamp, damp, ease } from '../engine/math';
+import { clamp, damp, ease, lerp, smooth } from '../engine/math';
 import { game } from '../engine/app';
 import { COL, UI, txt } from '../ui/ui';
 
@@ -24,11 +24,25 @@ export abstract class Mob extends Foe {
   /** colpito mentre preparava l'attacco: lo perde */
   protected override interrupt() { if (this.mode === 'wind' || this.mode === 'strike') { this.fumble(); this.go('idle'); this.wait = Math.max(this.wait, .9); } }
   protected fumble() {}
+  override bar(g: Graphics) { if (this.ko <= 0) super.bar(g); }
   override struck(n: number, dir: number, b: Blow) { if (this.mode === 'doze') this.wake(); super.struck(n, dir, b); if (this.ko <= 0 && n >= this.poise && !b.quiet) this.interrupt(); }
   /** si accorge di chi arriva */ wake() { this.go('idle'); }
   protected fall(dir: number) { this.hp = 0; this.ko = 99; this.lean = dir; this.st.clear(); this.held = false; for (const c of this.gear.removeChildren()) c.destroy({ children: true }); this.A.kos++; this.go('out'); this.gone_(dir); }
   /** l'istante in cui cede */ protected gone_(_dir: number) {}
   protected abstract leave(dt: number): void;
+  /** torna al suo posto, in fondo alla sala: passa dietro agli altri, si allontana e sbiadisce nella foschia */
+  protected depth = 0; protected away(dt: number, v = 150, T = 1.9) {
+    const A = this.A; if (!this.depth) { const [l, r] = A.bounds; this.dir = this.x - l < r - this.x ? -1 : 1; if (Math.abs(A.me.x - this.x) < 260) this.dir = Math.sign(this.x - A.me.x) || 1; this.depth = .001; this.view.parent?.setChildIndex(this.view, 0); }
+    this.depth = Math.min(1, this.depth + dt / T); this.vx = 0; this.x += this.dir * v * dt * smooth(this.depth * 6) * (1 - .3 * this.depth); if (this.depth >= 1) A.remove(this);
+  }
+  /** colore e trasparenza di chi si allontana; restituisce quanto è rimpicciolito */
+  protected mist(c: Container) { const q = smooth(this.depth); this.view.alpha = 1 - smooth((this.depth - .62) / .38); if (this.depth) { c.tint = [255, 255, 255].reduce((s, v, i) => s | Math.round(lerp(v, [104, 122, 128][i], q)) << (16 - i * 8), 0); this.shadow.alpha *= 1 - this.depth; } return 1 - .2 * q; }
+  /** freccette rosse che salgono: qualcuno gli ha messo fretta */
+  protected rushMarks(g: Graphics, y: number) { const T = this.t; for (let i = 0; i < 3; i++) { const q = (T * 2.1 + i * .33) % 1, x = -30 + i * 30, yy = y + 40 - q * 34; g.poly([x - 5, yy, x, yy - 15, x + 5, yy, x, yy - 4]).fill({ color: 0xe0683c, alpha: .9 * (1 - q) }); } }
+  /** colore del corpo: lampo del colpo, bruciatura, fretta */
+  protected get dye() { return this.lit ? 0xffd9a0 : this.has('burn') ? 0xffb27a : this.hot > 0 ? 0xffd0c4 : 0xffffff; }
+  /** scossa del corpo durante il fermo immagine */
+  protected shiver(frozen: boolean) { if (frozen && this.flash > .2) this.body.position.set((Math.random() - .5) * 9, (Math.random() - .5) * 4); else this.body.position.set(0, 0); }
   protected abstract think(dt: number): void;
   /** inclinazione che si dà da solo, in gradi */ protected posture() { return 0; }
 

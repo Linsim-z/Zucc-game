@@ -14,6 +14,7 @@
     "art:characters": "python3 tools/art/build_characters.py",
     "art:hub": "node tools/art/build_atrium.mjs",
     "art:gym": "node tools/art/build_gym.mjs",
+    "art:foes": "node tools/art/build_foes.mjs",
     "art:bestiary": "node tools/art/build_bestiary.mjs",
     "art:skills": "node tools/art/build_skills.mjs",
     "art:select": "node tools/art/build_select.mjs",
