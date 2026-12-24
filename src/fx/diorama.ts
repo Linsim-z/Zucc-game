@@ -65,7 +65,7 @@ export class Diorama {
   readonly back = new Container(); readonly near = new Container(); readonly front = new Container();
   /** pezzi con un nome: chi li muove li cerca qui */
   readonly by: Record<string, Sprite> = {};
-  private planes: { z: number; p: number; v: number; c: Container }[] = []; private leaves: Leaf[] = []; private reeds: Reed[] = []; private veils: { s: Sprite; y: number; p: number }[] = []; private mists: { s: TilingSprite; p: number; y: number; v: number; seed: number; a: number }[] = []; private strips: { s: TilingSprite; p: number; y: number; h: number; u: number }[] = []; private floor: Floor | null = null; private t = Math.random() * 50; private W = 1920; private C = 0; private z = 1;
+  private planes: { z: number; p: number; v: number; c: Container }[] = []; private leaves: Leaf[] = []; private reeds: Reed[] = []; private veils: { s: Sprite; y: number; p: number }[] = []; private mists: { s: TilingSprite; p: number; y: number; v: number; seed: number; a: number }[] = []; private strips: { s: TilingSprite; p: number; y: number; h: number; u: number }[] = []; private floor: Floor | null = null; private t = Math.random() * 50; private W = 1920; private C = 0; private z = 1; private Y = 0;
   constructor(readonly props: Props) {}
 
   /** il foglio a quella profondità (lo crea se manca). `z` ordina, `p` muove: di solito coincidono */
@@ -90,7 +90,7 @@ export class Diorama {
 
   /** C = centro dell'inquadratura, camY = quanto si è alzata, z = quanto si è avvicinata (1 = distanza normale) */
   update(dt: number, C: number, camY: number, W: number, z = 1, who?: Walker) {
-    this.t += dt; const t = this.t, far = (p: number) => dolly(p, z); this.W = W; this.C = C; this.z = z;
+    this.t += dt; const t = this.t, far = (p: number) => dolly(p, z); this.W = W; this.C = C; this.z = z; this.Y = camY;
     for (const l of this.planes) if (l.p) { const p = far(l.p), k = p / l.p; l.c.scale.set(k); l.c.position.set(W / 2 - C * p, HORIZON * (1 - k) + camY * l.v * k); }
     for (const v of this.leaves) { const p = far(v.p), x = W / 2 + (v.x - C) * p, h = v.half * p / v.p; v.s.visible = x + h > -60 && x - h < W + 60; }
     for (const o of this.reeds) { if (!o.s.visible) continue; if (who && Math.abs(who.x - o.x) < o.r) o.v += clamp(who.vx, -1100, 1100) * o.dir * o.amp * dt * .011; o.v += (-46 * o.a - 2.6 * o.v) * dt; o.a += o.v * dt; o.s.rotation = o.r0 + clamp(o.a, -.5, .5) + o.amp * .16 * noise1(t * .55, o.seed); }
@@ -103,6 +103,8 @@ export class Diorama {
   screenX(x: number, p = 1) { return this.W / 2 + (x - this.C) * dolly(p, this.z); }
   /** … e dove va messo sul piano di gioco perché sembri lì */
   worldX(x: number, p: number) { return this.C + (x - this.C) * dolly(p, this.z) / this.z; }
+  /** lo stesso per l'altezza: `y` è quella sul foglio a profondità p */
+  worldY(y: number, p: number) { const k = dolly(p, this.z) / p, q = this.z; return (HORIZON * (q - k) + this.Y * (p * k - q) + k * y) / q; }
 }
 
 /** finestra: cielo lontanissimo e pioggia dietro al vetro */

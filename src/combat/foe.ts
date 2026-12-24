@@ -21,6 +21,8 @@ export abstract class Foe {
   /** mezza larghezza e altezza di quello che i colpi prendono; quanto pesa (2 = si sposta la metà) */
   w = 50; h = 196; mass = 1;
   /** piccolo o già in volo: i colpi lo prendono, ma nessuna abilità lo sceglie come bersaglio */ small = false;
+  /** una persona (torna a casa) o un oggetto (torna al suo posto): serve al cartellino di fine piano */ person = false;
+  /** sta arrivando dal fondo della sala: si vede, ma non è ancora un bersaglio */ coming = false;
   /** inclinazione in gradi, molla che lo rimette in piedi; giro completo quando vola */
   tilt = new Spring(0, 62, 4.6); spin = 0; spinV = 0; protected squash = new Spring(0, 380, 13); protected neck = new Spring(0, 160, 9);
   readonly st = new Map<State, number>(); readonly len = new Map<State, number>();
@@ -41,7 +43,7 @@ export abstract class Foe {
   drop(s: State) { this.st.delete(s); if (s === 'hang') { this.held = false; } }
   left(s: State) { return this.st.get(s) ?? 0; }
   get busy() { return this.ko > 0 || this.gone || this.held || BUSY.some(s => this.st.has(s)); }
-  get alive() { return !this.gone && this.ko <= 0; }
+  get alive() { return !this.gone && this.ko <= 0 && !this.coming; }
   /** sta attaccando o sta per farlo: l'arena conta quanti sono */
   get striking() { return false; }
   /** centro del corpo, tenendo conto dell'inclinazione */

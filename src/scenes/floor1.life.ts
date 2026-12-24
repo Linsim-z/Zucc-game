@@ -7,7 +7,7 @@ import { Fx, shapes } from '../fx/fx';
 import { UI } from '../ui/ui';
 import GEN from './floor1.generated.json';
 import LAY from './floor1.layout.json';
-import { DESKS } from './floor1.set';
+import { DESKS, PILLARS } from './floor1.set';
 
 /**
  * VITA DELL'OPEN SPACE: quello che succede anche se nessuno tocca niente. Il rosone carica e non finisce mai, l'organo della posta
@@ -19,7 +19,7 @@ interface Neon { s: Sprite; k: Sprite; p: Sprite; x: number; a: number; bad: num
 
 export class Life {
   private t = Math.random() * 20; private petals: { s: Sprite; v: number; i: number }[] = []; private lap = 0; private stepT = 0; private folk: { s: Sprite; u: number; v: number; t: number }[] = []; private screens: { s: Sprite; seed: number; x: number }[] = []; private lips: { s: Sprite; v: number }[] = []; private beat = -1; private puffs: { s: Sprite; t: number; x: number; y: number }[] = [];
-  private pill: Sprite; private pillQ = { t: 3, side: -1, on: false }; private hands: { L: Sprite; S: Sprite }[] = []; private tick = 0; private tickN = 0; private neon: Neon[] = []; private wave: Sprite[] = []; private naps: { s: Sprite; x: number }[] = []; private zz: { c: Text; t: number; x: number }[] = []; private plane = new Graphics(); private planeQ = { x: 0, y: 0, v: 0, wait: 6, k: 0 }; private steamT = 0; private paperT = 3; private noteT = 5; private copyT = 4; private beam: Sprite; private beam2: Sprite; /** scossa alle luci: le porte si sono chiuse */ private jolt = 0; private buzzT = 0;
+  private pill: Sprite; private pillQ = { t: 3, side: -1, on: false }; private hands: { L: Sprite; S: Sprite }[] = []; private tick = 0; private tickN = 0; private neon: Neon[] = []; private wave: Sprite[] = []; private naps: { s: Sprite; x: number }[] = []; private zz: { c: Text; t: number; x: number }[] = []; private plane = new Graphics(); private planeQ = { x: 0, y: 0, v: 0, wait: 6, k: 0 }; private steamT = 0; private paperT = 3; private noteT = 5; private copyT = 4; private beam: Sprite; private beam2: Sprite; private bulbs: { a: Sprite; b: Sprite; seed: number }[] = []; /** scossa alle luci: le porte si sono chiuse */ private jolt = 0; private buzzT = 0;
 
   constructor(private d: Diorama, private fx: Fx, mid: Container) {
     const P = d.props, put = (n: string, x: number, p: number, z: number, y: number, k = 1, r = 0) => { const s = P.sprite(n, x * p, y, k), q = P.size(n); d.plane(z, p).addChild(s); d.watch(s, x, p, Math.max(q.w, q.h, r) * k); return s; };
@@ -40,6 +40,8 @@ export class Life {
     for (const [x, k] of LAY.cabs) if (k === 0) { const s = P.sprite('signHand', x + 110, G - 154); mid.addChild(s); d.watch(s, x, 1, 220); this.wave.push(s); }
     for (const x of LAY.racks) { const s = P.sprite('filed', x, G); mid.addChild(s); d.watch(s, x, 1, 220); this.naps.push({ s, x }); for (let i = 0; i < 2; i++) { const c = new Text({ text: 'z', style: { fontFamily: UI, fontWeight: '600', fontSize: 30, fill: 0xe6e2ca } }); c.anchor.set(.5); mid.addChild(c); d.watch(c as unknown as Sprite, x, 1, 260); this.zz.push({ c, t: i / 2, x }); } }
     mid.addChild(halo(LAY.coffee - 14, G - 230, 150, 0xe8a052, .3));
+    // candele a risparmio energetico sui pilastri: ci mettono un po' ad accendersi, e ogni tanto tremano
+    for (const [x, k] of PILLARS) if (k === 1) { const y = floorY(.82) + GEN.bulb[1], a = halo(x * .82, y, 92, 0xffca86, .5, 1.1), b = halo(x * .82, y + 20, 300, 0xffb566, .17, 1.2); d.plane(.8201, .82).addChild(b, a); d.watch(a, x, .82, 110); d.watch(b, x, .82, 380); this.bulbs.push({ a, b, seed: x * .37 }); }
     // aeroplanino di carta
     this.plane.poly([40, 0, -30, -15, -17, -2]).fill(0xd9d2bf).poly([40, 0, -17, -2, -27, 10]).fill(0x9da39a).poly([40, 0, -17, -2, -21, 15]).fill(0xc4c0ae).moveTo(40, 0).lineTo(-30, -15).lineTo(-17, -2).lineTo(-27, 10).lineTo(40, 0).stroke({ color: 0x1b2226, width: 2.2 }); this.plane.visible = false; d.plane(.9701, .97).addChild(this.plane);
     // proiettore della sala riunioni
@@ -56,6 +58,7 @@ export class Life {
     this.stepT -= dt; if (this.stepT < 0) { this.lap++; const n = this.lap % 64; this.stepT = n === 60 ? 1.6 : n === 61 ? .5 : .2; for (const p of this.petals) { if (n === 60) p.v = 1; else if (n < 60 && n % 12 === p.i) p.v = 1; } } const full = this.lap % 64 === 60; for (const p of this.petals) { if (!full) p.v *= Math.exp(-1.9 * dt); if (p.s.visible) p.s.alpha = .78 * p.v; }
     for (const f of this.folk) { f.u += f.v * dt; f.t += dt; const o = f.u - C * .41, m = W * .5 + 90; if (o < -m) f.u += m * 2; if (o > m) f.u -= m * 2; const i = Math.floor(f.t * 2.6) % 2, n = `walker${i * 2 + (f.v > 0 ? 1 : 0)}`, q = P.size(n); f.s.texture = P.tex(n); f.s.anchor.set(q.ax, q.ay); f.s.x = f.u * .405 / .41; f.s.y = floorY(.41) - (i ? 1.6 : 0); }
     for (const s of this.screens) if (s.s.visible) s.s.alpha = .3 + .05 * noise1(t * 3, s.seed) - (noise1(t * .7, s.seed) > .72 ? .16 * Math.random() : 0);
+    for (const b of this.bulbs) if (b.b.visible) { const v = (1 + .07 * noise1(t * 2.3, b.seed) + .05 * noise1(t * 9, b.seed)) * (1 - .8 * clamp(this.jolt)); b.a.alpha = .5 * v; b.b.alpha = .17 * v; }
     // chi batte sui tasti, chi si è addormentato (uno su quattro)
     for (let i = 0; i < DESKS.length; i++) { const b = by[`back${i}`]; if (!b?.visible) continue; const nap = (i * 3 + 1) % 4 === 1, busy = noise1(t * .3, i) > -.2; b.y = floorY(.685) + (nap ? 2.5 * Math.sin(t * 1.1 + i) : busy ? 1.6 * Math.sin(t * 15 + i * 2) : 0); b.rotation = nap ? .02 * Math.sin(t * .55 + i) : .012 * noise1(t * .8, i); }
     this.organ(dt, bt, near(LAY.organ, 1700)); this.post(dt, C, near(LAY.organ, 1700), pan(LAY.organ));

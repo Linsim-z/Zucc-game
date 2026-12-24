@@ -31,6 +31,7 @@ export class Folk {
   }
   private k: number;
   /** qualcosa che pende dalla mano lontana (la borsa) */ private sack: Sprite | null = null; give(n: string) { if (!this.sack) this.farC.addChildAt(this.sack = part(n), 0); }
+  /** una tazza in mano, dritta qualunque cosa faccia il braccio */ private cup: Sprite | null = null; grip(n: string) { if (!this.cup) this.farC.addChildAt(this.cup = part(n), this.farC.children.length - 1); }
   /** cambia quello che ha in mano */ hands(near: string, far: string) { this.kinds = [near, far]; this.frame = -1; }
   /** scrive una posa: i canali che mancano restano com'erano */
   set(p: Partial<FolkPose>) { Object.assign(this.pose, p); }
@@ -54,7 +55,7 @@ export class Folk {
     const [sx, sy, sa] = pt(SPINE - 40), sw = 84 * cf, ca = Math.cos(sa), si = Math.sin(sa), ax = sx - ca * sw, ay = sy - si * sw, bx = sx + ca * sw, by = sy + si * sw; let hnx = nx + N.nx, hny = ny + N.ny, hfx = nx + N.fx, hfy = ny + N.fy;
     if (this.load && this.hold) { const l = N.lr * DEG, cl = Math.cos(l), s = Math.sin(l), X = nx + N.lx, Y = ny + N.ly; this.load.position.set(X, Y); this.load.rotation = l; this.load.visible = true; hnx = X - cl * 48 + s * 6; hny = Y - s * 48 - cl * 6; hfx = X + cl * 66 + s * 14; hfy = Y + s * 66 - cl * 14; } else if (this.load) this.load.visible = false;
     const reach = (x0: number, y0: number, x: number, yy: number) => { const d = Math.hypot(x - x0, yy - y0), m = ARM * 1.04; return d > m ? [x0 + (x - x0) / d * m, y0 + (yy - y0) / d * m] : [x, yy]; }, [n0, n1] = reach(ax, ay, hnx, hny), [f0, f1] = reach(bx, by, hfx, hfy), lift = this.hold && this.load;
-    const an = hose(this.armN, ax, ay, n0, n1, ARM, -.62, .78), af = hose(this.armF, bx, by, f0, f1, ARM, y < .3 ? .7 : -.2, .8); this.handN.position.set(n0, n1); this.handN.rotation = an + N.nr * DEG; this.handF.position.set(f0, f1); this.tip.x = f0; this.tip.y = f1; this.handF.rotation = af + N.fr * DEG; if (lift) this.handN.rotation = this.handF.rotation = N.lr * DEG; if (this.sack) { this.sack.position.set(f0 + Math.cos(af) * 26, f1 + Math.sin(af) * 26); this.sack.rotation = (af - Math.PI / 2) * .35; }
+    const an = hose(this.armN, ax, ay, n0, n1, ARM, -.62, .78), af = hose(this.armF, bx, by, f0, f1, ARM, y < .3 ? .7 : -.2, .8); this.handN.position.set(n0, n1); this.handN.rotation = an + N.nr * DEG; this.handF.position.set(f0, f1); this.tip.x = f0; this.tip.y = f1; this.handF.rotation = af + N.fr * DEG; if (lift) this.handN.rotation = this.handF.rotation = N.lr * DEG; if (this.cup) { this.cup.position.set(f0 + 22, f1 + 14); this.cup.rotation = clamp(-(ny + 60 - f1) / 300, -.9, 0) * (f1 < ny + 40 ? 1 : 0); } if (this.sack) { this.sack.position.set(f0 + Math.cos(af) * 26, f1 + Math.sin(af) * 26); this.sack.rotation = (af - Math.PI / 2) * .35; }
     // gambe
     if (this.legN) { const w = 32 * cf, go = (s: Strip, sh: Sprite, x0: number, fx: number, fy: number, r: number) => { const X = x0 + fx * lerp(.25, 1, y), Y = -24 + fy; hose(s, hx + x0 * .9, hy + 6, X, Y + 2, LEG, 1, 0); sh.position.set(X, Y); sh.rotation = r * DEG * y; }; go(this.legF!, this.shoeF!, w, N.bx, N.by, N.br); go(this.legN, this.shoeN!, -w, N.ax, N.ay, N.ar); }
     this.upC.position.set(this.cut * 24 * Math.sin(this.t * 1.7), -this.cut * (120 + 26 * Math.sin(this.t * 2.6))); this.upC.rotation = this.cut * .1 * Math.sin(this.t * 2.1);

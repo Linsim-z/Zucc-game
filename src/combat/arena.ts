@@ -134,6 +134,7 @@ export class Arena {
 
   /** secondi di tregua dopo un colpo subìto (0 = nessuna, come in sala formazione) e quanti ne restano */
   grace = 0; graceT = 0; /** chi se l'è cavata: conta i colpi presi e quelli schivati per il riepilogo */ taken = 0; dodged = 0;
+  /** che cosa succede quando finisce la Pazienza. Se manca, una pausa caffè e si ricomincia: è così in sala formazione */ defeat: (() => void) | null = null;
   /** colpisce chi si comanda, se non è protetto. Durante lo scatto non lo prende nessuno */
   hurt(dmg: number, x: number, s?: Shot, o: { kx?: number; ky?: number } = {}) {
     const m = this.me, k = this.kit; if (k.hp <= 0 || this.graceT > 0) return false; if (m.dashing) { if (this.t - this.slipT > .4) this.dodged++; this.slipT = this.t; return false; }

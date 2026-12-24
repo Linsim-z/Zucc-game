@@ -22,7 +22,7 @@ export class Alert extends Mob {
   }
   /** gli altri ancora in piedi */ private get crew(): Foe[] { return this.A.foes.filter(f => f !== this && f.alive && !(f instanceof Alert)); }
   protected think(dt: number) {
-    const A = this.A, p = this.prey, d = p.x - this.x, a = Math.abs(d), crew = this.crew, [l, r] = A.bounds; if (!crew.length) this.lonely += dt; else this.lonely = 0; if (this.lonely > .9 && this.mode !== 'alone') { this.go('alone'); this.say('…c’è nessuno?', 1.3); }
+    const A = this.A, p = this.prey, d = p.x - this.x, a = Math.abs(d), crew = this.crew, [l, r] = A.bounds; if (!A.foes.some(f => f !== this && f.ko <= 0 && !(f instanceof Alert))) this.lonely += dt; else this.lonely = 0; if (this.lonely > .9 && this.mode !== 'alone') { this.go('alone'); this.say('…c’è nessuno?', 1.3); }
     switch (this.mode) {
       case 'idle': {
         this.face(p.x); const big = crew.filter(f => !f.small), mid = big.length ? big.reduce((s, f) => s + f.x, 0) / big.length : (l + r) / 2, side = Math.sign(mid - p.x) || -this.dir, to = clamp(mid + side * 250, l + 70, r - 70), e = to - this.x, flee = a < 230, away = flee ? (this.x - l < 130 && d > 0 ? 1 : r - this.x < 130 && d < 0 ? -1 : -Math.sign(d)) : 0; this.walk(flee ? away * 250 : Math.abs(e) > 40 ? Math.sign(e) * 130 : 0, dt, 6); if (flee) this.dir = away;

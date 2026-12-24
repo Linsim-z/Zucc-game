@@ -1,5 +1,5 @@
 {
-  "comment": "Misure del Piano 1. Pixel di gioco: lo schermo è alto 1080. Che cosa sta dove è in floor1.set.ts; chi arriva in ogni stanza è qui sotto.",
+  "comment": "Misure del Piano 1. Pixel di gioco: lo schermo è alto 1080. Che cosa sta dove è in floor1.set.ts. In ogni stanza `waves` dice chi arriva, un'ondata dopo l'altra: [chi, dove, come, quanti]. Chi: numb, toast, postits, chair, priority. Come: doze = già lì che dorme, mist = esce dal fondo, drop = cade dall'alto, board = si stacca dalla lavagna.",
   "width": 18400,
   "ground": 880,
   "start": 400,
@@ -14,11 +14,25 @@
   "cabs": [[5340, 0], [6085, 1], [11800, 1], [13050, 0]],
   "racks": [5710, 12425],
   "neon": [2500, 3500, 4900, 5900, 8950, 10250, 11900, 12900, 15000, 16640],
+  "loose": [["numb", 1330, "doze"]],
   "rooms": [
-    { "l": 2050, "r": 4050 },
-    { "l": 4450, "r": 6550 },
-    { "l": 8640, "r": 10740 },
-    { "l": 11340, "r": 13480 },
+    { "l": 2050, "r": 4050, "waves": [
+      [["numb", 3590, "doze"]],
+      [["numb", 2420, "mist"], ["numb", 3780, "mist"]]
+    ] },
+    { "l": 4450, "r": 6550, "waves": [
+      [["toast", 5710, "drop"], ["numb", 6240, "doze"]],
+      [["toast", 5320, "drop"], ["toast", 6100, "drop"], ["numb", 4780, "mist"]]
+    ] },
+    { "l": 8640, "r": 10740, "waves": [
+      [["postits", 9400, "board", 5]],
+      [["chair", 10420, "mist"]],
+      [["postits", 9400, "board", 4], ["chair", 8980, "mist"]]
+    ] },
+    { "l": 11340, "r": 13480, "waves": [
+      [["numb", 12100, "mist"], ["numb", 12860, "doze"], ["priority", 13240, "mist"]],
+      [["toast", 12425, "drop"], ["chair", 13140, "mist"], ["priority", 11720, "mist"]]
+    ] },
     { "l": 14680, "r": 16960, "boss": true }
   ]
 }

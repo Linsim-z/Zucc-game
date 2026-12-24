@@ -26,7 +26,7 @@ const BARS: [number[], [number, number][]][] = [
 export class Sound {
   private ac: AudioContext | null = null; private out!: GainNode; private sfx!: GainNode; private mus!: GainNode; private tone!: BiquadFilterNode; private rev!: ConvolverNode; private rain!: GainNode; private rainF!: BiquadFilterNode;
   private noise!: AudioBuffer; muted = false; private bar = 0; private next = 0; private room: 'menu' | 'hub' = 'menu'; private last: Record<string, number> = {};
-  volume = .8;
+  volume = .8; /** quanto è acceso lo scontro, da 0 a 1: sotto al carillon entrano una grancassa e i tasti di una macchina per scrivere */ heat = 0;
   get ready() { return !!this.ac && this.ac.state === 'running'; }
 
   /** da chiamare in risposta a un gesto: i browser non fanno partire l'audio da solo */

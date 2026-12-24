@@ -14,7 +14,7 @@ const TINT = [0xe0bd55, 0xe0a48c, 0xa9bd86, 0x9db9c9, 0xecd68a];
 let diving = 0;
 
 export class Moth extends Foe {
-  private c = new Container(); private L = new Container(); private R = new Container(); private wings: Sprite[] = []; mode: 'sit' | 'fly' | 'aim' | 'dive' | 'down' = 'sit'; mt = 0; private i: number; private ph = Math.random() * TAU; private flapT = Math.random() * 9; private wait: number; private bank = 0; private ax = 0; private ay = 0; private left0: number;
+  private c = new Container(); private L = new Container(); private R = new Container(); private wings: Sprite[] = []; mode: 'sit' | 'fly' | 'aim' | 'dive' | 'down' = 'sit'; mt = 0; private i: number; private ph = Math.random() * TAU; private flapT = Math.random() * 9; private wait: number; private bank = 0; private ax = 0; private ay = 0; private left0: number; /** finché è attaccato alla lavagna si muove con lei: dice a che x sta adesso */ pin: (() => number) | null = null;
   constructor(A: Arena, x: number, y: number, i: number, peel = 0) {
     super(A, x, 4); this.y = y; this.i = i % 5; this.small = true; this.w = 28; this.h = 50; this.grounded = false; this.wait = 1.2 + (i % 5) * .7; this.left0 = peel; const j = (this.i + 2) % 5;
     for (const [side, f] of [[this.R, 1], [this.L, -1]] as const) { const b = part('wingL' + (f > 0 ? j : this.i), 6, 12), a = part('wing' + (f > 0 ? this.i : j), 5, -18); side.addChild(b, a); this.wings.push(a, b); } this.c.addChild(this.L, this.R, part('moth')); this.c.scale.set(.34); this.body.addChild(this.c, this.gear); this.shadow.visible = false;
@@ -25,7 +25,7 @@ export class Moth extends Foe {
   step(dt: number) {
     this.clocks(dt); this.mt += dt; if (this.ko > 0 || this.gone) return; if (this.held) return; const A = this.A, m = A.target(this);
     if (this.has('hang')) { this.fly(dt); return; } if (this.busy || this.has('dance')) { this.vx = damp(this.vx, 0, 3, dt); this.vy = damp(this.vy, this.has('dance') ? Math.sin(this.t * 6) * 120 : 170, 4, dt); this.x += this.vx * dt; this.y = Math.min(A.G - 4, this.y + this.vy * dt); return; }
-    if (this.mode === 'sit') { if (this.mt > this.left0) { this.mode = 'fly'; this.mt = 0; this.vy = -180; this.vx = A.rnd(-160, 160); A.sfx('peel', .4, A.rnd(.9, 1.3), this.x); } return; }
+    if (this.mode === 'sit') { if (this.pin) this.x = this.pin(); if (this.mt > this.left0) { this.mode = 'fly'; this.mt = 0; this.vy = -180; this.vx = A.rnd(-160, 160); A.sfx('peel', .4, A.rnd(.9, 1.3), this.x); } return; }
     let tx: number, ty: number, k = 5.2, top = 330;
     if (this.mode === 'fly') {
       this.wait -= dt; const a = this.ph + this.t * (.9 + this.i * .11) * (this.i % 2 ? 1 : -1), r = 190 + 60 * Math.sin(this.t * .7 + this.i); tx = m.x + Math.cos(a) * r * 1.25; ty = m.y - 190 + Math.sin(a) * r * .5; if (this.wait < 0 && A.foesFight && A.kit.hp > 0 && diving < 2 && Math.abs(m.x - this.x) < 420) { diving++; this.mode = 'aim'; this.mt = 0; A.sfx('flap', .4, 1.5, this.x); }

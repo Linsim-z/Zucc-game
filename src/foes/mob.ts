@@ -35,6 +35,9 @@ export abstract class Mob extends Foe {
     const A = this.A; if (!this.depth) { const [l, r] = A.bounds; this.dir = this.x - l < r - this.x ? -1 : 1; if (Math.abs(A.me.x - this.x) < 260) this.dir = Math.sign(this.x - A.me.x) || 1; this.depth = .001; this.view.parent?.setChildIndex(this.view, 0); }
     this.depth = Math.min(1, this.depth + dt / T); this.vx = 0; this.x += this.dir * v * dt * smooth(this.depth * 6) * (1 - .3 * this.depth); if (this.depth >= 1) A.remove(this);
   }
+  /** il contrario: esce dalla foschia in fondo alla sala e viene avanti, un passo alla volta, fino ad arrivare in `x` */
+  arrive(dir = Math.sign(this.A.me.x - this.x) || -1) { this.coming = true; this.depth = 1; this.dir = this.yaw = dir; this.x -= dir * 118; if (this.mode === 'doze') this.go('idle'); this.view.parent?.setChildIndex(this.view, 0); return this; }
+  private approach(dt: number) { this.clocks(dt); this.mt += dt; this.depth = Math.max(0, this.depth - dt / 1.2); this.vx = this.dir * 108; this.x += this.vx * dt * (1 - .2 * this.depth); if (!this.depth) { this.coming = false; this.wait = Math.max(this.wait, .45); } }
   /** colore e trasparenza di chi si allontana; restituisce quanto è rimpicciolito */
   protected mist(c: Container) { const q = smooth(this.depth); this.view.alpha = 1 - smooth((this.depth - .62) / .38); if (this.depth) { c.tint = [255, 255, 255].reduce((s, v, i) => s | Math.round(lerp(v, [104, 122, 128][i], q)) << (16 - i * 8), 0); this.shadow.alpha *= 1 - this.depth; } return 1 - .2 * q; }
   /** freccette rosse che salgono: qualcuno gli ha messo fretta */
@@ -47,7 +50,7 @@ export abstract class Mob extends Foe {
   /** inclinazione che si dà da solo, in gradi */ protected posture() { return 0; }
 
   step(dt: number) {
-    if (this.hot > 0) this.hot -= dt; this.pace = damp(this.pace, this.hot > 0 ? 1.45 : 1, 5, dt); this.clocks(dt); this.mt += dt; if (this.ko > 0) { this.ko = 99; this.leave(dt); return; } if (this.gone) return;
+    if (this.coming) { this.approach(dt); return; } if (this.hot > 0) this.hot -= dt; this.pace = damp(this.pace, this.hot > 0 ? 1.45 : 1, 5, dt); this.clocks(dt); this.mt += dt; if (this.ko > 0) { this.ko = 99; this.leave(dt); return; } if (this.gone) return;
     this.wait -= dt * this.pace; this.fly(dt); if (!this.busy && this.hurtT <= .12) this.think(dt); else if (this.grounded && !this.held) this.vx = damp(this.vx, 0, 3, dt); this.crowd(dt);
     this.yaw = damp(this.yaw, this.dir, 13, dt); if (Math.abs(this.yaw - this.dir) < .02) this.yaw = this.dir; this.tilt.step(this.sway(dt) + (this.busy ? 0 : this.posture()), dt);
   }

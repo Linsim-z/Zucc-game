@@ -38,6 +38,7 @@ export const T = {
     { righe: ['Da quanto ero lì? L’ultima cosa che ricordo è «ci metti un attimo».', 'Avevo due faldoni in braccio. Non so nemmeno di chi fossero.', 'Finisco il caffè e vado. Stavolta sul serio.'], poi: ['Vado, vado. Lo dico da un po’, ma adesso ho la borsa in mano.'] },
     { righe: ['Ah, il rumore. Eri tu. Grazie: qui di solito si sente solo il neon.', 'In fondo c’è la sala riunioni. Si entra per cinque minuti.', 'Un consiglio: manda a casa prima chi parla. Il tavolo, da solo, non sa che dire.'], poi: ['Prima chi parla. Poi il tavolo.'] },
     { righe: ['Ho riaperto gli occhi e c’era qualcuno sveglio. Che impressione.', 'Se vedi una sirena accesa, comincia da lei: è il resto che le corre dietro.', 'E se arrivi in cima… chiedi se sono poi arrivate, le 18:00.'], poi: ['Mi aspettano a cena. Credo. Spero che sia la stessa cena.'] },
+    { righe: ['Il caffè è gratis. È la sola cosa, qui dentro, che ha sempre funzionato.', 'Lo prendo e mi siedo. Seduto davvero, dico: non davanti a uno schermo.', 'Sai che da quella finestra si vede il fiume? Undici anni, e non mi ero mai girato.'], poi: ['Shh. Sto guardando il fiume.'] },
   ],
   nome: 'Collega',
 

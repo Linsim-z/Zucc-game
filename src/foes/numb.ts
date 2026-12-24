@@ -21,7 +21,7 @@ const CARRY = { ...REST, lean: 8, curl: 26, head: 15, hdx: 6, hdy: 6, lx: 52, ly
 export class Numb extends Mob {
   private f: Folk; private rock = new Container(); private ph = Math.random(); private look: Look; private bagged = false; private muttT = 3 + Math.random() * 5; private low = 0;
   constructor(A: Arena, home: number, o: { look?: number; doze?: boolean; dir?: number; hp?: number } = {}) {
-    super(A, home, o.hp ?? 46); this.look = LOOKS[(o.look ?? this.n) % 3]; this.h = 190; this.w = 44; this.dir = this.yaw = o.dir ?? -1; this.rest = 1.5; if (o.doze !== false) this.mode = 'doze'; this.f = new Folk(this.look); this.f.yaw = this.yaw; this.f.set(CARRY); this.f.snap(); this.rock.addChild(this.f.c, this.gear); this.body.addChild(this.rock);
+    super(A, home, o.hp ?? 46); this.person = true; this.look = LOOKS[(o.look ?? this.n) % 3]; this.h = 190; this.w = 44; this.dir = this.yaw = o.dir ?? -1; this.rest = 1.5; if (o.doze !== false) this.mode = 'doze'; this.f = new Folk(this.look); this.f.yaw = this.yaw; this.f.set(CARRY); this.f.snap(); this.rock.addChild(this.f.c, this.gear); this.body.addChild(this.rock);
   }
   override wake() { if (this.mode !== 'doze') return; this.go('wake'); this.wait = Math.max(this.wait, .4); this.A.sfx('inhale', .35, .7, this.x); }
   protected override fumble() { this.spill(1); this.put('open', 1); this.say('!', .6, { size: 34 }); }

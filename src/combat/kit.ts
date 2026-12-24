@@ -73,7 +73,7 @@ export class Kit {
   charge(i: number) { return 1 - clamp(this.cds[i] / this.full[i]); }
   cut(i: number, s: number) { this.cds[i] = Math.max(0, this.cds[i] - s); }
   heal(n: number) { const v = Math.min(n, 100 - this.hp); this.hp += v; this.A.number(Math.round(n), this.a.x, this.a.y - 236, false, 0xa6c48e, '+'); this.A.sfx('chime', .5, 1.2); }
-  tired() { this.hp = 100; this.A.word('Pausa caffè!', this.a.x, this.a.y - 280, { size: 54 }); }
+  tired() { if (this.A.defeat) { this.A.defeat(); return; } this.hp = 100; this.A.word('Pausa caffè!', this.a.x, this.a.y - 280, { size: 54 }); }
   guard(dmg: number, x: number, s?: Shot) { const c = this.cast; if (c?.safe) { c.s.dodge?.(c, x, s); return 0; } if (this.safeT > 0) return 0; const v = this.def.guard?.(this, dmg, x, s); return v ?? dmg; }
   power(f: Foe, b: Blow) { return this.def.power?.(this, f, b) ?? 1; }
   landed(f: Foe, n: number, b: Blow) { if (this.cast?.i === 4) this.cut(3, Math.min(.5, n * .015)); else if (this.cast?.i !== 3) this.cut(3, Math.min(1.5, n * .03)); this.def.landed?.(this, f, n, b); }
