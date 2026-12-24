@@ -6,11 +6,11 @@ import type { Btn } from '../engine/input';
 import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
 import { Flames, Motes, Rain, Storm, cone, halo } from '../fx/ambient';
 import { Fx, shapes } from '../fx/fx';
-import { Voice, Pause } from '../ui/pause';
+import { Pause, PauseHint, Voice } from '../ui/pause';
 import { PostIt, Todo } from '../ui/postit';
 import { Sign } from '../ui/sign';
 import { Card, Talk } from '../ui/talk';
-import { COL, keycap, slab, spr, txt } from '../ui/ui';
+import { COL, keycap, spr, tip, txt } from '../ui/ui';
 import GEN from './hub.generated.json';
 import LAY from './hub.layout.json';
 import { T } from './hub.text';
@@ -22,7 +22,8 @@ const LAYERS = { far: 2, wall: 3, mid: 4, front: 3 } as const;
 const WINDOWS = [340, 940, 3260, 3860], ROSE = [2050, 352];
 interface Spot { id: keyof typeof T.prompt; x: number; r: number; y: number; use: () => void; pop: number; c: Container; key: Container }
 
-export async function makeHub(o: { id: string; onSwitch: (id: string) => void }): Promise<Scene> {
+interface HubOpts { id: string; onSwitch: (id: string) => void; onGym: (id: string) => void }
+export async function makeHub(o: HubOpts): Promise<Scene> {
   const list = Object.entries(LAYERS).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `${n}-${i}`)), names = Object.keys(GEN.sprites) as SprName[];
   const tex = Object.fromEntries(await Promise.all([...list, ...names].map(async n => [n, await loadTexture(`./assets/hub/${n}.webp`)] as const))) as Record<string, Texture>;
   return new Hub(o, tex, await characterTexture(o.id));
@@ -36,10 +37,10 @@ class Hub implements Scene {
   private rain = new Rain(2600, 1080, 1); private storm = new Storm(); private flash = new Sprite(Texture.WHITE); private motes = new Motes(1920, 900, 54); private flames: Flames; private fx = new Fx(); private lights: { s: Sprite; k: Sprite; a: number; seed: number; bad: boolean }[] = []; private wins: Sprite[] = []; private leds = new Graphics(); private ledT = 0; private prayer = 0; private handM: Sprite; private handH: Sprite;
   private elev = new Container(); private doorL: Sprite; private doorR: Sprite; private needle = new Graphics(); private floorQ = 0; private doorQ = 0; private elevGlow: Sprite; private elevShake = 0;
   private npc = new Container(); private head = new Container(); private face = new Graphics(); private mood: 'saver' | 'calm' | 'talk' | 'grump' = 'saver'; private awake = 0; private blink = 2; private bx = 0; private by = -70; private bvx = 26; private bvy = 19; private grumpT = 0;
-  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private sign = new Sign(T.ascensore.titolo, T.ascensore.righe); private todo: PostIt; private pause: Pause; private menu = new Container(); private veil = new Sprite(Texture.WHITE);
+  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private sign = new Sign(T.ascensore.titolo, T.ascensore.righe); private todo: PostIt; private pause: Pause; private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
   private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: ((dt: number) => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private clockT = 0; private tickN = 0; private focus: number | null = null; private inside = false; private tint = [1, 1, 1];
 
-  constructor(private o: { id: string; onSwitch: (id: string) => void }, private tex: Record<string, Texture>, face: Texture) {
+  constructor(private o: HubOpts, private tex: Record<string, Texture>, face: Texture) {
     const layer = (n: keyof typeof LAYERS, c: Container) => { const k = 1 / LAY.layers[n].scale; let x = 0; for (let i = 0; i < LAYERS[n]; i++) { const s = spr(tex[`${n}-${i}`], k); s.x = x; x += tex[`${n}-${i}`].width * k; c.addChild(s); } };
     layer('far', this.far); layer('wall', this.wall); layer('mid', this.mid); layer('front', this.front);
     this.flash.tint = 0xfff6e6; this.flash.blendMode = 'add'; this.flash.alpha = 0; this.flash.height = VH + 300;
@@ -63,11 +64,12 @@ class Hub implements Scene {
     const say = (id: keyof typeof seen, voice: number, extra?: () => void) => () => { const d = (T as any)[id] as { nome: string; righe: string[][] }; const n = seen[id]++; extra?.(); this.speak(d.nome, d.righe[n % d.righe.length], voice); };
     this.spot('portone', X.entrance.x, 130, G - 268, say('portone', .7, () => game.audio.play('no'))); this.spot('timbratrice', X.clockin.x, 90, G - 450, say('timbratrice', 1.7, () => { game.audio.play('stamp', .7); game.shake(.2); this.fx.dust(X.clockin.x, G - 160, 0, 4, .8); })); this.spot('bacheca', X.board.x, 140, G - 440, say('bacheca', 1, () => game.audio.play('paper')));
     this.spot('portineria', X.desk.x, 230, G - 440, () => this.chat()); this.spot('caffe', X.coffee.x, 100, G - 370, say('caffe', 1.3, () => { game.audio.play('coffee'); this.boost = 12; })); this.spot('armadietti', X.lockers.x, 230, G - 345, () => { this.live = false; game.audio.play('pick'); this.o.onSwitch(this.o.id); });
+    this.spot('formazione', X.gym.x, 95, G - 440, () => { this.mark('formazione'); this.live = false; game.audio.play('pick'); this.o.onGym(this.o.id); });
     this.spot('server', 3940, 190, G - 390, say('server', .6, () => { this.prayer = 3; game.audio.play('ding', .35, 0, .5); })); this.spot('ascensore', ELX, 150, EY - 300, () => this.ride());
     // interfaccia
-    const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ cammina: ['left', 'right'], salta: ['jump'], doppio: ['jump', 'jump'], scatta: ['dash'], scendi: ['down', 'jump'], parla: ['use'], ascensore: ['use'] } as Record<string, Btn[]>)[id] }));
+    const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ cammina: ['left', 'right'], salta: ['jump'], doppio: ['jump', 'jump'], scatta: ['dash'], scendi: ['down', 'jump'], parla: ['use'], formazione: ['use'], ascensore: ['use'] } as Record<string, Btn[]>)[id] }));
     this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done); const voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Cambia personaggio', act: () => { this.pause.toggle(false); this.live = false; this.o.onSwitch(this.o.id); } }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
-    this.veil.tint = 0x0d0c0f; this.veil.alpha = 0; this.hud.addChild(this.card.c, this.todo.c, this.menu, this.sign.c, this.talk.c, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
+    this.veil.tint = 0x0d0c0f; this.veil.alpha = 0; this.hud.addChild(this.card.c, this.todo.c, this.menu.c, this.sign.c, this.talk.c, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
   }
   private sprite(n: SprName, x: number, y: number) { const d = GEN.sprites[n], s = new Sprite(this.tex[n]); s.anchor.set(d.ax / d.w, d.ay / d.h); s.scale.set(1 / d.scale); s.position.set(x, y); return s; }
   private spot(id: Spot['id'], x: number, r: number, y: number, use: () => void) { const c = new Container(), key = new Container(); c.position.set(x, y); c.addChild(key); c.visible = false; c.eventMode = 'static'; c.cursor = 'pointer'; const s: Spot = { id, x, r, y, use, pop: 0, c, key }; c.on('pointertap', () => { if (this.near === s && this.free) s.use(); }); this.spots.push(s); }
@@ -75,11 +77,10 @@ class Hub implements Scene {
   snapshot() { return { id: this.o.id }; }
   ready() { this.live = true; if (!visited) { visited = true; this.card.show(T.cartello[0], T.cartello[1]); } }
   device() {
-    for (const s of this.spots) { s.key.removeChildren().forEach(c => c.destroy({ children: true })); const k = keycap('use', game.input.device, 42), t = txt(T.prompt[s.id], { size: 34, bold: true, color: COL.white }), w = (k as any).w + t.width + 50, bg = slab(w, 64, { fill: COL.ink, alpha: .93, rim: COL.gold, seed: 4, cut: 10 }), tip = new Graphics().poly([-12, 62, 12, 62, 0, 80]).fill({ color: COL.ink, alpha: .93 }); bg.x = -w / 2; k.position.set(-w / 2 + 18, 9); t.position.set(-w / 2 + (k as any).w + 30, 11); s.key.addChild(tip, bg, k, t); s.key.y = -66; if (this.mid.children.includes(this.fx.front)) this.mid.addChild(s.c); }
-    this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.removeChildren().forEach(c => c.destroy({ children: true })); if (game.input.device !== 'touch') { const k = keycap('pause', game.input.device, 34), t = txt('Pausa', { size: 28, color: COL.pale, shadow: .9 }); t.position.set((k as any).w + 10, -1); this.menu.addChild(k, t); this.menu.alpha = .8; this.menu.eventMode = 'static'; this.menu.cursor = 'pointer'; this.menu.removeAllListeners(); this.menu.on('pointertap', () => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); } this.placeMenu();
+    for (const s of this.spots) { s.key.removeChildren().forEach(c => c.destroy({ children: true })); s.key.addChild(tip(T.prompt[s.id], game.input.device)); if (this.mid.children.includes(this.fx.front)) this.mid.addChild(s.c); }
+    this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W);
   }
-  private placeMenu() { this.menu.scale.set(game.ui); this.menu.position.set(this.W - 34 - 175 * game.ui, 32); }
-  layout(W: number) { this.W = W; this.rain.size(W + 40, VH + 260); this.flash.width = W + 40; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.sign.layout(W); this.todo.layout(); this.pause.layout(W); this.placeMenu(); this.x = this.target(); }
+  layout(W: number) { this.W = W; this.rain.size(W + 40, VH + 260); this.flash.width = W + 40; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.sign.layout(W); this.todo.layout(); this.pause.layout(W); this.menu.layout(W); this.x = this.target(); }
 
   // ------------------------------------------------------------------ azioni
   get pad() { return this.free; }

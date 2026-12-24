@@ -1,0 +1,13 @@
+{
+  "comment": "Misure della sala formazione, condivise fra il gioco e tools/art/build_gym.mjs. Pixel di gioco: lo schermo è alto 1080.",
+  "width": 3200,
+  "ground": 880,
+  "layers": { "wall": { "parallax": 0.58, "width": 2960, "scale": 1.25 }, "mid": { "parallax": 1, "width": 3200, "scale": 1.5 } },
+  "screen": { "x": 1190, "y": 336, "w": 800, "h": 452 },
+  "door": { "x": 236 },
+  "foes": [1420, 1700, 2080],
+  "lamps": [[700, 230], [2520, 240], [3010, 350]],
+  "solids": [
+    { "x0": 420, "x1": 760, "y0": 650 }, { "x0": 2560, "x1": 2960, "y0": 650 }
+  ]
+}

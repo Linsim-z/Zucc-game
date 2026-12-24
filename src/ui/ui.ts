@@ -37,6 +37,10 @@ export function keycap(b: Btn | string, dev: Device, size = 44): Container {
   if (arrow) { const m = w / 2, q = size * .2, n = size * .47, d: Record<string, number[]> = { '<': [m - q * 1.1, n, m + q * .8, n - q, m + q * .8, n + q], '>': [m + q * 1.1, n, m - q * .8, n - q, m - q * .8, n + q], '^': [m, n - q * 1.1, m - q, n + q * .8, m + q, n + q * .8], v: [m, n + q * 1.1, m - q, n - q * .8, m + q, n - q * .8] }; g.poly(d[s]).fill(COL.ink); } else { t!.position.set(w / 2, size * .47); c.addChild(t!); }
   (c as any).w = w; return c;
 }
+/** cartellino «tasto + azione» che spunta sopra le cose con cui si può interagire: l'origine è la punta */
+export function tip(label: string, dev: Device): Container {
+  const c = new Container(), k = keycap('use', dev, 42), t = txt(label, { size: 34, bold: true, color: COL.white }), w = (k as any).w + t.width + 50, bg = slab(w, 64, { fill: COL.ink, alpha: .93, rim: COL.gold, seed: 4, cut: 10 }); bg.x = -w / 2; k.position.set(-w / 2 + 18, 9); t.position.set(-w / 2 + (k as any).w + 30, 11); c.addChild(new Graphics().poly([-12, 62, 12, 62, 0, 80]).fill({ color: COL.ink, alpha: .93 }), bg, k, t); c.y = -66; return c;
+}
 /** riga "tasto descrizione  tasto descrizione", centrata sull'origine */
 export function hints(list: [Btn[], string][], dev: Device, size = 38, color = COL.pale): Container {
   const c = new Container(); let x = 0;

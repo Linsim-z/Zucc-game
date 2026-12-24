@@ -147,7 +147,7 @@ export const LAMPS = [[690, 330], [1040, 300], [1600, 250], [2230, 300], [2790, 
 async function mid() {
   const { width: W, scale } = LAY.layers.mid, k = new Ink(W, H, { scale, seed: 31 }), X = LAY.props;
   P.floor(k, W, G); P.endWall(k, W - 110, W, G); P.entrance(k, X.entrance.x, G); P.clockin(k, X.clockin.x, G); P.board(k, X.board.x, G); P.keyrack(k, X.desk.x, G);
-  P.coffee(k, X.coffee.x, G); P.lockers(k, X.lockers.x, G, NAMES); P.cabinet(k, 3430, 3590, 632, G); P.cabinet(k, 3270, 3430, 752, G); P.servers(k, 3940, G); P.balcony(k, 3640, 4240, 512, G); P.chandelier(k, 3840, 4040, 330);
+  P.coffee(k, X.coffee.x, G); P.lockers(k, X.lockers.x, G, NAMES); P.door(k, X.gym.x, G - 4, 'SALA FORMAZIONE', .82); P.cabinet(k, 3430, 3590, 632, G); P.cabinet(k, 3270, 3430, 752, G); P.servers(k, 3940, G); P.balcony(k, 3640, 4240, 512, G); P.chandelier(k, 3840, 4040, 330);
   P.dais(k, X.elevator.x, G); P.elevatorBack(k, X.elevator.x, G - 46); for (const [x, y] of LAMPS) P.lamp(k, x, y);
   return k.save(OUT + 'mid.webp', { q: 90 });
 }
@@ -173,4 +173,5 @@ async function front() {
 
 import { writeFileSync } from 'node:fs';
 export const JOBS = { far, wall, mid, props, front };
+export { archive, banner, cables, column, outline, radiator };   // servono anche alla sala formazione
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [n, f] of Object.entries(JOBS)) if (want(n)) { const t = Date.now(); const r = await f(); console.log(n, JSON.stringify(r).slice(0, 260), Date.now() - t + 'ms'); if (n === 'mid' || n === 'props') { const F = ROOT + 'src/scenes/hub.generated.json'; let o = {}; try { o = JSON.parse(readFileSync(F, 'utf8')); } catch { /* prima volta */ } if (n === 'mid') Object.assign(o, { lamps: LAMPS, flames: P.FLAMES, leds: P.LEDS }); else Object.assign(o, { sprites: r, arch: arch(0, 0, P.EL.w, P.EL.h, 1.05).flat().map(Math.round) }); writeFileSync(F, JSON.stringify(o)); } }

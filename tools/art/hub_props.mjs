@@ -160,3 +160,12 @@ export function elevatorFrame(k, x, y) {
 }
 export function dais(k, x, y) { for (const [w, t, b] of [[520, y - 24, y], [460, y - 46, y - 24]]) { const p = rect(x - w / 2, t, w, b - t); block(k, p, '#514a54', { rim: 0, tex: 10 }); k.poly(rect(x - w / 2, t, w, 4.5), '#dfd2c7', { wob: 0 }); } const c = [[x - 116, y - 46], [x + 116, y - 46], [x + 134, y], [x + 190, y + 56], [x - 212, y + 56], [x - 134, y]]; k.poly(c, '#5d3339'); k.grad(c, x - 190, 0, x + 190, 0, [[0, hex('#8a5450', .5)], [.4, hex('#5d3339', 0)], [1, hex('#24141a', .6)]]); k.stroke([[x - 118, y - 24], [x, y - 23], [x + 118, y - 24]], '#2b181e', 3, .8, .05); k.stroke([[x - 134, y], [x, y + 1], [x + 134, y]], '#2b181e', 3, .8, .05); for (const s of [-1, 1]) k.stroke([[x + s * 104, y - 46], [x + s * 122, y], [x + (s > 0 ? 174 : -196), y + 56]], '#c99a55', 4, .8, .05); }
 export function endWall(k, x, W, G) { const p = [[x, -10], [W + 10, -10], [W + 10, G + 62], [x - 26, G + 62], [x - 26, G - 40], [x, G - 70]]; block(k, p, '#29252d', { rim: 9, tex: 40, a: .6 }); k.stones(p, '#17151a', { alpha: .8, keep: .6 }); }
+
+// ------------------------------------------------------------------ porta con insegna: collega atrio e sala formazione
+export function door(k, x, y, label, z = 1) {
+  if (z !== 1) { k.g.save(); k.g.translate(x, y); k.g.scale(z, z); door(k, 0, 0, label); k.g.restore(); return; }
+  contact(k, x, y, 260); const F = arch(x, y, 252, 420, 1.1), D = arch(x, y, 196, 372, 1.1); block(k, F, '#463a3f', { rim: 7, lit: '#c7b3a3' }); k.poly(D, '#2c1e20', { wob: .3 });
+  k.clip(D, () => { for (let i = 0; i < 6; i++) { k.poly(rect(x - 98 + i * 33, y - 380, 31, 380), i % 2 ? '#3c2829' : '#352325'); k.stroke([[x - 97 + i * 33, y - 370], [x - 97 + i * 33, y - 180], [x - 97 + i * 33, y]], '#a07c62', 2, .5, .2); } for (const yy of [-292, -92]) { k.poly([[x - 98, y + yy], [x + 98, y + yy], [x + 98, y + yy + 16], [x - 98, y + yy + 16]], '#1b1719'); for (let i = 0; i < 6; i++) k.poly(circle(x - 82 + i * 33, y + yy + 8, 4.5, 8), '#a89d99', { wob: 0 }); } });
+  k.poly(circle(x + 66, y - 176, 13, 14), '#8a6636'); k.poly(circle(x + 66, y - 176, 7, 12), '#2c1e20'); k.rim(circle(x + 66, y - 176, 13, 14), { dir: [-.6, -.8], w: 4, color: '#f0d6a4' });
+  const w = Math.max(124, label.length * 17 + 26), s = rect(x - w / 2, y - 474, w, 42); for (const d of [-34, 34]) k.line([[x + d, y - 434], [x + d, y - 396]], '#17151a', 6); block(k, s, '#26302b', { rim: 4 }); k.text(label, x, y - 452, `600 29px ${SANS}`, '#c6d58e', { spacing: label.length > 8 ? 2 : 4 });
+}

@@ -113,7 +113,7 @@ export const FRAIVA: KitDef = {
       tick(k, dt) {
         const t = k.t, a = k.a, A = k.A, d = k.dir, F0 = k.d.F as Foe[]; k.vx = t < .1 ? -d * 40 : t < .19 ? 0 : t < .74 ? d * 1010 * smooth((t - .19) / .08) : t < .86 ? d * 260 : 0; if (t > .19 && t < .74) {
           for (const f of A.box(a.x - 20, a.x + d * 118, a.y - 200, a.y + 20)) if (!F0.includes(f)) { F0.push(f); f.held = true; f.put('grab', 1.2); A.sfx('squeak', .6, .8 + F0.length * .15); A.sfx('thud', .5, 1.2); f.squeeze(-3); spark(k.kit, f.cx, f.cy, 5); }
-          F0.forEach((f, i) => { if (!f.alive) return; f.x += (a.x + d * (112 + i * 40) - f.x) * Math.min(1, dt * 40); f.y = Math.min(A.G, a.y); f.tilt.x = lerp(f.tilt.x, -d * (15 + 5 * i) + 4 * Math.sin(t * 60 + i), Math.min(1, dt * 24)); f.tilt.v = 0; }); const n = Math.floor(t * 46); if (n !== k.d.z) { k.d.z = n; if (n % 2) A.fx.dust(a.x - d * 40, a.y, -d, 2, 1); A.fx.emit({ tex: shapes().dot, x: a.x - d * A.rnd(10, 50), y: a.y - 3, vx: -d * A.rnd(60, 260), vy: -A.rnd(30, 240), g: 900, life: A.rnd(.2, .5), s0: .2, s1: .04, tint: n % 3 ? AMB : PALE }); }
+          F0.forEach((f, i) => { if (!f.alive) return; f.x = clamp(f.x + (a.x + d * (112 + i * 40) - f.x) * Math.min(1, dt * 40), A.bounds[0] + 50, A.bounds[1] - 50); f.y = Math.min(A.G, a.y); f.tilt.x = lerp(f.tilt.x, -d * (15 + 5 * i) + 4 * Math.sin(t * 60 + i), Math.min(1, dt * 24)); f.tilt.v = 0; }); const n = Math.floor(t * 46); if (n !== k.d.z) { k.d.z = n; if (n % 2) A.fx.dust(a.x - d * 40, a.y, -d, 2, 1); A.fx.emit({ tex: shapes().dot, x: a.x - d * A.rnd(10, 50), y: a.y - 3, vx: -d * A.rnd(60, 260), vy: -A.rnd(30, 240), g: 900, life: A.rnd(.2, .5), s0: .2, s1: .04, tint: n % 3 ? AMB : PALE }); }
         }
       },
       at: [

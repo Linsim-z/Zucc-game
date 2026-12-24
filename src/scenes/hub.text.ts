@@ -50,7 +50,7 @@ export const T = {
 
   ascensore: { titolo: 'Piano 1', righe: 'In allestimento. Qui comincerà la scalata.', ritorno: 'Si torna in atrio' },
 
-  prompt: { portone: 'Prova a uscire', timbratrice: 'Timbra', bacheca: 'Leggi', portineria: 'Parla', caffe: 'Prendi un caffè', armadietti: 'Cambia personaggio', server: 'Accendi un cero', ascensore: "Chiama l'ascensore" },
+  prompt: { portone: 'Prova a uscire', timbratrice: 'Timbra', bacheca: 'Leggi', portineria: 'Parla', caffe: 'Prendi un caffè', armadietti: 'Cambia personaggio', server: 'Accendi un cero', formazione: 'Prova le abilità', ascensore: "Chiama l'ascensore" },
 
-  postit: { titolo: 'Da fare oggi', fatto: 'Tutto fatto. Strano.', voci: { cammina: 'camminare', salta: 'saltare', doppio: 'risaltare, in aria', scatta: 'scattare', scendi: 'scendere dai ripiani', parla: 'parlare in portineria', ascensore: "prendere l'ascensore" } },
+  postit: { titolo: 'Da fare oggi', fatto: 'Tutto fatto. Strano.', voci: { cammina: 'camminare', salta: 'saltare', doppio: 'risaltare, in aria', scatta: 'scattare', scendi: 'scendere dai ripiani', parla: 'parlare in portineria', formazione: 'provare le abilità', ascensore: "prendere l'ascensore" } },
 };

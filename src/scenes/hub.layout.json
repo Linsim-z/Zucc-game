@@ -10,7 +10,7 @@
   },
   "props": {
     "entrance": { "x": 300 }, "clockin": { "x": 690 }, "board": { "x": 1040 }, "desk": { "x": 1600 },
-    "coffee": { "x": 2230 }, "lockers": { "x": 2790 }, "elevator": { "x": 4860 }
+    "coffee": { "x": 2230 }, "lockers": { "x": 2790 }, "gym": { "x": 3146 }, "elevator": { "x": 4860 }
   },
   "solids": [
     { "x0": 3270, "x1": 3430, "y0": 752 }, { "x0": 3430, "x1": 3590, "y0": 632 },
