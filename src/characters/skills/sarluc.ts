@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Cast, Kit, KitDef } from '../../combat/kit';
-import { FOE_H, Foe } from '../../combat/foe';
+import type { Foe } from '../../combat/foe';
 import { P2, band } from '../../fx/strokes';
 import { VH, game } from '../../engine/app';
 import { clamp, ease, lerp, smooth } from '../../engine/math';
@@ -118,19 +118,19 @@ export const SARLUC: KitDef = {
       name: 'Componente', cd: 12, T: .66, cancel: .5, aim: 640, grav: .2, text: 'Seleziona fino a tre bersagli, li allinea e li collega: per cinque secondi il 70% di ogni colpo arriva anche agli altri.',
       icon: g => { const d = (x: number, y: number, s: number, c: number) => F(g, [[x, y - s], [x + s, y], [x, y + s], [x - s, y]], c); d(0, -17, 13, 0xf39a3c); d(-17, 0, 13, CREAM); d(17, 0, 13, CREAM); d(0, 17, 13, CREAM); },
       start(k) {
-        k.vx = 0; const A = k.A, a = k.a, d = k.dir, F = A.near(a.x, 680, d).slice(0, 3); k.d.F = F; const far = F.length ? Math.max(...F.map(f => Math.abs(f.x - a.x))) + 90 : 420, top = Math.max(FOE_H + 40, ...F.map(f => A.G - f.y + FOE_H + 30)), X0 = a.x + d * 70, y0 = a.y + 10; k.d.far = far; k.d.top = top;
+        k.vx = 0; const A = k.A, a = k.a, d = k.dir, F = A.near(a.x, 680, d).slice(0, 3); k.d.F = F; const far = F.length ? Math.max(...F.map(f => Math.abs(f.x - a.x))) + 90 : 420, top = Math.max(236, ...F.map(f => A.G - f.y + f.h + 30)), X0 = a.x + d * 70, y0 = a.y + 10; k.d.far = far; k.d.top = top;
         const cur = piece('sarluc', 'cursor', 1); A.add(cur, 'front', (_t, t) => { const q = ease.io3(clamp((t - .09) / .22)); cur.position.set(X0 + d * (far - 70) * q, y0 - (top + 10) * q); if (t > .31) cur.position.y += 18 * smooth((t - .31) / .1); cur.alpha = 1 - smooth((t - .5) / .15); return t < .66; });
         A.paint(.39, 'front', (g, _q, t) => { const q = ease.io3(clamp((t - .09) / .22)), x = X0 + d * (far - 70) * q, y = y0 - (top + 10) * q, al = 1 - smooth((t - .33) / .06); if (q <= 0) return; const [l, r] = d > 0 ? [X0, x] : [x, X0]; g.rect(l, y, r - l, y0 - y).fill({ color: OR, alpha: .1 * al }); const o = t * 90; dashed(g, { x: l, y }, { x: r, y }, o, OR, 3, al); dashed(g, { x: r, y }, { x: r, y: y0 }, o, OR, 3, al); dashed(g, { x: r, y: y0 }, { x: l, y: y0 }, o, OR, 3, al); dashed(g, { x: l, y: y0 }, { x: l, y }, o, OR, 3, al); }); A.sfx('zip', .4, .9);
       },
       clip(p, c) { base(p, c); marquee(p, c.t); p.e0 = 1 - win(c.t, .05, .6, .06); },
       at: [[.4, k => {
         const A = k.A, F = (k.d.F as Foe[]).filter(f => f.alive), n = F.length; if (!n) { A.word('Nessun elemento selezionato', k.a.x + k.dir * 240, k.a.y - 270, { ui: true, size: 34, color: ORL, rot: 0 }); k.kit.cds[2] = Math.min(k.kit.cds[2], 2); A.sfx('no', .6); return; }
-        const xs = F.map(f => f.x).sort((a, b) => a - b), mid = xs.reduce((a, b) => a + b, 0) / n, gap = n > 1 ? clamp((xs[n - 1] - xs[0]) / (n - 1), 150, 190) : 0; F.sort((a, b) => a.x - b.x); A.sfx('clink', 1, 1.3); A.freeze(.07);
+        const xs = F.map(f => f.x).sort((a, b) => a - b), mid = xs.reduce((a, b) => a + b, 0) / n, gap = n > 1 ? clamp((xs[n - 1] - xs[0]) / (n - 1), 150, 190) : 0; F.sort((a, b) => a.x - b.x); const H = Math.max(...F.map(f => f.h)); A.sfx('clink', 1, 1.3); A.freeze(.07);
         F.forEach((f, i) => { const x0 = f.x, y0 = f.y, x1 = clamp(mid + (i - (n - 1) / 2) * gap, A.bounds[0] + 60, A.bounds[1] - 60); f.put('grab', .8); f.put('link', 5.2); f.held = true; f.tilt.set(0); f.vx = f.vy = 0; A.hit(f, { dmg: 8, kind: 'cut', kx: 0, quiet: true, raw: true }); A.add(new Container(), 'front', (_dt, t) => { const q = ease.outBack(clamp(t / .22), 1.2); f.x = lerp(x0, x1, q); f.y = lerp(y0, A.G, ease.out3(clamp(t / .22))); f.tilt.x *= .8; if (t > .78 || !f.alive) { f.held = false; f.grounded = f.y >= A.G - 1; return false; } return; }); });
         // guide, riquadri e legami
-        A.paint(.8, 'back', (g, q) => { const al = 1 - smooth((q - .55) / .45); g.moveTo(F[0].x - 160, A.G - 1).lineTo(F[n - 1].x + 160, A.G - 1).moveTo(F[0].x - 160, A.G - FOE_H - 4).lineTo(F[n - 1].x + 160, A.G - FOE_H - 4).stroke({ color: 0xc05a4c, width: 2.4, alpha: al }); });
-        const g = new Graphics(); A.add(g, 'front', (_dt, t) => { g.clear(); const L = F.filter(f => f.alive && f.has('link')); if (!L.length && t > .2) return false; for (const f of L) { const b = 1 - smooth((t - .7) / .2), y = f.cy - 6; if (b > 0) frame(g, f.x - 62, f.y - FOE_H - 8, f.x + 62, f.y + 4, b); const s = 11 * (1 + .12 * Math.sin(t * 7)) * Math.min(1, f.left('link') * 3); g.poly([f.cx, y - s, f.cx + s, y, f.cx, y + s, f.cx - s, y]).fill(OR).poly([f.cx, y - s * .4, f.cx + s * .4, y, f.cx, y + s * .4, f.cx - s * .4, y]).fill(0xf3eadc); } for (let i = 1; i < L.length; i++) dashed(g, { x: L[i - 1].cx + 16, y: L[i - 1].cy - 6 }, { x: L[i].cx - 16, y: L[i].cy - 6 }, t * 46, OR, 3, .9); return; });
-        const s = txt(n > 1 ? `Componente · ${n} istanze` : 'Componente · 1 istanza', { font: UI, bold: true, size: 28, color: ORL, shadow: .8, anchor: [.5, 1] }); A.add(s, 'front', (_d, t) => { s.position.set(mid, A.G - FOE_H - 34); s.alpha = clamp(t / .1) * (1 - smooth((t - 1.1) / .3)); return t < 1.4; });
+        A.paint(.8, 'back', (g, q) => { const al = 1 - smooth((q - .55) / .45); g.moveTo(F[0].x - 160, A.G - 1).lineTo(F[n - 1].x + 160, A.G - 1).moveTo(F[0].x - 160, A.G - H - 4).lineTo(F[n - 1].x + 160, A.G - H - 4).stroke({ color: 0xc05a4c, width: 2.4, alpha: al }); });
+        const g = new Graphics(); A.add(g, 'front', (_dt, t) => { g.clear(); const L = F.filter(f => f.alive && f.has('link')); if (!L.length && t > .2) return false; for (const f of L) { const b = 1 - smooth((t - .7) / .2), y = f.cy - 6; if (b > 0) frame(g, f.x - f.w - 12, f.y - f.h - 8, f.x + f.w + 12, f.y + 4, b); const s = 11 * (1 + .12 * Math.sin(t * 7)) * Math.min(1, f.left('link') * 3); g.poly([f.cx, y - s, f.cx + s, y, f.cx, y + s, f.cx - s, y]).fill(OR).poly([f.cx, y - s * .4, f.cx + s * .4, y, f.cx, y + s * .4, f.cx - s * .4, y]).fill(0xf3eadc); } for (let i = 1; i < L.length; i++) dashed(g, { x: L[i - 1].cx + 16, y: L[i - 1].cy - 6 }, { x: L[i].cx - 16, y: L[i].cy - 6 }, t * 46, OR, 3, .9); return; });
+        const s = txt(n > 1 ? `Componente · ${n} istanze` : 'Componente · 1 istanza', { font: UI, bold: true, size: 28, color: ORL, shadow: .8, anchor: [.5, 1] }); A.add(s, 'front', (_d, t) => { s.position.set(mid, A.G - H - 34); s.alpha = clamp(t / .1) * (1 - smooth((t - 1.1) / .3)); return t < 1.4; });
       }]],
     },
     {

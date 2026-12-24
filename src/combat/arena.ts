@@ -11,7 +11,7 @@ import { Fx, shapes } from '../fx/fx';
 import { P2, Ribbon, crescent, starburst } from '../fx/strokes';
 import { COL, GOTH, UI, txt } from '../ui/ui';
 import { piece } from '../characters/skills/art';
-import { FOE_H, FOE_W, Foe } from './foe';
+import type { Foe } from './foe';
 import type { Kit } from './kit';
 
 /**
@@ -61,7 +61,10 @@ export class Arena {
   }
   join(a: Actor, k: Kit, lvl: Level) { this.me = a; this.kit = k; this.lvl = lvl; this.hero.addChild(a.view); }
   addFoe(f: Foe) { this.foes.push(f); this.mid.addChild(f.view); return f; }
-  destroy() { this.things.forEach(t => t.c.destroy({ children: true })); this.things = []; this.fx.clear(); }
+  /** esce di scena: resta in memoria finché la scena è aperta, perché un'abilità potrebbe ancora averlo per mano */
+  remove(f: Foe) { const i = this.foes.indexOf(f); if (i >= 0) this.foes.splice(i, 1); f.view.removeFromParent(); this.off.push(f); }
+  private off: Foe[] = [];
+  destroy() { for (const f of this.off) f.view.destroy({ children: true }); this.off = []; this.things.forEach(t => t.c.destroy({ children: true })); this.things = []; this.fx.clear(); }
   /** via tutto quello che è in volo */
   clear() { for (const t of this.things) t.kill(); for (const s of this.shots) s.d.c.destroy({ children: true }); this.shots = []; this.things = this.things.filter(t => { t.c.destroy({ children: true }); return false; }); this.lure = null; this.held = this.stop = this.slowT = this.foeStop = 0; this.slowK = 1; this.dimTo = 0; this.dimT = 0; this.cam = null; this.fx.clear(); this.live2 = []; this.said = []; for (const n of this.nums.removeChildren()) n.destroy({ children: true }); }
 
@@ -91,10 +94,10 @@ export class Arena {
 
   // ================================================================= ricerca dei bersagli
   get live() { return this.foes.filter(f => f.alive); }
-  box(x0: number, x1: number, y0 = -9e3, y1 = 9e3) { const [a, b] = x0 < x1 ? [x0, x1] : [x1, x0]; return this.live.filter(f => f.x + FOE_W * .8 > a && f.x - FOE_W * .8 < b && f.y - FOE_H * f.scale < y1 && f.y > y0); }
-  circle(x: number, y: number, r: number) { return this.live.filter(f => { const dx = Math.max(0, Math.abs(f.x - x) - FOE_W * .7), dy = y < f.y - FOE_H ? f.y - FOE_H - y : y > f.y ? y - f.y : 0; return dx * dx + dy * dy < r * r; }); }
+  box(x0: number, x1: number, y0 = -9e3, y1 = 9e3) { const [a, b] = x0 < x1 ? [x0, x1] : [x1, x0]; return this.live.filter(f => f.x + f.w * .8 > a && f.x - f.w * .8 < b && f.y - f.h * f.scale < y1 && f.y > y0); }
+  circle(x: number, y: number, r: number) { return this.live.filter(f => { const dx = Math.max(0, Math.abs(f.x - x) - f.w * .7), dy = y < f.y - f.h ? f.y - f.h - y : y > f.y ? y - f.y : 0; return dx * dx + dy * dy < r * r; }); }
   /** dal più vicino al più lontano; dir = solo da quel lato */
-  near(x: number, range = 9e3, dir = 0) { return this.live.filter(f => Math.abs(f.x - x) < range && (!dir || (f.x - x) * dir > -20)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)); }
+  near(x: number, range = 9e3, dir = 0) { return this.live.filter(f => !f.small && Math.abs(f.x - x) < range && (!dir || (f.x - x) * dir > -20)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)); }
   /** quota del pavimento (o di un ripiano appena attraversato) sotto x */
   floor(x: number, y0: number, y1: number) { let g = this.G; for (const s of this.lvl?.solids ?? []) if (x > s.x0 && x < s.x1 && y0 <= s.y0 + 1 && y1 >= s.y0 - 1 && s.y0 < g) g = s.y0; return g; }
   /** verso chi guarda un bersaglio: chi l'ha ingannato, se c'è */
@@ -104,7 +107,7 @@ export class Arena {
   hit(f: Foe, b: Blow): number {
     if (!f.alive) return 0; const K = KIND[b.kind ?? 'punch'], dir = b.dir ?? (Math.sign(f.x - (b.x ?? this.me.x)) || this.me.facing), pow = b.raw ? 1 : this.kit.power(f, b), fr = f.frail(b), n = Math.max(1, Math.round(b.dmg * pow * fr)), crit = !!b.crit || this.kit.wasCrit, heavy = clamp(n / 42, .1, 1.2);
     this.kit.wasCrit = false; f.struck(n, dir, b); this.dealt += Math.min(n, 999); this.log.push({ t: this.t, n, f: f.n, i: this.kit.cast?.i ?? -1 });
-    const at = b.at ?? { x: f.cx - dir * 22, y: f.cy + this.rnd(-14, 14) }; if (!b.hush) this.number(n, f.x, f.y - FOE_H * f.scale - 24, crit, K.b, '', [-.5, .55, 0, -1, 1][f.shownN++ % 5]);
+    const at = b.at ?? { x: f.cx - dir * 22, y: f.cy + this.rnd(-14, 14) }; if (!b.hush) this.number(n, f.x, f.y - f.h * f.scale - 24, crit, K.b, '', [-.5, .55, 0, -1, 1][f.shownN++ % 5]);
     if (!b.quiet) { this.impact(at.x, at.y, b.kind ?? 'punch', heavy * (crit ? 1.35 : 1), dir); this.freeze(b.stop ?? clamp(.012 + n * .0032, .02, .16)); this.sfx(K.sfx, .55 + heavy * .5, 1.12 - heavy * .24, f.x); if (n >= 18) this.shake(clamp(n / 90, .16, .55)); }
     if (!b.raw) this.kit.landed(f, n, b); return n;
   }
@@ -126,10 +129,20 @@ export class Arena {
   private said: { x: number; y: number; t: number; w: number; h: number; T: number }[] = [];
   private live2: { c: Container; up: (dt: number) => boolean }[] = [];
 
-  /** colpisce chi si comanda, se non è protetto */
-  hurt(dmg: number, x: number, s?: Shot) {
-    const v = this.kit.guard(dmg, x, s); if (v <= 0) return false; this.kit.hp = Math.max(0, this.kit.hp - v); const d = Math.sign(this.me.x - x) || 1; if (!this.me.doing) this.me.vx += d * 190; this.me.kick(-1.6); this.kit.flash = 1; this.number(v, this.me.x, this.me.y - 236, false, 0xd0705c, '-'); this.sfx('thud', .5, 1.3); this.shake(.2); if (this.kit.hp <= 0) this.kit.tired(); return true;
+  /** secondi di tregua dopo un colpo subìto (0 = nessuna, come in sala formazione) e quanti ne restano */
+  grace = 0; graceT = 0; /** chi se l'è cavata: conta i colpi presi e quelli schivati per il riepilogo */ taken = 0; dodged = 0;
+  /** colpisce chi si comanda, se non è protetto. Durante lo scatto non lo prende nessuno */
+  hurt(dmg: number, x: number, s?: Shot, o: { kx?: number; ky?: number } = {}) {
+    const m = this.me, k = this.kit; if (k.hp <= 0 || this.graceT > 0) return false; if (m.dashing) { if (this.t - this.slipT > .4) this.dodged++; this.slipT = this.t; return false; }
+    const v = k.guard(dmg, x, s); if (v <= 0) return false; k.hp = Math.max(0, k.hp - v); const d = Math.sign(m.x - x) || 1; if (!m.doing) { m.vx += d * (o.kx ?? 190); if (o.ky) { m.vy = -o.ky; m.grounded = false; } } m.kick(-1.6); m.flinch(d, clamp(v / 14, .5, 1.2)); k.flash = 1; this.taken++; this.graceT = this.grace; this.number(v, m.x, m.y - 236, false, 0xd0705c, '-'); this.sfx('thud', .5, 1.3); this.shake(clamp(v / 50, .2, .45)); if (this.grace) this.freeze(.05); if (k.hp <= 0) k.tired(); return true;
   }
+  private slipT = -9;
+  /** un morso, una testata, un'onda a terra: prende chi si comanda se sta nel riquadro */
+  bite(x0: number, x1: number, y0: number, y1: number, dmg: number, from: number, o: { kx?: number; ky?: number } = {}) { const m = this.me, [a, b] = x0 < x1 ? [x0, x1] : [x1, x0]; return m.x + 26 > a && m.x - 26 < b && m.y - 186 < y1 && m.y > y0 && this.hurt(dmg, from, undefined, o); }
+  /** quanti possono attaccare insieme, e quanto passa almeno fra un attacco e l'altro: si resta in tanti, ma uno per volta */
+  turns = 2; pause = .45; private lastAtk = -9;
+  /** chiede il permesso di attaccare */
+  may(f: Foe) { if (!this.foesFight || this.kit.hp <= 0 || this.t - this.lastAtk < this.pause || this.foes.filter(o => o !== f && o.striking).length >= this.turns) return false; this.lastAtk = this.t; return true; }
 
   // ================================================================= proiettili
   shoot(d: ShotDef) { const s = new Shot(d); this.shots.push(s); this.front.addChild(d.c); return s; }
@@ -145,7 +158,7 @@ export class Arena {
     for (const s of this.shots) {
       const d = s.d; s.t += dt; s.vy += (d.g ?? 0) * dt; s.x += s.vx * dt; s.y += s.vy * dt; d.up?.(s, dt); if (s.dead) continue; if (s.t > (d.life ?? 3)) { s.dead = true; d.end?.(s); continue; }
       if (!d.free) { const fl = this.floor(s.x, s.y - s.vy * dt, s.y + d.r), [l, r] = this.bounds, max = d.bounce ?? 0; let b = false; if (s.y + d.r > fl && s.vy > 0) { s.y = fl - d.r; s.vy *= -.82; b = true; } if (s.x < l + d.r && s.vx < 0 || s.x > r - d.r && s.vx > 0) { s.vx *= -1; b = true; } if (b) { if (s.bounces++ >= max) { s.dead = true; d.end?.(s); this.fx.dust(s.x, s.y + d.r, 0, 2, .5); continue; } this.sfx('tock', .5, 1, s.x); this.fx.dust(s.x, s.y + d.r, 0, 2, .5); } }
-      if (s.mine || d.wild) for (const f of this.live) if (f !== d.from || s.mine) { if (s.seen.has(f) || Math.abs(f.x - s.x) > FOE_W + d.r || s.y - d.r > f.y || s.y + d.r < f.y - FOE_H * f.scale) continue; s.seen.add(f); if (d.hit?.(s, f) === false) continue; if (s.dmg > 0) this.hit(f, { dmg: s.dmg, dir: Math.sign(s.vx) || 1, at: { x: s.x, y: s.y }, ...d.blow }); if (!d.pierce) { s.dead = true; d.end?.(s); break; } }
+      if (s.mine || d.wild) for (const f of this.live) if (f !== d.from || s.mine) { if (s.seen.has(f) || Math.abs(f.x - s.x) > f.w + d.r || s.y - d.r > f.y || s.y + d.r < f.y - f.h * f.scale) continue; s.seen.add(f); if (d.hit?.(s, f) === false) continue; if (s.dmg > 0) this.hit(f, { dmg: s.dmg, dir: Math.sign(s.vx) || 1, at: { x: s.x, y: s.y }, ...d.blow }); if (!d.pierce) { s.dead = true; d.end?.(s); break; } }
       if (s.dead || s.mine) continue; const L = this.lure; if (L && Math.abs(L.x - s.x) < 40 + d.r && s.y > L.y - 220 && s.y < L.y + 10 && s.t > .15) { L.hurt(s); this.popShot(s); continue; }
       const m = this.me; if (Math.abs(m.x - s.x) < 34 + d.r && s.y > m.y - 214 && s.y < m.y + 6) { if (this.hurt(s.dmg, s.x - s.vx, s)) this.popShot(s); else if (!s.mine && this.kit.eats) this.popShot(s); }
     }
@@ -153,7 +166,7 @@ export class Arena {
   }
 
   // ================================================================= passo fisso e fotogramma
-  step(dt: number) { this.t += dt; if (this.foeStop > 0) this.foeStop -= dt; else for (const f of this.foes) f.step(dt); if (this.foeStop <= 0) this.stepShots(dt); }
+  step(dt: number) { this.t += dt; this.graceT -= dt; if (this.foeStop > 0) this.foeStop -= dt; else for (const f of [...this.foes]) f.step(dt); if (this.foeStop <= 0) this.stepShots(dt); }
   /** real = secondi veri, dt = secondi di gioco */
   animate(real: number, dt: number) {
     const frozen = this.frozen; for (const f of this.foes) f.draw(frozen ? 0 : this.foeStop > 0 ? 0 : dt, frozen); for (const s of this.shots) { s.d.c.position.set(s.x, s.y); if (s.d.spin) s.d.c.rotation += s.d.spin * dt; }

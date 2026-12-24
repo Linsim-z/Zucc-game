@@ -3,7 +3,7 @@ import { Actor, Cmd, Level, NO_CMD, Solid } from '../characters/actor';
 import { loadArt } from '../characters/skills/art';
 import { KITS, needs } from '../characters/skills';
 import { Arena } from '../combat/arena';
-import { Foe } from '../combat/foe';
+import { Dummy } from '../combat/dummy';
 import { Kit } from '../combat/kit';
 import { Scene, VH, game } from '../engine/app';
 import { characterTexture } from '../engine/assets';
@@ -33,7 +33,7 @@ class Gym implements Scene {
   constructor(private o: GymOpts, tex: Texture, props: Props) {
     const A = this.A = new Arena(G, [EDGE[0], EDGE[1]]); this.me = new Actor(o.id, tex, A.fx); this.k = new Kit(this.me, A, KITS[o.id]);
     const top = (s: { x0: number; x1: number; y0: number }): Solid => ({ ...s, y1: s.y0 + 24, oneWay: true }); this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: WIDTH + 500, y0: G, y1: G + 300 }, ...LAY.solids.map(top)] };
-    A.join(this.me, this.k, this.lvl); LAY.foes.forEach((x, i) => A.addFoe(new Foe(A, x, i === 1 ? 'fight' : 'still', i + 1))); this.me.setPos(900, G); this.me.onEvent = (e, p) => { const w = this.me.mv.par.weight; if (e === 'step') game.audio.play('step', .55 + w * .6, 0, 1 - w * .3); else if (e === 'land') { this.room.d.gust(this.me.x, 26 * p); game.audio.play('land', .35 + p * .6, 0, 1.15 - w * .45); } else game.audio.play(e as 'jump', .8, 0); };
+    A.join(this.me, this.k, this.lvl); LAY.foes.forEach((x, i) => A.addFoe(new Dummy(A, x, i === 1 ? 'fight' : 'still', i + 1))); this.me.setPos(900, G); this.me.onEvent = (e, p) => { const w = this.me.mv.par.weight; if (e === 'step') game.audio.play('step', .55 + w * .6, 0, 1 - w * .3); else if (e === 'land') { this.room.d.gust(this.me.x, 26 * p); game.audio.play('land', .35 + p * .6, 0, 1.15 - w * .45); } else game.audio.play(e as 'jump', .8, 0); };
     this.room = new Room(this.cam, props, this.k, !visited); this.room.d.plane(1).addChild(A.world); this.door.position.set(LAY.door.x, G - 500); this.door.eventMode = 'static'; this.door.cursor = 'pointer'; this.door.on('pointertap', () => this.leave()); this.cam.addChild(this.door); this.root.addChild(this.cam, A.over, this.hud); this.dials = new Dials(this.k);
     const quit = (f: (id: string) => void) => () => { this.pause.toggle(false); this.live = false; f(o.id); }, voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Registro delle Presenze', act: () => { this.pause.toggle(false); this.shelf.open(); } }, { label: () => 'Cambia personaggio', act: quit(o.onSwitch) }, { label: () => "Torna nell'atrio", act: quit(o.onHub) }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
     this.note.eventMode = 'static'; this.note.cursor = 'pointer'; this.note.on('pointertap', () => this.hurry()); this.hud.addChild(this.menu.c, this.dials.c, this.note, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();

@@ -80,6 +80,8 @@ export class Actor {
   get flairing() { return this.flairLeft > 0; }
   /** contraccolpo: il corpo si schiaccia e si allunga come una molla */
   kick(v: number) { this.squash.kick(v); }
+  /** ha preso un colpo: d = da che parte lo spinge, k = quanto forte */
+  flinch(d: number, k = 1) { this.ouch = k; this.ouchD = d * this.facing; } private ouch = 0; private ouchS = 0; private ouchD = -1;
   /** le ricariche di aria (scatto e secondo salto) tornano disponibili */
   refresh() { this.airDash = this.airJump = true; }
   get dashing() { return this.dashLeft > 0; }
@@ -201,6 +203,7 @@ export class Actor {
     if (this.state === 'run' && c.v > .5) { const a = Math.floor(this.lastPh * 2), b = Math.floor(c.ph * 2); if (a !== b) { this.onEvent('step', c.v); if (M.gait.lift > 0 && this.fx) this.fx.dust(this.x - this.facing * 12, this.y, -this.facing * .6, 2, .55 + P.weight * .35); } } this.lastPh = c.ph;
 
     const p = this.pose; copyPose(p, r.rest); if (this.state === 'cast') D?.clip(p, c); else M[this.state](p, c); this.tweak?.(p, c, !!D);
+    if (this.ouch > 0 || this.ouchS > .01) { this.ouch = Math.max(0, this.ouch - dt * 5); this.ouchS = damp(this.ouchS, this.ouch, 45, dt); const o = this.ouchS, b = this.ouchD; p.tor += 17 * b * o; p.hip += 7 * b * o; p.head += 13 * b * o; p.hx += 5 * b * o; p.y += 5 * o; p.ab += 13 * o; p.aN0 -= 18 * b * o; p.aF0 -= 18 * b * o; }
     // inerzia: il busto anticipa le partenze e "arriva dopo" nelle frenate
     const ax = dt > 0 ? (this.vx - this.lvx) / dt * r.facing : 0; this.lvx = this.vx;
     const ln = this.lean.step(this.state === 'dash' || this.state === 'djump' || D ? 0 : clamp(ax / 5200, -1, 1) * 8, dt); p.tor += ln; p.hip += ln * .3; p.head -= ln * .25;
