@@ -3,6 +3,7 @@ import { Actor, Cmd, Level, NO_CMD } from '../characters/actor';
 import { loadArt } from '../characters/skills/art';
 import { KITS, needs } from '../characters/skills';
 import { Arena } from '../combat/arena';
+import type { Foe } from '../combat/foe';
 import { Kit, Skill } from '../combat/kit';
 import { Scene, VH, game } from '../engine/app';
 import { characterTexture } from '../engine/assets';
@@ -62,7 +63,7 @@ class Floor1 implements Scene {
   /** per il cartellino di fine piano */ private clock = 0; private home = 0; private shelved = 0; private counted = new Set<unknown>(); /** com'erano i conti entrando nella stanza: chi riprova riparte da qui */ private tab = [0, 0]; private breaks = 0; private coffee = false; private seen: Record<string, number> = {}; private last = -1;
 
   constructor(private o: FloorOpts, tex: Texture, props: Props) {
-    const d = this.d = openspace(props), mid = this.mid = d.plane(1), A = this.A = new Arena(G, [...EDGE]); A.grace = GRACE; A.defeat = () => this.lose(); this.life = new Life(d, A.fx, mid);
+    const d = this.d = openspace(props), mid = this.mid = d.plane(1), A = this.A = new Arena(G, [...EDGE]); A.grace = GRACE; A.defeat = () => this.lose(); A.onLeave = f => this.count(f); this.life = new Life(d, A.fx, mid);
     this.me = new Actor(o.id, tex, A.fx); this.k = new Kit(this.me, A, KITS[o.id]);
     this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: WIDTH + 500, y0: G, y1: G + 300 }, ...LAY.desks.map(([x]) => shelfTop(x, 176, G - STEPS.desk)), ...LAY.cabs.map(([x]) => shelfTop(x, 150, G - STEPS.cabs)), ...LAY.racks.map(x => shelfTop(x, 160, G - STEPS.rack))] }; A.join(this.me, this.k, this.lvl);
     // ascensori: da uno si arriva, dall'altro si riparte
@@ -118,7 +119,8 @@ class Floor1 implements Scene {
       if (o.t > .6 && this.free && this.k.hp < 100 && Math.abs(this.me.x - o.x) < 52 && this.me.y > G - 90) { this.k.heal(CUP); this.A.sfx('coffee', .5, 1.4, o.x); this.A.fx.sparks(o.x, G - 30, 7, 0xffd9a0, .5); o.c.destroy({ children: true }); this.cups.splice(this.cups.indexOf(o), 1); } }
   }
   /** conta chi è andato a casa e che cosa è tornato al suo posto */
-  private tally() { for (const f of this.A.foes) if (f.ko > 0 && !this.counted.has(f)) { this.counted.add(f); if (f.person) this.home++; else this.shelved++; } }
+  private count(f: Foe) { if (f.ko > 0 && !this.counted.has(f)) { this.counted.add(f); if (f.person) this.home++; else this.shelved++; } }
+  private tally() { for (const f of this.A.foes) this.count(f); }
 
   // ------------------------------------------------------------------ Pazienza finita
   private async lose() {

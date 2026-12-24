@@ -127,10 +127,10 @@ async function lift() {
     await tap('pause'); await run(.3); const x = s.info.x; g.input.simulate('right', true); await run(.4); g.input.simulate('right', false); out.pausa = s.info.x === x && !s.info.free; for (let i = 0; i < 3; i++) await tap('down'); await tap('ok'); out.torna = await wait(() => g.scene?.name === 'hub') && await wait(() => g.scene.info?.free); return out; });
   check(!errors.length && r.vicino === 'ascensore' && r.sale > .5 && r.arriva && r.fuori && r.chi === 'linsim', "ascensore: dall'atrio si arriva al Piano 1 con lo stesso personaggio", JSON.stringify({ errors, ...r })); check(r.pausa && r.torna, 'Piano 1: dalla pausa si torna in atrio', JSON.stringify(r)); await page.close();
 }
-/** il piano intero, giocato dall'ascensore all'ascensore. `weak` abbassa la vita di chi c'è: qui si prova la strada, non la difficoltà (per quella: npm run balance -- piano) */
+/** il piano intero, giocato dall'ascensore all'ascensore: alla fine sono andati a casa in 12 e sono tornate a posto 19 cose (nove foglietti compresi), come dice floor1.layout.json. `weak` abbassa la vita di chi c'è: qui si prova la strada, non la difficoltà (per quella: npm run balance -- piano) */
 async function floor(id) {
   const { page, errors } = await open('scene=piano1&id=' + id); const r = await page.evaluate(play, { weak: 14, dodge: .75, lost: .05, haste: .2, sec: 260 }); const n = Object.keys(r.rooms).length;
-  check(!errors.length && r.slip && r.stuck === null && n === 5 && r.info.home === 12 && r.info.shelved >= 14, `${id}: attraversa le cinque stanze del Piano 1 e timbra l'uscita (${Math.floor(r.clock / 60)}:${String(Math.floor(r.clock % 60)).padStart(2, '0')})`, JSON.stringify({ errors, ...r, info: { ...r.info, foes: r.info.foes.length } })); await page.close();
+  check(!errors.length && r.slip && r.stuck === null && n === 5 && r.info.home === 12 && r.info.shelved === 19, `${id}: attraversa le cinque stanze del Piano 1 e timbra l'uscita (${Math.floor(r.clock / 60)}:${String(Math.floor(r.clock % 60)).padStart(2, '0')})`, JSON.stringify({ errors, ...r, info: { ...r.info, foes: r.info.foes.length } })); await page.close();
 }
 /** una stanza: i cancelli scendono, le ondate arrivano, chi perde riprova da lì con i conti giusti, chi vince trova una tazza calda */
 async function rooms() {

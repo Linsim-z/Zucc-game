@@ -62,7 +62,8 @@ export class Arena {
   join(a: Actor, k: Kit, lvl: Level) { this.me = a; this.kit = k; this.lvl = lvl; this.hero.addChild(a.view); }
   addFoe(f: Foe) { this.foes.push(f); this.mid.addChild(f.view); return f; }
   /** esce di scena: resta in memoria finché la scena è aperta, perché un'abilità potrebbe ancora averlo per mano */
-  remove(f: Foe) { const i = this.foes.indexOf(f); if (i >= 0) this.foes.splice(i, 1); f.view.removeFromParent(); this.off.push(f); }
+  remove(f: Foe) { const i = this.foes.indexOf(f); if (i >= 0) this.foes.splice(i, 1); f.view.removeFromParent(); this.off.push(f); this.onLeave(f); }
+  /** qualcuno è appena uscito di scena (serve ai conti del cartellino) */ onLeave: (f: Foe) => void = () => {};
   private off: Foe[] = [];
   destroy() { for (const f of this.off) f.view.destroy({ children: true }); this.off = []; this.things.forEach(t => t.c.destroy({ children: true })); this.things = []; this.fx.clear(); }
   /** da chiamare quando si ripulisce tutto: chi tiene qualcosa fuori da `add` lo toglie qui */ readonly tidy = new Set<() => void>();
