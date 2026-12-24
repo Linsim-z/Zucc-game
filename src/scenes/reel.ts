@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Texture } from 'pixi.js';
 import { Actor, Cmd, Level, NO_CMD } from '../characters/actor';
 import { KITS, needs } from '../characters/skills';
 import { loadArt } from '../characters/skills/art';
@@ -6,9 +6,11 @@ import { Arena } from '../combat/arena';
 import { Foe } from '../combat/foe';
 import { Kit } from '../combat/kit';
 import { VH, game } from '../engine/app';
-import { characterTexture, loadTexture } from '../engine/assets';
+import { characterTexture } from '../engine/assets';
 import { clamp, damp } from '../engine/math';
+import { HORIZON, Props } from '../fx/diorama';
 import LAY from './gym.layout.json';
+import { Room, loadRoom } from './gym.room';
 
 /**
  * PROVINO: un personaggio recita le sue abilità da solo, su due bersagli. Lo usa il monitor del menu di selezione.
@@ -38,15 +40,15 @@ const G = LAY.ground, STEP = 1 / 120, EDGE = [420, 2700] as const, FOES = LAY.fo
 export const kitOf = (id: string) => KITS[id];
 
 export async function makeReel(id: string): Promise<Reel> {
-  const [tex, room] = await Promise.all([characterTexture(id), loadTexture('./assets/select/cam-gym.webp'), loadArt('foe'), loadArt(id), ...needs(id).map(n => characterTexture(n))]); return new Reel(id, tex, room);
+  const [tex, props] = await Promise.all([characterTexture(id), loadRoom(), loadArt('foe'), loadArt(id), ...needs(id).map(n => characterTexture(n))]); return new Reel(id, tex, props);
 }
 
 export class Reel {
   /** schermo in miniatura: dentro ha le stesse misure del gioco (larghezza game.W, altezza 1080) */
-  readonly c = new Container(); private cam = new Container(); private icon = new Graphics(); readonly A: Arena; readonly me: Actor; readonly k: Kit; private lvl: Level; private i = 0; private t = 0; private n = 0; private shot = false; private acc = 0; private x = 0; private z = 1;
-  constructor(readonly id: string, tex: Texture, room: Texture) {
+  readonly c = new Container(); private cam = new Container(); private icon = new Graphics(); readonly A: Arena; readonly me: Actor; readonly k: Kit; private lvl: Level; private room: Room; private i = 0; private t = 0; private n = 0; private shot = false; private acc = 0; private x = 0; private z = 1;
+  constructor(readonly id: string, tex: Texture, props: Props) {
     const A = this.A = new Arena(G, [EDGE[0], EDGE[1]]); A.vol = 0; A.foesFight = false; this.me = new Actor(id, tex, A.fx); this.me.autoFlair = false; this.k = new Kit(this.me, A, KITS[id]); this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: 4000, y0: G, y1: G + 300 }] };
-    A.join(this.me, this.k, this.lvl); FOES.forEach((x, i) => A.addFoe(new Foe(A, x, 'still', i + 1))); const bg = new Sprite(room); bg.scale.set(LAY.width / room.width); this.icon.position.set(1560, 492); this.icon.scale.set(1.35); this.cam.addChild(bg, this.icon, A.world); this.c.addChild(this.cam, A.over);
+    A.join(this.me, this.k, this.lvl); FOES.forEach((x, i) => A.addFoe(new Foe(A, x, 'still', i + 1))); this.room = new Room(this.cam, props, null); this.room.d.plane(1).addChild(A.world); this.icon.position.set(0, 140); this.icon.scale.set(1.35); this.room.board.addChild(this.icon); this.c.addChild(this.cam, A.over);
   }
   get skill() { return this.k.def.skills[this.i]; }
   /** a che punto è la scena, 0..1 */
@@ -66,7 +68,7 @@ export class Reel {
     const v = s.walk && this.t > s.walk[0] && this.t < s.walk[1] ? s.walk[2] : 0; this.sim(dt, v ? { ...NO_CMD, x: v } : NO_CMD);
     // le super si vedono a schermo intero, le abilità da vicino
     const W = game.W, wide = this.i === 3, q = wide ? Math.max(w / W, h / VH) : .5, c = A.cam; this.c.scale.set(q); this.c.position.set((w - W * q) / 2, wide ? (h - VH * q) / 2 : h - (G + 66) * q);
-    this.z = damp(this.z, c ? c.z : 1, 6, dt); const z = this.z; this.x = damp(this.x, c && c.x !== null ? c.x - W / z / 2 : this.aim() + (W - W / z) / 2, 6, dt); this.cam.scale.set(z); this.cam.position.set(-this.x * z, VH * (1 - z)); A.view = { x: this.x, y: -this.cam.y / z, w: W / z, h: VH / z };
+    this.z = damp(this.z, c ? c.z : 1, 6, dt); const z = this.z; this.x = damp(this.x, c && c.x !== null ? c.x - W / z / 2 : this.aim() + (W - W / z) / 2, 6, dt); const top = VH * (1 - z); A.view = { x: this.x, y: -top / z, w: W / z, h: VH / z }; this.room.update(dt, this.x + W / z / 2, (top - HORIZON * (1 - z)) / z, W, z, null);
   }
-  destroy() { this.k.stop(true); this.A.destroy(); this.me.destroy(); this.c.destroy({ children: true }); }
+  destroy() { this.k.stop(true); this.A.destroy(); this.me.destroy(); this.room.destroy(); this.c.destroy({ children: true }); }
 }

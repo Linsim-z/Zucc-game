@@ -4,9 +4,10 @@ import { Scene, VH, game } from '../engine/app';
 import { characterTexture } from '../engine/assets';
 import type { Btn } from '../engine/input';
 import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
-import { Flames, Motes, Storm, cone, halo } from '../fx/ambient';
-import { Diorama, Props, floorY } from '../fx/diorama';
+import { Flames, Motes, Storm, halo } from '../fx/ambient';
+import { Diorama, Props } from '../fx/diorama';
 import { Fx, shapes } from '../fx/fx';
+import { Lamps } from '../fx/lamps';
 import { Pause, PauseHint, Voice } from '../ui/pause';
 import { PostIt, Todo } from '../ui/postit';
 import { Sign } from '../ui/sign';
@@ -15,7 +16,7 @@ import { COL, tip } from '../ui/ui';
 import GEN from './hub.generated.json';
 import LAY from './hub.layout.json';
 import { Life } from './hub.life';
-import { BEHIND, FAR, FRONT, GLOWS, LAMPS, NEAR, SHADES, STAGE, WALL } from './hub.set';
+import { LAMPS, atrium } from './hub.set';
 import { T } from './hub.text';
 
 /**
@@ -35,17 +36,16 @@ try { for (const k of (localStorage.getItem('up.todo') ?? '').split(',')) if (k)
 
 class Hub implements Scene {
   readonly name = 'hub'; readonly root = new Container(); private cam = new Container(); private tags = new Container(); private hud = new Container(); private d: Diorama; private mid: Container; private life: Life;
-  private storm = new Storm(); private motes = new Motes(1920, 900, 60); private flames: Flames[] = []; private fx = new Fx(); private lights: { c: Container; s: Sprite; k: Sprite; p: Sprite; w: Sprite; x: number; len: number; a: number; r: number; v: number; seed: number; bad: boolean }[] = []; private leds = new Graphics(); private ledT = 0; private prayer = 0;
+  private storm = new Storm(); private motes = new Motes(1920, 900, 60); private flames: Flames[] = []; private fx = new Fx(); private lamps: Lamps; private leds = new Graphics(); private ledT = 0; private prayer = 0;
   private elev = new Container(); private doorL: Sprite; private doorR: Sprite; private needle = new Graphics(); private floorQ = 0; private doorQ = 0; private elevGlow: Sprite; private elevShake = 0;
   private npc = new Container(); private head = new Container(); private face = new Graphics(); private mood: 'saver' | 'calm' | 'talk' | 'grump' = 'saver'; private awake = 0; private blink = 2; private bx = 0; private by = -70; private bvx = 26; private bvy = 19; private grumpT = 0;
   readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private sign = new Sign(T.ascensore.titolo, T.ascensore.righe); private todo: PostIt; private pause: Pause; private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
   private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: ((dt: number) => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private focus: number | null = null; private inside = false; private tint = [1, 1, 1];
 
   constructor(private o: HubOpts, props: Props, face: Texture) {
-    // i fogli, dal fondo al primo piano; fra uno e l'altro c'è aria, sempre più chiara verso il fondo
-    const d = this.d = new Diorama(props).put(FAR).put(WALL).put(BEHIND).put(STAGE).put(NEAR).put(FRONT).ground('floor', 'under', floorY(.8)), mid = this.mid = d.plane(1); this.air();
+    const d = this.d = atrium(props), mid = this.mid = d.plane(1);
     this.cam.addChild(d.back, d.near, this.motes.c, d.front, this.tags); this.root.addChild(this.cam, this.veil, this.hud);
-    LAMPS.forEach(([x, y], i) => this.hang(x, y, i));
+    this.lamps = new Lamps(d, LAMPS, G, 5);
     const fire = (pts: number[][], x: number, y: number, k: number) => { const f = new Flames(pts.map(([a, b]) => [x + a, y + b]), k); mid.addChild(f.c); this.flames.push(f); }; fire(GEN.candles, SRV, G, 1); fire(GEN.chandelier, SRV, 330, .9); this.leds.position.set(SRV, G); mid.addChild(this.leds, halo(X.coffee.x - 14, G - 230, 150, 0xe8a052, .3), halo(SRV, G - 40, 260, 0xf0a452, .2, .5));
     // ascensore
     const at = (n: string, x: number, y: number) => props.sprite(n, x, y); this.elevGlow = halo(ELX, EY - 190, 330, 0xffcf8a, .16); this.doorL = at('elevDoor', ELX, EY); this.doorR = at('elevDoor', ELX, EY); this.doorR.scale.x *= -1; const mask = new Graphics().poly(GEN.arch.map((v, i) => v + (i % 2 ? EY : ELX))).fill(0xffffff), doors = new Container(); doors.addChild(this.doorL, this.doorR); doors.mask = mask;
@@ -65,19 +65,6 @@ class Hub implements Scene {
     const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ cammina: ['left', 'right'], salta: ['jump'], doppio: ['jump', 'jump'], scatta: ['dash'], scendi: ['down', 'jump'], parla: ['use'], formazione: ['use'], ascensore: ['use'] } as Record<string, Btn[]>)[id] }));
     this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done); const voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Cambia personaggio', act: () => { this.pause.toggle(false); this.live = false; this.o.onSwitch(this.o.id); } }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
     this.veil.tint = 0x0d0c0f; this.veil.alpha = 0; this.hud.addChild(this.card.c, this.todo.c, this.menu.c, this.sign.c, this.talk.c, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
-  }
-  /** aria fra i fogli: chiara e fredda in fondo, quasi niente da vicino. È lei che stacca un piano dall'altro */
-  private air() {
-    const d = this.d; d.veil(.15, 60, 1020, 0xa4a9bd, [[0, .06], [.75, .36], [1, .36]]); d.mist(.2, 420, 460, 0xc3c8d8, .34, 5); d.veil(.35, 60, 1020, 0xa4a9bd, [[0, .04], [.8, .3], [1, .3]]); d.mist(.36, 520, 380, 0xc9cbd6, .3, -8);
-    d.veil(.45, 160, 920, 0x9a9fb4, [[0, 0], [.75, .22], [1, .22]]); d.veil(.65, 380, 480, 0x8f93a8, [[0, 0], [1, .5]]); d.mist(.66, 560, 300, 0xb9bccb, .34, 11); d.mist(.975, 640, 260, 0xb7b3c4, .2, -14); d.mist(1.2, 800, 190, 0x9b97a8, .12, 20);
-    // la luce: in alto si perde nel buio, in basso ogni zona ha la sua
-    d.veil(.861, -330, 700, 0x0b0a10, [[0, .96], [.45, .86], [.7, .42], [1, 0]]); const mix = d.plane(.862, .9), put = (s: Sprite, x: number, r: number) => { mix.addChild(s); d.watch(s, x, .9, r * 1.1); };
-    for (const [x, y, r, a, k] of SHADES) { const s = halo(x * .9, y, r, 0x0b0a10, a, k); s.blendMode = 'normal'; put(s, x, r * k); } for (const [x, y, r, c, a, k] of GLOWS) put(halo(x * .9, y, r, c, a, k), x, r);
-  }
-  /** lampada appesa: il filo sale oltre il soffitto, la luce dondola con lei */
-  private hang(x: number, y: number, i: number) {
-    const c = new Container(), len = 900 + y, k = cone(0, len + 2, 520, G - y + 6, 0xf6cf92, .34), s = halo(0, len + 4, 128, 0xffdc9c, .85), p = halo(x, G + 10, 290, 0xf6d69c, .34, .15), w = halo(x * .8, 544 + (y + 50 - 544) * .8, 360, 0xf0c081, .3); c.position.set(x, -900);
-    c.addChild(new Graphics().rect(-1.4, 0, 2.8, len - 100).fill(0x141116).rect(.4, 0, .9, len - 100).fill({ color: 0x9a8d92, alpha: .5 }), this.d.props.sprite('lamp', 0, len - 108), k, s); this.d.plane(.8005, .8).addChild(w); this.mid.addChild(p, c); this.lights.push({ c, s, k, p, w, x, len, a: 1, r: 0, v: 0, seed: i * 7.3, bad: i === 5 });
   }
   private spot(id: Spot['id'], x: number, r: number, y: number, use: () => void) { const c = new Container(), key = new Container(); c.position.set(x, y); c.addChild(key); c.visible = false; c.eventMode = 'static'; c.cursor = 'pointer'; const s: Spot = { id, x, r, y, use, pop: 0, c, key }; c.on('pointertap', () => { if (this.near === s && this.free) s.use(); }); this.spots.push(s); }
   destroy() { game.audio.setRoom('menu'); this.fx.clear(); this.me.destroy(); this.root.destroy({ children: true }); }
@@ -135,18 +122,14 @@ class Hub implements Scene {
     this.world(dt, t); this.lightMe(dt); this.portineria(dt, t); this.prompts(dt); this.card.update(dt); this.sign.update(dt); if (this.live) this.todo.update(dt);
   }
   private world(dt: number, t: number) {
-    this.storm.update(dt); this.flames.forEach(f => f.update(dt)); this.motes.update(dt, this.x); const m = this.me; this.life.update(dt, { C: this.x + this.W / 2, W: this.W, me: { x: m.x, y: m.y, vx: m.vx, ground: m.grounded }, bolt: this.storm.v });
-    for (const l of this.lights) {
-      const n = l.bad ? (noise1(t * 9, 3) > .1 && noise1(t * 1.3, 5) > -.35 ? 1 : .12) : .94 + .06 * noise1(t * 3, l.seed); l.a = damp(l.a, n, 30, dt); l.s.alpha = .85 * l.a; l.k.alpha = .34 * l.a; l.p.alpha = .34 * l.a; l.w.alpha = .3 * l.a;
-      if (m.y < 660 && Math.abs(m.x - l.x) < 90) l.v += m.vx * dt * .0004; l.v += (-7 * l.r - .55 * l.v) * dt; l.r += l.v * dt; l.c.rotation = l.r + .004 * noise1(t * .5, l.seed); l.p.x = l.x - Math.sin(l.c.rotation) * (l.len + 300);
-    }
+    this.storm.update(dt); this.flames.forEach(f => f.update(dt)); this.motes.update(dt, this.x); const m = this.me; this.lamps.update(dt, m); this.life.update(dt, { C: this.x + this.W / 2, W: this.W, me: { x: m.x, y: m.y, vx: m.vx, ground: m.grounded }, bolt: this.storm.v });
     this.ledT -= dt; this.prayer = Math.max(0, this.prayer - dt); if (this.ledT <= 0) { this.ledT = this.prayer > 0 ? .05 : .13; this.leds.clear(); GEN.leds.forEach(([x, y], i) => { const w = this.prayer > 0, on = w ? Math.sin(t * 9 - x * .03 - y * .02) > 0 : Math.random() < .72; if (on) this.leds.rect(x, y, 5, 4).fill(w ? 0xffc46b : i % 9 === 0 ? 0xf39a3c : i % 5 === 0 ? 0x7fc9c8 : 0xc6d58e); }); }
     this.steamT -= dt; if (this.steamT <= 0) { this.steamT = .34; this.fx.emit({ tex: shapes().puff[Math.floor(Math.random() * 3)], x: X.coffee.x - 14 + Math.random() * 8 - 4, y: G - 104, vx: Math.random() * 10 - 5, vy: -34, drag: .4, life: 1.5, r: Math.random() * 6, vr: .5, s0: .07, s1: .26, a0: .3, a1: 0, hold: .1, tint: 0xe6d6c4, back: true }); }
     this.paperT -= dt; if (this.paperT <= 0) { this.paperT = 5 + Math.random() * 6; this.life.leaflet(3150 + Math.random() * 1200, 60 + Math.random() * 120); }
     const s = this.elevShake; this.elev.x = s * noise1(t * 22, 1) * 2.2; if (this.inside) this.me.view.x += this.elev.x; this.doorL.x = ELX - 121 * this.doorQ; this.doorR.x = ELX + 121 * this.doorQ; this.elevGlow.alpha = .14 + .1 * this.doorQ + .02 * noise1(t * 2, 9); this.needle.rotation = -Math.PI / 2 + (lerp(0, 1, this.floorQ) + .5) / 9 * Math.PI + .02 * Math.sin(t * 9) * (.3 + s);
   }
   private lightMe(dt: number) {
-    const m = this.me; let w = 0; for (const l of this.lights) w = Math.max(w, clamp(1 - Math.abs(m.x - l.x) / 260) * l.a); w = Math.max(w, clamp(1 - Math.abs(m.x - ELX) / 230) * .8); const f = this.storm.v * .25, d = 1 - this.dim * .22, k = [lerp(.93, 1.07, w) + f, lerp(.93, 1.01, w) + f, lerp(.98, .93, w) + f]; const u = m.rig.uniforms.uAmb; for (let i = 0; i < 3; i++) { this.tint[i] = damp(this.tint[i], k[i] * d, 8, dt); u[i] = this.tint[i]; }
+    const m = this.me; let w = this.lamps.at(m.x); w = Math.max(w, clamp(1 - Math.abs(m.x - ELX) / 230) * .8); const f = this.storm.v * .25, d = 1 - this.dim * .22, k = [lerp(.93, 1.07, w) + f, lerp(.93, 1.01, w) + f, lerp(.98, .93, w) + f]; const u = m.rig.uniforms.uAmb; for (let i = 0; i < 3; i++) { this.tint[i] = damp(this.tint[i], k[i] * d, 8, dt); u[i] = this.tint[i]; }
   }
   // ------------------------------------------------------------------ la portineria ha un monitor al posto della testa
   private portineria(dt: number, t: number) {

@@ -1,5 +1,4 @@
-import type { Put } from '../fx/diorama';
-import { floorY } from '../fx/diorama';
+import { Diorama, Props, Put, floorY } from '../fx/diorama';
 import LAY from './hub.layout.json';
 
 /**
@@ -63,3 +62,12 @@ export const GLOWS: [number, number, number, number, number, number][] = [
 ];
 /** … e i bui fra una e l'altra, perché il chiaro si veda */
 export const SHADES: [number, number, number, number, number][] = [[-40, 520, 420, .7, 1.4], [850, 420, 260, .42, 1.5], [1270, 640, 240, .4, 1.3], [1960, 760, 220, .34, .8], [2540, 420, 260, .4, 1.5], [3300, 520, 260, .42, 1.4], [3620, 760, 260, .4, .9], [4230, 420, 240, .38, 1.5], [5300, 420, 380, .7, 1.6]];
+
+/** monta l'atrio: i fogli, dal fondo al primo piano, e l'aria fra uno e l'altro (chiara e fredda in fondo, quasi niente da vicino) */
+export function atrium(props: Props) {
+  const d = new Diorama(props).put(FAR).put(WALL).put(BEHIND).put(STAGE).put(NEAR).put(FRONT).ground('floor', 'under', floorY(.8));
+  d.veil(.15, 60, 1020, 0xa4a9bd, [[0, .06], [.75, .36], [1, .36]]); d.mist(.2, 420, 460, 0xc3c8d8, .34, 5); d.veil(.35, 60, 1020, 0xa4a9bd, [[0, .04], [.8, .3], [1, .3]]); d.mist(.36, 520, 380, 0xc9cbd6, .3, -8);
+  d.veil(.45, 160, 920, 0x9a9fb4, [[0, 0], [.75, .22], [1, .22]]); d.veil(.65, 380, 480, 0x8f93a8, [[0, 0], [1, .5]]); d.mist(.66, 560, 300, 0xb9bccb, .34, 11); d.mist(.975, 640, 260, 0xb7b3c4, .2, -14); d.mist(1.2, 800, 190, 0x9b97a8, .12, 20);
+  // in alto la luce si perde nel buio, in basso ogni zona ha la sua
+  d.veil(.861, -330, 700, 0x0b0a10, [[0, .96], [.45, .86], [.7, .42], [1, 0]]); return d.mood(SHADES, GLOWS);
+}

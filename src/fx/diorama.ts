@@ -2,6 +2,7 @@ import { Container, Mesh, MeshGeometry, Rectangle, Sprite, Texture, TilingSprite
 import { VH } from '../engine/app';
 import { loadTexture } from '../engine/assets';
 import { clamp, lerp, noise1, rng, smooth } from '../engine/math';
+import { halo } from './ambient';
 
 /**
  * DIORAMA: il mondo è fatto di fogli ritagliati messi uno dietro l'altro, come un teatrino di carta.
@@ -66,7 +67,7 @@ export class Diorama {
   constructor(readonly props: Props) {}
 
   /** il foglio a quella profondità (lo crea se manca). `z` ordina, `p` muove: di solito coincidono */
-  plane(z: number, p = z, up = p) { let l = this.planes.find(v => v.z === z); if (!l) { l = { z, p, v: up, c: new Container() }; const box = z < 1 ? this.back : z <= 1.3 ? this.near : this.front, same = this.planes.filter(v => (v.z < 1 ? this.back : v.z <= 1.3 ? this.near : this.front) === box); box.addChildAt(l.c, same.filter(v => v.z < z).length); this.planes.push(l); } return l.c; }
+  plane(z: number, p = z, up = p) { let l = this.planes.find(v => v.z === z); if (!l) { l = { z, p, v: up, c: new Container() }; const box = z < 1 ? this.back : z <= 1.3 ? this.near : this.front, same = this.planes.filter(v => (v.z < 1 ? this.back : v.z <= 1.3 ? this.near : this.front) === box); box.addChildAt(l.c, same.filter(v => v.z < z).length); this.planes.push(l); } else if (l.p !== p) throw new Error(`Il foglio z=${z} esiste già con p=${l.p}, non ${p}: usa una z appena diversa`); return l.c; }
   put(list: Put[]) { for (const o of list) { const p = o.p ?? 1, k = o.k ?? (p >= .84 && p <= 1.3 ? p : 1), s = this.props.sprite(o.n, o.x * p, o.y ?? floorY(p), k), z = this.props.size(o.n); if (o.f) s.scale.x *= -1; if (o.r) s.rotation = o.r; if (o.a !== undefined) s.alpha = o.a; if (o.tint !== undefined) s.tint = o.tint; this.plane(o.z ?? p, p, o.v ?? p).addChild(s); this.watch(s, o.x, p, Math.max(z.w, z.h) * k); if (o.id) this.by[o.id] = s; if (o.sway) this.reeds.push({ s, x: o.x, r: 60 + z.w * k * .5, amp: o.sway, dir: z.ay < .5 ? -1 : 1, r0: o.r ?? 0, a: 0, v: 0, seed: Math.random() * 99 }); } return this; }
   /** fuori dall'inquadratura non si disegna */
   watch(s: Sprite, x: number, p: number, half: number) { this.leaves.push({ s, x, p, half }); }
@@ -76,6 +77,12 @@ export class Diorama {
   mist(z: number, y: number, h: number, tint: number, a: number, v: number) { const s = new TilingSprite({ texture: clouds(), width: 100, height: h }); s.tileScale.set(h / 256 * 1.9, h / 256); s.tint = tint; s.alpha = a; this.plane(z, 0).addChild(s); this.mists.push({ s, p: z, y, v, a, seed: Math.random() * 99 }); return s; }
   /** pavimento e quello che c'è sotto il ciglio */
   ground(floor: string, under: string, y0: number) { const f = this.props.strip(floor), u = this.props.strip(under); this.floor = new Floor(f.tex, f.w, f.h, y0); this.plane(.801, 0).addChild(this.floor.mesh); const y = y0 + f.h, s = new TilingSprite({ texture: u.tex, width: 100, height: u.h }), dark = new Sprite(Texture.WHITE); s.tileScale.set(1 / u.s); dark.tint = 0x0f0d12; dark.y = y + u.h - 2; dark.height = 400; const c = this.plane(.802, 0); c.addChild(dark, s); this.strips.push({ s, p: (y - HORIZON) / EYE, y, h: u.h, u: u.s }); this.veils.push({ s: dark, y: dark.y, p: (y - HORIZON) / EYE }); return this; }
+  /** zone di buio e di luce fra la parete e gli arredi. Buio: [x, y, raggio, forza, schiacciamento]; luce: [x, y, raggio, colore, forza, schiacciamento] */
+  mood(shades: number[][], glows: number[][], p = .9, z = .862) {
+    const c = this.plane(z, p), put = (s: Sprite, x: number, r: number) => { c.addChild(s); this.watch(s, x, p, r * 1.1); };
+    for (const [x, y, r, a, k] of shades) { const s = halo(x * p, y, r, 0x0b0a10, a, k); s.blendMode = 'normal'; put(s, x, r * Math.max(1, k)); } for (const [x, y, r, col, a, k] of glows) put(halo(x * p, y, r, col, a, k), x, r); return this;
+  }
+  destroy() { for (const c of [this.back, this.near, this.front]) c.destroy({ children: true }); }
   /** colpo d'aria: chi atterra o scatta fa tremare quello che ha intorno */
   gust(x: number, force: number, r = 260) { for (const o of this.reeds) { const d = Math.abs(o.x - x); if (d < r) o.v += Math.sign(o.x - x || 1) * force * (1 - d / r) * o.amp * o.dir; } }
 

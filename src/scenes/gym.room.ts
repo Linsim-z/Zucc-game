@@ -1,36 +1,48 @@
-import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { Kit } from '../combat/kit';
 import { hero } from '../characters/roster';
 import { game } from '../engine/app';
 import type { Btn } from '../engine/input';
 import { clamp, damp, ease, noise1 } from '../engine/math';
-import { Flames, Motes, cone, halo } from '../fx/ambient';
-import { COL, GOTH, keycap, spr, txt } from '../ui/ui';
+import { Flames, Motes, Storm, halo } from '../fx/ambient';
+import { Diorama, Props, Walker, floorY, shaftOf } from '../fx/diorama';
+import { Lamps } from '../fx/lamps';
+import { COL, GOTH, keycap, txt } from '../ui/ui';
 import GEN from './gym.generated.json';
 import LAY from './gym.layout.json';
+import { STAGE, chapel } from './gym.set';
 
-/** La stanza della SALA FORMAZIONE: parete, arredi, luci e lo schermo con le diapositive delle abilità. */
+/** La SALA FORMAZIONE che si muove: luci, vetrate, coro assopito e lo schermo con le diapositive delle abilità. Che cosa sta dove è in gym.set.ts. */
 const G = LAY.ground, S = LAY.screen, KEYS: Btn[] = ['a1', 'a2', 'a3', 'ult'], STAY = 8;
-export const WALLS = ['wall-0', 'wall-1'], MIDS = ['mid-0', 'mid-1', 'mid-2'];
+export const loadRoom = () => Props.load('gym', GEN);
 
 export class Room {
-  readonly c = new Container(); private wall = new Container(); private mid = new Container(); private lights: { s: Sprite; k: Sprite; seed: number }[] = []; private flames: Flames; private motes = new Motes(1920, 900, 40); private beam = new Graphics(); private glow: Sprite; private pool: Sprite; readonly slides: Slides; private t = 0;
-  constructor(tex: Record<string, Texture>, kit: Kit, first = false) {
-    const strip = (names: string[], k: number, c: Container) => { let x = 0; for (const n of names) { const s = spr(tex[n], 1 / k); s.x = x; x += tex[n].width / k; c.addChild(s); } };
-    strip(WALLS, LAY.layers.wall.scale, this.wall); strip(MIDS, LAY.layers.mid.scale, this.mid); this.wall.addChildAt(new Graphics().rect(-400, -900, LAY.layers.wall.width + 800, 902).fill(0x110f13), 0); this.mid.addChild(new Graphics().rect(-400, 1078, LAY.width + 800, 700).fill(0x0e0d10).rect(-600, -900, 600, 2000).fill(0x1d191e).rect(LAY.width - 1, -900, 600, 2000).fill(0x1d191e));
-    this.slides = new Slides(kit, first); this.slides.c.position.set(S.x - S.w / 2, S.y - S.h / 2); this.glow = halo(S.x, S.y, 640, 0xd9cfe0, .1, .75); this.pool = halo(S.x, 812, 560, 0xe9d9c4, .1, .14);
-    // proiettore appeso, visto da dietro, e il suo fascio
-    const p = new Graphics().rect(-3, -90, 6, 60).fill(0x0f0d11).poly([-44, -34, 44, -36, 48, 8, -47, 9]).fill(0x2b2730).poly([-44, -34, 44, -36, 44, -31, -44, -29]).fill(0xcfc4ba); for (let i = 0; i < 6; i++) p.rect(-32 + i * 7, -18, 3.4, 16).fill(0x141217); p.circle(30, -12, 5).fill(0xc6d58e).poly([-22, 9, 22, 9, 15, 17, -15, 17]).fill(0xf6e6c4); p.position.set(S.x, 62);
-    const h = S.w / 2; this.beam.poly([-14, 0, 14, 0, h, S.h + 34, -h, S.h + 34]).fill({ color: 0xf3e6cf, alpha: .05 }).poly([-10, 0, 10, 0, h * .55, S.h + 34, -h * .55, S.h + 34]).fill({ color: 0xf3e6cf, alpha: .045 }); this.beam.position.set(S.x, 78); this.beam.blendMode = 'add'; this.wall.addChild(this.slides.c, this.glow, this.pool, this.beam, p);
-    LAY.lamps.forEach(([x, y], i) => { const k = cone(x, y + 34, 430, G - y + 10, 0xf6d69c, .2), s = halo(x, y + 36, 120, 0xffdc9c, .6); this.mid.addChild(k, halo(x, G + 6, 250, 0xf6d69c, .16, .16), s); this.lights.push({ s, k, seed: i * 7.3 }); });
-    this.flames = new Flames(GEN.flames, 1); this.mid.addChild(this.flames.c); this.c.addChild(this.wall, this.motes.c, this.mid);
+  readonly d: Diorama; readonly slides: Slides | null = null;
+  /** dentro il telo: (0, 0) è il centro */
+  readonly board = new Container(); private lamps: Lamps; private flames: Flames[] = []; private motes = new Motes(1920, 900, 46); private storm = new Storm(); private beam = new Graphics(); private glow: Sprite; private pool: Sprite; private glass: { s: Sprite; a: number; k: number }[] = []; private pupils: Sprite[]; private t = Math.random() * 40;
+  /** `stage` tiene i fogli dietro e attorno a chi gioca, `front` le quinte; senza `kit` lo schermo resta vuoto (monitor del menu) */
+  constructor(readonly stage: Container, props: Props, kit: Kit | null, first = false) {
+    const d = this.d = chapel(props), P = S.p, x = S.x * P; stage.addChild(d.back, d.near, this.motes.c); if (kit) stage.addChild(d.front);
+    const under = d.plane(P - .001, P), over = d.plane(P + .001, P), h = S.w / 2; this.board.position.set(x, S.y); under.addChild(new Graphics().rect(x - h, S.y - S.h / 2, S.w, S.h).fill(0x1b181e), this.board); if (kit) { this.slides = new Slides(kit, first); this.slides.c.position.set(-h, -S.h / 2); this.board.addChild(this.slides.c); }
+    // il fascio del proiettore, e la luce dello schermo che ricade in sala
+    this.beam.poly([-14, 0, 14, 0, h, S.h + 62, -h, S.h + 62]).fill({ color: 0xf3e6cf, alpha: .05 }).poly([-10, 0, 10, 0, h * .55, S.h + 62, -h * .55, S.h + 62]).fill({ color: 0xf3e6cf, alpha: .045 }); this.beam.position.set(x, 50); this.beam.blendMode = 'add'; this.glow = halo(x, S.y, 640, 0xd9cfe0, .1, .75); this.pool = halo(S.x * .92, 848, 620, 0xe9d9c4, .12, .13); over.addChild(this.glow, this.beam); d.plane(.921, .92).addChild(this.pool);
+    // le vetrate colorano l'aria e il pavimento
+    for (const [gx, c, lean, a] of [[255, 0x8b8cf0, -.55, .34], [2945, 0xffa04a, .55, .32]] as const) { const wx = gx * .8; for (const o of [-56, 56]) this.shine(shaftOf(wx + o, 170, 190, 700, lean, c, a), .9, a, .5); this.shine(halo(wx, 300, 300, c, .3, 1.2), .802, .3, .7); this.shine(halo((gx - lean * 520) * .94, floorY(.94), 260, c, .3, .16), .94, .3, .3); }
+    this.lamps = new Lamps(d, LAY.lamps, G, 2, .7); const fire = (n: 'step' | 'lectern' | 'candelabrum', wx: number, p: number, f = 1) => { const F = new Flames(GEN.flames[n].map(([a, b, k]) => [wx * p + a * p * f, floorY(p) + b * p, k]), p); d.plane(p + .0005, p).addChild(F.c); this.flames.push(F); }; fire('step', S.x, .88); for (const o of STAGE) if (o.n === 'candelabrum' || o.n === 'lectern') fire(o.n, o.x, o.p!, o.f ? -1 : 1);
+    this.pupils = Object.keys(d.by).filter(k => k.startsWith('pupil')).map(k => d.by[k]);
   }
+  private shine(s: Sprite, p: number, a: number, k: number) { this.d.plane(p + .002, p < .85 ? .8 : p).addChild(s); this.glass.push({ s, a, k }); }
   layout(W: number) { this.motes.size(W, 900); }
-  /** camX: bordo sinistro della telecamera nel mondo */
-  update(dt: number, camX: number, kit: Kit, dealt: number) {
-    this.t += dt; this.wall.x = camX * (1 - LAY.layers.wall.parallax); this.motes.c.x = camX; this.motes.update(dt, camX); this.flames.update(dt); const v = .92 + .08 * noise1(this.t * 6, 2); this.beam.alpha = v * this.slides.light; this.glow.alpha = .1 * v * this.slides.light; this.pool.alpha = .1 * v * this.slides.light;
-    for (const l of this.lights) { const n = .94 + .06 * noise1(this.t * 3, l.seed); l.s.alpha = .6 * n; l.k.alpha = .2 * n; } this.slides.update(dt, kit, dealt);
+  /** quanta luce c'è su chi sta in x */ lit(x: number) { return this.lamps.at(x); }
+  /** C = centro della telecamera nel mondo, camY e z come nel diorama */
+  update(dt: number, C: number, camY: number, W: number, z: number, kit: Kit | null, dealt = 0, me?: Walker) {
+    this.t += dt; const t = this.t, d = this.d; d.update(dt, C, camY, W, z, me); this.storm.update(dt); this.motes.c.x = 0; this.motes.update(dt, C); this.flames.forEach(f => f.update(dt)); this.lamps.update(dt, me); this.glass.forEach((g, i) => { g.s.alpha = g.a * (1 + .14 * noise1(t * .4, i)) + this.storm.v * g.k; });
+    const l = this.slides?.light ?? .8, v = .92 + .08 * noise1(t * 6, 2); this.beam.alpha = v * l; this.glow.alpha = .1 * v * l; this.pool.alpha = .12 * v * l; if (kit) this.slides?.update(dt, kit, dealt);
+    // il coro ciondola; ogni tanto qualcuno si riprende di scatto, e si riaddormenta
+    this.pupils.forEach((s, i) => { const q = Math.sin(t * (.5 + i % 5 * .07) + i * 1.9), up = Math.max(0, Math.sin(t * .23 + i * 2.3) - .97) * 33; s.rotation = .07 * q * (1 - up); s.y = 740 + 3 * Math.max(0, q) - 9 * up; });
+    for (const [n, w] of [['hand', .9], ['crowd', .7]] as const) if (d.by[n]) d.by[n].rotation = .012 * Math.sin(t * w);
   }
+  destroy() { this.d.destroy(); }
 }
 
 /** Diapositive: la copertina (solo la prima volta), la regola del personaggio, le tre abilità e la super. Scorrono da sole; usando un'abilità arriva la sua. */
