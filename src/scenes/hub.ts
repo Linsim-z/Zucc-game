@@ -3,7 +3,7 @@ import { Actor, Cmd, Level, NO_CMD, Solid } from '../characters/actor';
 import { Scene, VH, game } from '../engine/app';
 import { characterTexture } from '../engine/assets';
 import type { Btn } from '../engine/input';
-import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
+import { clamp, damp, ease, lerp } from '../engine/math';
 import { Flames, Motes, Storm, halo } from '../fx/ambient';
 import { Diorama, Props } from '../fx/diorama';
 import { Fx, shapes } from '../fx/fx';
@@ -11,23 +11,23 @@ import { Lamps } from '../fx/lamps';
 import { Pause, PauseHint, Voice } from '../ui/pause';
 import { PostIt, Todo } from '../ui/postit';
 import { Shelf } from '../ui/shelf';
-import { Sign } from '../ui/sign';
 import { Card, Talk } from '../ui/talk';
-import { COL, tip } from '../ui/ui';
+import { tip } from '../ui/ui';
 import GEN from './hub.generated.json';
 import LAY from './hub.layout.json';
 import { Life } from './hub.life';
 import { LAMPS, atrium } from './hub.set';
 import { T } from './hub.text';
+import { Lift } from './lift';
 
 /**
  * ATRIO DELLA TORRE: il luogo da cui si parte. In fondo a destra c'è l'ascensore per il piano 1.
  * Che cosa sta dove è in hub.set.ts, che cosa si muove da solo in hub.life.ts, le parole in hub.text.ts.
  */
-const G = LAY.ground, X = LAY.props, EY = G - 46, ELX = X.elevator.x, DESK = G - 138, SRV = 3940, STEP = 1 / 120, ELEV_LAMPS = [-180, 180];
+const G = LAY.ground, X = LAY.props, EY = G - 46, ELX = X.elevator.x, DESK = G - 138, SRV = 3940, STEP = 1 / 120;
 interface Spot { id: keyof typeof T.prompt; x: number; r: number; y: number; use: () => void; pop: number; c: Container; key: Container }
 
-interface HubOpts { id: string; onSwitch: (id: string) => void; onGym: (id: string) => void }
+interface HubOpts { id: string; onSwitch: (id: string) => void; onGym: (id: string) => void; onFloor: (id: string) => void }
 export async function makeHub(o: HubOpts): Promise<Scene> {
   const [props, face] = await Promise.all([Props.load('hub', GEN), characterTexture(o.id)]); return new Hub(o, props, face);
 }
@@ -38,23 +38,21 @@ try { for (const k of (localStorage.getItem('up.todo') ?? '').split(',')) if (k)
 class Hub implements Scene {
   readonly name = 'hub'; readonly root = new Container(); private cam = new Container(); private tags = new Container(); private hud = new Container(); private d: Diorama; private mid: Container; private life: Life;
   private storm = new Storm(); private motes = new Motes(1920, 900, 60); private flames: Flames[] = []; private fx = new Fx(); private lamps: Lamps; private leds = new Graphics(); private ledT = 0; private prayer = 0;
-  private elev = new Container(); private doorL: Sprite; private doorR: Sprite; private needle = new Graphics(); private floorQ = 0; private doorQ = 0; private elevGlow: Sprite; private elevShake = 0;
+  private lift: Lift;
   private npc = new Container(); private head = new Container(); private face = new Graphics(); private mood: 'saver' | 'calm' | 'talk' | 'grump' = 'saver'; private awake = 0; private blink = 2; private bx = 0; private by = -70; private bvx = 26; private bvy = 19; private grumpT = 0;
-  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private sign = new Sign(T.ascensore.titolo, T.ascensore.righe); private todo: PostIt; private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
-  private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: ((dt: number) => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private focus: number | null = null; private inside = false; private tint = [1, 1, 1];
+  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private todo: PostIt; private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
+  private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: (() => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private focus: number | null = null; private tint = [1, 1, 1];
 
-  constructor(private o: HubOpts, props: Props, face: Texture) {
+  constructor(private o: HubOpts, private props: Props, face: Texture) {
     const d = this.d = atrium(props), mid = this.mid = d.plane(1);
     this.cam.addChild(d.back, d.near, this.motes.c, d.front, this.tags); this.root.addChild(this.cam, this.veil, this.hud);
     this.lamps = new Lamps(d, LAMPS, G, 5);
     const fire = (pts: number[][], x: number, y: number, k: number) => { const f = new Flames(pts.map(([a, b]) => [x + a, y + b]), k); mid.addChild(f.c); this.flames.push(f); }; fire(GEN.candles, SRV, G, 1); fire(GEN.chandelier, SRV, 330, .9); fire(GEN.standFlame, X.registry.x, G, 1.05); this.leds.position.set(SRV, G); mid.addChild(this.leds, halo(X.coffee.x - 14, G - 230, 150, 0xe8a052, .3), halo(SRV, G - 40, 260, 0xf0a452, .2, .5), halo(X.registry.x - 20, G - 270, 190, 0xf0b060, .26, .8));
-    // ascensore
-    const at = (n: string, x: number, y: number) => props.sprite(n, x, y); this.elevGlow = halo(ELX, EY - 190, 330, 0xffcf8a, .16); this.doorL = at('elevDoor', ELX, EY); this.doorR = at('elevDoor', ELX, EY); this.doorR.scale.x *= -1; const mask = new Graphics().poly(GEN.arch.map((v, i) => v + (i % 2 ? EY : ELX))).fill(0xffffff), doors = new Container(); doors.addChild(this.doorL, this.doorR); doors.mask = mask;
-    this.needle.poly([-4.5, 0, 0, -56, 4.5, 0]).fill(COL.red).circle(0, 0, 7).fill(COL.ink); this.needle.position.set(ELX, EY - 430); this.elev.addChild(mask, doors, at('elevFrame', ELX, EY), this.needle, this.elevGlow, ...ELEV_LAMPS.map(v => halo(ELX + v, EY - 102, 120, 0xffc777, .5)));
+    const at = (n: string, x: number, y: number) => props.sprite(n, x, y); this.lift = new Lift(props, GEN.arch, ELX, EY);
     // portineria
     this.npc.position.set(X.desk.x, DESK + 18); this.head.position.set(0, -94); this.head.addChild(halo(0, -70, 130, 0xb9d98a, .16), at('npcHead', 0, 0), this.face); this.npc.addChild(at('npcBody', 0, 0), this.head);
     this.me = new Actor(o.id, face, this.fx); this.me.setPos(X.entrance.x + 170, G); this.me.onEvent = (e, p) => this.sound(e, p);
-    mid.addChild(this.elev, this.npc, at('desk', X.desk.x, G), at('deskTop', X.desk.x, DESK), this.fx.back, this.me.view, this.fx.front); this.life = new Life(d, this.fx, mid);
+    mid.addChild(this.lift.c, this.npc, at('desk', X.desk.x, G), at('deskTop', X.desk.x, DESK), this.fx.back, this.me.view, this.fx.front); this.life = new Life(d, this.fx, mid);
     const s = (v: { x0: number; x1: number; y0: number }, oneWay = false): Solid => ({ ...v, y1: oneWay ? v.y0 + 24 : G + 300, oneWay }); this.lvl = { left: 96, right: LAY.width - 150, solids: [{ x0: -500, x1: LAY.width + 500, y0: G, y1: G + 400 }, ...LAY.solids.map(v => s(v)), ...LAY.oneway.map(v => s(v, true))] };
     // interazioni
     const say = (id: keyof typeof seen, voice: number, extra?: () => void) => () => { const d = (T as any)[id] as { nome: string; righe: string[][] }; const n = seen[id]++; extra?.(); this.speak(d.nome, d.righe[n % d.righe.length], voice); };
@@ -65,17 +63,17 @@ class Hub implements Scene {
     // interfaccia
     const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ cammina: ['left', 'right'], salta: ['jump'], doppio: ['jump', 'jump'], scatta: ['dash'], scendi: ['down', 'jump'], parla: ['use'], formazione: ['use'], registro: ['use'], ascensore: ['use'] } as Record<string, Btn[]>)[id] }));
     this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done); const voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Registro delle Presenze', act: () => { this.pause.toggle(false); this.read(); } }, { label: () => 'Cambia personaggio', act: () => { this.pause.toggle(false); this.live = false; this.o.onSwitch(this.o.id); } }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
-    this.veil.tint = 0x0d0c0f; this.veil.alpha = 0; this.hud.addChild(this.card.c, this.todo.c, this.menu.c, this.sign.c, this.talk.c, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
+    this.veil.tint = 0x0d0c0f; this.veil.alpha = 0; this.hud.addChild(this.card.c, this.todo.c, this.menu.c, this.talk.c, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
   }
   private spot(id: Spot['id'], x: number, r: number, y: number, use: () => void) { const c = new Container(), key = new Container(); c.position.set(x, y); c.addChild(key); c.visible = false; c.eventMode = 'static'; c.cursor = 'pointer'; const s: Spot = { id, x, r, y, use, pop: 0, c, key }; c.on('pointertap', () => { if (this.near === s && this.free) s.use(); }); this.spots.push(s); }
-  destroy() { game.audio.setRoom('menu'); this.shelf.destroy(); this.fx.clear(); this.me.destroy(); this.root.destroy({ children: true }); }
+  destroy() { game.audio.setRoom('menu'); this.shelf.destroy(); this.fx.clear(); this.me.destroy(); this.root.destroy({ children: true }); this.props.free(); }
   snapshot() { return { id: this.o.id }; }
   ready() { this.live = true; this.shelf.warm(); if (!visited) { visited = true; this.card.show(T.cartello[0], T.cartello[1]); } }
   device() {
     for (const s of this.spots) { s.key.removeChildren().forEach(c => c.destroy({ children: true })); s.key.addChild(tip(T.prompt[s.id], game.input.device)); this.tags.addChild(s.c); }
     this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.shelf.device();
   }
-  layout(W: number) { this.W = W; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.sign.layout(W); this.todo.layout(); this.pause.layout(W); this.shelf.layout(W); this.menu.layout(W); this.x = this.target(); }
+  layout(W: number) { this.W = W; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.todo.layout(); this.pause.layout(W); this.shelf.layout(W); this.menu.layout(W); this.x = this.target(); }
 
   // ------------------------------------------------------------------ azioni
   get pad() { return this.free; }
@@ -93,45 +91,35 @@ class Hub implements Scene {
   }
   private bell() { game.audio.play('ding', .6, 0, 1.5); this.mood = 'grump'; this.grumpT = 2.4; }
 
-  /** corsa in ascensore: per ora si vede il cartello del piano 1 e si torna giù */
+  /** si sale: chi si comanda entra, le porte si chiudono, la lancetta comincia a muoversi e la scena passa al piano */
   private async ride() {
-    const m = this.me; this.near = null; this.script = () => NO_CMD; const A = game.audio, door = async (to: number) => { A.play('doors', .8); const from = this.doorQ; await this.tween(.62, q => { this.doorQ = lerp(from, to, ease.io3(q)); }); if (!to) { A.play('doorsEnd', .6); game.shake(.2); } };
-    A.play('ding'); this.zoomTo = 1.13; this.focus = ELX; await game.wait(.35); await door(1); this.script = () => ({ ...NO_CMD, x: Math.abs(m.x - ELX) < 14 ? 0 : Math.sign(ELX - m.x) * .62 }); await this.until(4, () => Math.abs(m.x - ELX) <= 16); this.script = () => NO_CMD; await game.wait(.2);
-    this.inside = true; await this.tween(.4, q => { this.depth(q); }); this.mid.addChildAt(this.elev, this.mid.getChildIndex(this.fx.front) + 1); await door(0); await game.wait(.25); A.play('lift'); this.elevShake = 1;
-    await Promise.all([this.tween(2, q => { this.floorQ = smooth(q); }), this.tween(1.7, q => { this.veil.alpha = smooth(clamp(q * 1.6 - .5)) * .93; })]); this.elevShake = 0; A.play('ding', .9, 0, 1.12); this.sign.show(4); this.mark('ascensore'); await game.wait(.7); await this.until(3.4, () => ['ok', 'use', 'back'].some(b => game.input.hit(b as Btn)) || game.input.tapped); this.sign.hide(); A.play('jump', .5);
-    await game.wait(.3); A.play('lift', .8); this.elevShake = .8; await Promise.all([this.tween(1.5, q => { this.floorQ = 1 - smooth(q); }), this.tween(1.3, q => { this.veil.alpha = .93 * (1 - smooth(q)); })]); this.elevShake = 0; A.play('ding'); await door(1); this.mid.addChildAt(this.elev, this.mid.getChildIndex(this.npc)); await this.tween(.35, q => this.depth(1 - q)); this.inside = false;
-    this.script = () => ({ ...NO_CMD, x: -.6 }); await game.wait(.55); this.script = null; this.zoomTo = 1; this.focus = null; await door(0);
+    const m = this.me; this.near = null; this.zoomTo = 1.13; this.focus = ELX; this.mark('ascensore');
+    await this.lift.board({ me: m, drive: f => { this.script = f; }, over: () => this.mid.addChildAt(this.lift.c, this.mid.getChildIndex(this.fx.front)) }); void this.lift.travel(1, q => { this.veil.alpha = q * .8; }, 1.7); await game.wait(1); this.live = false; this.o.onFloor(this.o.id);
   }
-  /** aspetta che succeda qualcosa, ma non più di T secondi */
-  private async until(T: number, ok: () => boolean) { const end = game.T + T; while (game.T < end && !ok()) await game.wait(0); }
-  private depth(q: number) { const m = this.me; m.setScale(.68 * lerp(1, .93, q)); m.body.position.y = 0; m.view.pivot.y = 9 * q; this.dim = q; } private dim = 0;
-  private tweens: { t: number; T: number; f: (q: number) => void; ok: () => void }[] = [];
-  private tween(T: number, f: (q: number) => void) { return new Promise<void>(ok => { this.tweens.push({ t: 0, T, f, ok }); }); }
 
   // ------------------------------------------------------------------ ciclo
   private target() { const m = this.me, w = this.W; if (this.focus !== null) return clamp(lerp(this.focus, m.x, .25) - w / 2, 0, LAY.width - w); return clamp(m.x + m.facing * 110 + m.vx * .16 - w / 2, 0, LAY.width - w); }
   update(dt: number) {
     this.t += dt; const I = game.input, m = this.me, t = this.t; this.pause.update(dt); if (this.pause.on) { this.todo.update(0); return; } if (this.shelf.on) { this.shelf.update(dt); this.cam.visible = !this.shelf.full; return; } this.talk.update(dt);
-    for (const w of [...this.tweens]) { w.t += dt; w.f(clamp(w.t / w.T)); if (w.t >= w.T) { this.tweens.splice(this.tweens.indexOf(w), 1); w.ok(); } }
     if (this.free) { if (I.hit('pause')) { this.pause.toggle(true); I.eat(); return; } if (I.hit('use') && this.near && m.grounded) { const s = this.near; I.eat(); if (s.id !== 'ascensore' && Math.abs(s.x - m.x) > 26 && s.id !== 'portineria') m.face(Math.sign(s.x - m.x)); s.use(); } }
     // personaggio: passo fisso, disegno interpolato
-    if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; if (!this.free) this.jumpP = this.dashP = false; const cmd: Cmd = this.script ? this.script(dt) : this.free ? { x: I.axis, down: I.held('down'), jump: I.held('jump'), jumpP: false, dashP: false } : NO_CMD; if (this.free) this.boost = Math.max(0, this.boost - dt); m.boost = this.boost > 0 ? 1.34 : 1;
+    if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; if (!this.free) this.jumpP = this.dashP = false; const cmd: Cmd = this.script ? this.script() : this.free ? { x: I.axis, down: I.held('down'), jump: I.held('jump'), jumpP: false, dashP: false } : NO_CMD; if (this.free) this.boost = Math.max(0, this.boost - dt); m.boost = this.boost > 0 ? 1.34 : 1;
     this.acc += dt; const x0 = m.x; while (this.acc >= STEP) { this.acc -= STEP; const g = m.ground; m.step(STEP, { ...cmd, jumpP: this.jumpP, dashP: this.dashP }, this.lvl); if (this.jumpP && g?.oneWay && !m.ground && m.vy > 0) this.mark('scendi'); this.jumpP = this.dashP = false; } this.walked += Math.abs(m.x - x0); if (this.walked > 420) this.mark('cammina');
-    if (this.dim === 0) m.view.pivot.y = 0; m.animate(dt, this.acc / STEP); if (this.boost > 0 && Math.abs(m.vx) > 200) { this.trail -= dt; if (this.trail <= 0) { this.trail = .06; this.fx.ghost(m, 0xe0a04e, .22, .26); } } this.fx.update(dt);
+    if (!this.lift.dim) m.view.pivot.y = 0; m.animate(dt, this.acc / STEP); if (this.boost > 0 && Math.abs(m.vx) > 200) { this.trail -= dt; if (this.trail <= 0) { this.trail = .06; this.fx.ghost(m, 0xe0a04e, .22, .26); } } this.fx.update(dt);
     // telecamera: segue, sale con chi salta in alto e, quando si parla, viene avanti davvero (i fogli vicini crescono di più)
     this.x = damp(this.x, this.target(), this.focus !== null ? 3 : 5, dt); const high = this.talk.on ? Math.min(0, this.talk.top - 34 - m.y) : clamp((430 - m.y) * .75, 0, 210); this.y = damp(this.y, high, 4, dt); this.zoom = damp(this.zoom, this.zoomTo, 3.2, dt);
     const z = this.zoom, w = this.W / 2, C = Math.round((this.x + w) * 4) / 4, up = this.y - (z - 1) * 190; this.d.update(dt, C, up, this.W, z, m); this.tags.scale.set(z); this.tags.position.copyFrom(this.mid.position);
-    this.world(dt, t); this.lightMe(dt); this.portineria(dt, t); this.prompts(dt); this.card.update(dt); this.sign.update(dt); if (this.live) this.todo.update(dt);
+    this.world(dt, t); this.lightMe(dt); this.portineria(dt, t); this.prompts(dt); this.card.update(dt); if (this.live) this.todo.update(dt);
   }
   private world(dt: number, t: number) {
     this.storm.update(dt); this.flames.forEach(f => f.update(dt)); this.motes.update(dt, this.x); const m = this.me; this.lamps.update(dt, m); this.life.update(dt, { C: this.x + this.W / 2, W: this.W, me: { x: m.x, y: m.y, vx: m.vx, ground: m.grounded }, bolt: this.storm.v });
     this.ledT -= dt; this.prayer = Math.max(0, this.prayer - dt); if (this.ledT <= 0) { this.ledT = this.prayer > 0 ? .05 : .13; this.leds.clear(); GEN.leds.forEach(([x, y], i) => { const w = this.prayer > 0, on = w ? Math.sin(t * 9 - x * .03 - y * .02) > 0 : Math.random() < .72; if (on) this.leds.rect(x, y, 5, 4).fill(w ? 0xffc46b : i % 9 === 0 ? 0xf39a3c : i % 5 === 0 ? 0x7fc9c8 : 0xc6d58e); }); }
     this.steamT -= dt; if (this.steamT <= 0) { this.steamT = .34; this.fx.emit({ tex: shapes().puff[Math.floor(Math.random() * 3)], x: X.coffee.x - 14 + Math.random() * 8 - 4, y: G - 104, vx: Math.random() * 10 - 5, vy: -34, drag: .4, life: 1.5, r: Math.random() * 6, vr: .5, s0: .07, s1: .26, a0: .3, a1: 0, hold: .1, tint: 0xe6d6c4, back: true }); }
     this.paperT -= dt; if (this.paperT <= 0) { this.paperT = 5 + Math.random() * 6; this.life.leaflet(3150 + Math.random() * 1200, 60 + Math.random() * 120); }
-    const s = this.elevShake; this.elev.x = s * noise1(t * 22, 1) * 2.2; if (this.inside) this.me.view.x += this.elev.x; this.doorL.x = ELX - 121 * this.doorQ; this.doorR.x = ELX + 121 * this.doorQ; this.elevGlow.alpha = .14 + .1 * this.doorQ + .02 * noise1(t * 2, 9); this.needle.rotation = -Math.PI / 2 + (lerp(0, 1, this.floorQ) + .5) / 9 * Math.PI + .02 * Math.sin(t * 9) * (.3 + s);
+    this.lift.update(dt);
   }
   private lightMe(dt: number) {
-    const m = this.me; let w = this.lamps.at(m.x); w = Math.max(w, clamp(1 - Math.abs(m.x - ELX) / 230) * .8); const f = this.storm.v * .25, d = 1 - this.dim * .22, k = [lerp(.93, 1.07, w) + f, lerp(.93, 1.01, w) + f, lerp(.98, .93, w) + f]; const u = m.rig.uniforms.uAmb; for (let i = 0; i < 3; i++) { this.tint[i] = damp(this.tint[i], k[i] * d, 8, dt); u[i] = this.tint[i]; }
+    const m = this.me; let w = this.lamps.at(m.x); w = Math.max(w, clamp(1 - Math.abs(m.x - ELX) / 230) * .8); const f = this.storm.v * .25, d = 1 - this.lift.dim * .22, k = [lerp(.93, 1.07, w) + f, lerp(.93, 1.01, w) + f, lerp(.98, .93, w) + f]; const u = m.rig.uniforms.uAmb; for (let i = 0; i < 3; i++) { this.tint[i] = damp(this.tint[i], k[i] * d, 8, dt); u[i] = this.tint[i]; }
   }
   // ------------------------------------------------------------------ la portineria ha un monitor al posto della testa
   private portineria(dt: number, t: number) {
@@ -149,5 +137,5 @@ class Hub implements Scene {
     for (const s of this.spots) { s.pop = clamp(s.pop + dt / .17 * (s === best ? 1 : -1.4)); s.c.visible = s.pop > 0; if (s.c.visible) { const e = s === best ? ease.outBack(s.pop, 1.6) : s.pop; s.c.scale.set(e * game.ui); s.c.alpha = clamp(s.pop * 2); s.c.y = s.y + Math.sin(this.t * 3) * 3; } }
   }
   /** usati dai test */
-  get info() { return { x: Math.round(this.me.x), y: Math.round(this.me.y), state: this.me.state, near: this.near?.id ?? null, talk: this.talk.on, free: this.free, floor: this.floorQ, door: this.doorQ, done: [...done], cam: Math.round(this.x) }; }
+  get info() { return { x: Math.round(this.me.x), y: Math.round(this.me.y), state: this.me.state, near: this.near?.id ?? null, talk: this.talk.on, free: this.free, floor: this.lift.floor, door: this.lift.q, done: [...done], cam: Math.round(this.x) }; }
 }

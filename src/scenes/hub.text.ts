@@ -17,7 +17,9 @@ export const T = {
       ['Il caffè è gratis. Il tempo che ci metti, no.'],
       ['Per cambiare collega ci sono gli armadietti. Nessuno si offende. Quasi.'],
       ['Sono qui dal Windows 95. Ho visto cose che voi desktop non potete immaginare.'],
-      ["Il primo piano è in allestimento. L'arredatore è una persona con troppe riunioni."],
+      ['Al primo piano c’è l’open space. Se qualcuno ti fissa con la tazza in mano, non è cattiveria: è martedì.'],
+      ['La riunione del primo piano è cominciata lunedì. Non mi risulta sia finita. Non mi risulta quale lunedì.'],
+      ['Se finisci la Pazienza, siediti un attimo. Qui il tempo non passa: nessuno se ne accorge.'],
     ],
     /** un saluto diverso per ogni personaggio */
     saluto: {
@@ -47,8 +49,6 @@ export const T = {
   caffe: { nome: 'Caffè eterno', righe: [['Un caffè lungo quanto una call. Ti senti in grado di fare le scale.'], ['Un altro. Le mani scrivono da sole.'], ['Zucchero esaurito. La macchina si scusa a modo suo: niente resto.']] },
   server: { nome: 'Altare dei server', righe: [["Uptime 99,98%. Per lo 0,02 si accende un cero."], ['Una spia lampeggia. Meglio non chiederle perché.'], ['Hai provato a spegnerlo e riaccenderlo? Lui ha provato con te.']] },
   portone: { nome: 'Portone', righe: [['Chiuso. Fuori piove sulla pianura. Per uscire devono essere le 18:00.'], ['Lo zerbino dice «salve con nome». Meglio obbedire.']] },
-
-  ascensore: { titolo: 'Piano 1', righe: 'In allestimento. Qui comincerà la scalata.', ritorno: 'Si torna in atrio' },
 
   prompt: { portone: 'Prova a uscire', timbratrice: 'Timbra', bacheca: 'Leggi', portineria: 'Parla', caffe: 'Prendi un caffè', armadietti: 'Cambia personaggio', server: 'Accendi un cero', formazione: 'Prova le abilità', registro: 'Sfoglia il registro', ascensore: "Chiama l'ascensore" },
 

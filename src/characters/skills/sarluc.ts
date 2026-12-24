@@ -1,12 +1,13 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Cast, Kit, KitDef } from '../../combat/kit';
-import { FOE_H, Foe } from '../../combat/foe';
+import type { Foe } from '../../combat/foe';
 import { P2, band } from '../../fx/strokes';
 import { VH, game } from '../../engine/app';
 import { clamp, ease, lerp, smooth } from '../../engine/math';
 import { COL, UI, txt } from '../../ui/ui';
 import { arm, foot } from '../clips';
 import { palm } from '../moves';
+import { bit } from './basic';
 import { OUT, SNAP, anim, ready, win } from './anim';
 import { group, piece } from './art';
 import { snap } from './doubles';
@@ -62,6 +63,14 @@ function track(k: Kit, dt: number) {
   const s = a.state === 'dash' ? 'Scatto' : a.state === 'djump' ? 'Doppio salto' : a.state === 'air' && a.vy < 0 ? 'Salto' : a.state === 'run' ? 'Corsa' : ''; if (s && s !== m.last) m.acts.push([k.A.t, s]); m.last = s; while (m.acts.length > 8) m.acts.shift();
 }
 
+// ================================================================== colpo semplice: due tratti e una sottolineatura
+const NIB: [number, number] = [566, 288];
+const strokeDn = anim([[.055, { yaw: -32, x: -8, tor: -10, head: 4, aF0: 146, aF1: 172, aF2: 184 }, OUT], [.105, { yaw: 12, x: 20, y: 5, tor: 15, hip: 7, head: -4, aF0: 66, aF1: 58, aF2: 50, sx: 1.04, fFx: 54, fNr: 22 }, SNAP], [.17, { aF0: 50, aF1: 40, aF2: 34 }], [.31, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sx: 1, fFx: null, fNr: null }]]);
+const strokeUp = anim([[.05, { yaw: 24, x: 4, y: 9, tor: 18, aF0: 26, aF1: 20, aF2: 16 }, OUT], [.105, { yaw: -22, x: 24, y: -3, tor: -4, hip: 4, head: -6, aF0: 122, aF1: 142, aF2: 156, sy: 1.03, fFx: 48, fNr: 26 }, SNAP], [.18, { aF0: 134, aF1: 156, aF2: 170 }], [.32, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sy: 1, fFx: null, fNr: null }]]);
+const underline = anim([[.09, { yaw: -34, x: -14, y: 9, tor: -7, hip: -6, head: 5, aF0: -34, aF1: 58, aF2: 96, sx: .98, fFx: 30, fNx: -44 }, OUT], [.14, { yaw: 6, x: 42, y: 12, tor: 15, hip: 9, head: -7, aF0: 100, aF1: 107, aF2: 100, sx: 1.07, sy: .97, fFx: 80, fNx: -54, fNr: 34 }, SNAP], [.27, { x: 44 }], [.5, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNx: null, fNr: null }]]);
+/** tratto di penna che resta un attimo sul foglio */
+const nib = (k: Cast, T: number, wait: number, w = 15) => k.A.smear(() => k.pt('hF', NIB), T, { tint: OR, core: 0xf3eadc, w, wait, life: .17 });
+
 export const SARLUC: KitDef = {
   id: 'sarluc', verb: 'misura', accent: OR, line: 'questa volta è quella buona', rule: 'Al pixel', ruleText: 'Alla distanza esatta segnata a terra ogni colpo vale più del doppio.',
   init(k) { k.m.hist = []; k.m.acts = []; k.m.ht = 0; k.m.hurtT = -9; k.m.lock = 0; },
@@ -79,6 +88,11 @@ export const SARLUC: KitDef = {
     const m = (x0 + x1) / 2; g.moveTo(m - 9, y).lineTo(m + 9, y).moveTo(m, y - 9).lineTo(m, y + 9).stroke({ color: OR, width: 2.6, alpha: al });
   },
   meter(g, k) { const l = k.m.lock as number; g.moveTo(0, 22).lineTo(208, 22).stroke({ color: 0x4a434d, width: 3 }); for (let i = 0; i <= 16; i++) { const on = i >= 12 && i <= 15; g.rect(i * 13 - 1.2, on ? 8 : i % 4 ? 16 : 11, 2.6, on ? 28 : i % 4 ? 12 : 22).fill({ color: on ? OR : 0x91888a, alpha: on ? .5 + .5 * l : .7 }); } const f = k.A.near(k.a.x, 560, k.a.facing)[0]; if (f) { const x = clamp(Math.abs(f.x - k.a.x) / 560) * 208 * .97; g.poly([x, 20, x - 8, 4, x + 8, 4]).fill(l > .5 ? ORL : 0xe6dacd); } },
+  basic: [
+    bit({ name: 'Tratto', T: .31, next: .21, hit: .1, dmg: 3, reach: 176, kind: 'cut', swing: ['zip', .3, 1.7], clip(p, c) { base(p, c); strokeDn(p, c.t); }, start: k => nib(k, .12, .05), fx: k => k.A.slash(k.a.x + k.dir * 52, k.a.y - 112, 98, k.dir > 0 ? -1.5 : Math.PI + 1.5, k.dir > 0 ? .8 : Math.PI - .8, { tint: OR, w: 15, T: .2 }) }),
+    bit({ name: 'Contro tratto', T: .32, next: .21, hit: .1, dmg: 3, reach: 176, kind: 'cut', swing: ['zip', .3, 1.9], clip(p, c) { base(p, c); strokeUp(p, c.t); }, start: k => nib(k, .12, .045), fx: k => k.A.slash(k.a.x + k.dir * 52, k.a.y - 112, 98, k.dir > 0 ? .9 : Math.PI - .9, k.dir > 0 ? -1.5 : Math.PI + 1.5, { tint: OR, w: 15, T: .2 }) }),
+    bit({ name: 'Sottolineatura', T: .5, next: .42, hit: .135, dmg: 5, reach: 244, kind: 'cut', kx: 260, stop: .055, swing: ['zip', .45, 1.3], clip(p, c) { base(p, c); underline(p, c.t); }, start: k => nib(k, .1, .09, 12), fx(k) { const A = k.A, a = k.a, d = k.dir, y = a.y - 96; A.paint(.24, 'front', (g, q) => { const x0 = a.x + d * lerp(20, 200, ease.in3(q)), x1 = a.x + d * (252 + 26 * ease.out3(q)), w = 13 * (1 - q), P = [{ x: x0, y }, { x: (x0 + x1) / 2, y }, { x: x1, y }]; band(g, P, t => w * Math.sin(Math.pow(t, 1.5) * Math.PI) + .4, OR, .9); band(g, P, t => w * .4 * Math.sin(Math.pow(t, 1.5) * Math.PI), 0xf3eadc, 1); g.moveTo(a.x + d * 40, y + 46).lineTo(x1, y + 46).stroke({ color: OR, width: 3 * (1 - q), alpha: .8 }); }); } }),
+  ],
   skills: [
     {
       name: 'Pixel perfect', cd: 4, T: .52, cancel: .33, aim: 520, grav: .15, text: 'Un tratto lungo e sottile. Chi si trova nel riquadro segnato a terra prende un colpo «Al pixel».',
@@ -118,19 +132,19 @@ export const SARLUC: KitDef = {
       name: 'Componente', cd: 12, T: .66, cancel: .5, aim: 640, grav: .2, text: 'Seleziona fino a tre bersagli, li allinea e li collega: per cinque secondi il 70% di ogni colpo arriva anche agli altri.',
       icon: g => { const d = (x: number, y: number, s: number, c: number) => F(g, [[x, y - s], [x + s, y], [x, y + s], [x - s, y]], c); d(0, -17, 13, 0xf39a3c); d(-17, 0, 13, CREAM); d(17, 0, 13, CREAM); d(0, 17, 13, CREAM); },
       start(k) {
-        k.vx = 0; const A = k.A, a = k.a, d = k.dir, F = A.near(a.x, 680, d).slice(0, 3); k.d.F = F; const far = F.length ? Math.max(...F.map(f => Math.abs(f.x - a.x))) + 90 : 420, top = Math.max(FOE_H + 40, ...F.map(f => A.G - f.y + FOE_H + 30)), X0 = a.x + d * 70, y0 = a.y + 10; k.d.far = far; k.d.top = top;
+        k.vx = 0; const A = k.A, a = k.a, d = k.dir, F = A.near(a.x, 680, d).slice(0, 3); k.d.F = F; const far = F.length ? Math.max(...F.map(f => Math.abs(f.x - a.x))) + 90 : 420, top = Math.max(236, ...F.map(f => A.G - f.y + f.h + 30)), X0 = a.x + d * 70, y0 = a.y + 10; k.d.far = far; k.d.top = top;
         const cur = piece('sarluc', 'cursor', 1); A.add(cur, 'front', (_t, t) => { const q = ease.io3(clamp((t - .09) / .22)); cur.position.set(X0 + d * (far - 70) * q, y0 - (top + 10) * q); if (t > .31) cur.position.y += 18 * smooth((t - .31) / .1); cur.alpha = 1 - smooth((t - .5) / .15); return t < .66; });
         A.paint(.39, 'front', (g, _q, t) => { const q = ease.io3(clamp((t - .09) / .22)), x = X0 + d * (far - 70) * q, y = y0 - (top + 10) * q, al = 1 - smooth((t - .33) / .06); if (q <= 0) return; const [l, r] = d > 0 ? [X0, x] : [x, X0]; g.rect(l, y, r - l, y0 - y).fill({ color: OR, alpha: .1 * al }); const o = t * 90; dashed(g, { x: l, y }, { x: r, y }, o, OR, 3, al); dashed(g, { x: r, y }, { x: r, y: y0 }, o, OR, 3, al); dashed(g, { x: r, y: y0 }, { x: l, y: y0 }, o, OR, 3, al); dashed(g, { x: l, y: y0 }, { x: l, y }, o, OR, 3, al); }); A.sfx('zip', .4, .9);
       },
       clip(p, c) { base(p, c); marquee(p, c.t); p.e0 = 1 - win(c.t, .05, .6, .06); },
       at: [[.4, k => {
         const A = k.A, F = (k.d.F as Foe[]).filter(f => f.alive), n = F.length; if (!n) { A.word('Nessun elemento selezionato', k.a.x + k.dir * 240, k.a.y - 270, { ui: true, size: 34, color: ORL, rot: 0 }); k.kit.cds[2] = Math.min(k.kit.cds[2], 2); A.sfx('no', .6); return; }
-        const xs = F.map(f => f.x).sort((a, b) => a - b), mid = xs.reduce((a, b) => a + b, 0) / n, gap = n > 1 ? clamp((xs[n - 1] - xs[0]) / (n - 1), 150, 190) : 0; F.sort((a, b) => a.x - b.x); A.sfx('clink', 1, 1.3); A.freeze(.07);
+        const xs = F.map(f => f.x).sort((a, b) => a - b), mid = xs.reduce((a, b) => a + b, 0) / n, gap = n > 1 ? clamp((xs[n - 1] - xs[0]) / (n - 1), 150, 190) : 0; F.sort((a, b) => a.x - b.x); const H = Math.max(...F.map(f => f.h)); A.sfx('clink', 1, 1.3); A.freeze(.07);
         F.forEach((f, i) => { const x0 = f.x, y0 = f.y, x1 = clamp(mid + (i - (n - 1) / 2) * gap, A.bounds[0] + 60, A.bounds[1] - 60); f.put('grab', .8); f.put('link', 5.2); f.held = true; f.tilt.set(0); f.vx = f.vy = 0; A.hit(f, { dmg: 8, kind: 'cut', kx: 0, quiet: true, raw: true }); A.add(new Container(), 'front', (_dt, t) => { const q = ease.outBack(clamp(t / .22), 1.2); f.x = lerp(x0, x1, q); f.y = lerp(y0, A.G, ease.out3(clamp(t / .22))); f.tilt.x *= .8; if (t > .78 || !f.alive) { f.held = false; f.grounded = f.y >= A.G - 1; return false; } return; }); });
         // guide, riquadri e legami
-        A.paint(.8, 'back', (g, q) => { const al = 1 - smooth((q - .55) / .45); g.moveTo(F[0].x - 160, A.G - 1).lineTo(F[n - 1].x + 160, A.G - 1).moveTo(F[0].x - 160, A.G - FOE_H - 4).lineTo(F[n - 1].x + 160, A.G - FOE_H - 4).stroke({ color: 0xc05a4c, width: 2.4, alpha: al }); });
-        const g = new Graphics(); A.add(g, 'front', (_dt, t) => { g.clear(); const L = F.filter(f => f.alive && f.has('link')); if (!L.length && t > .2) return false; for (const f of L) { const b = 1 - smooth((t - .7) / .2), y = f.cy - 6; if (b > 0) frame(g, f.x - 62, f.y - FOE_H - 8, f.x + 62, f.y + 4, b); const s = 11 * (1 + .12 * Math.sin(t * 7)) * Math.min(1, f.left('link') * 3); g.poly([f.cx, y - s, f.cx + s, y, f.cx, y + s, f.cx - s, y]).fill(OR).poly([f.cx, y - s * .4, f.cx + s * .4, y, f.cx, y + s * .4, f.cx - s * .4, y]).fill(0xf3eadc); } for (let i = 1; i < L.length; i++) dashed(g, { x: L[i - 1].cx + 16, y: L[i - 1].cy - 6 }, { x: L[i].cx - 16, y: L[i].cy - 6 }, t * 46, OR, 3, .9); return; });
-        const s = txt(n > 1 ? `Componente · ${n} istanze` : 'Componente · 1 istanza', { font: UI, bold: true, size: 28, color: ORL, shadow: .8, anchor: [.5, 1] }); A.add(s, 'front', (_d, t) => { s.position.set(mid, A.G - FOE_H - 34); s.alpha = clamp(t / .1) * (1 - smooth((t - 1.1) / .3)); return t < 1.4; });
+        A.paint(.8, 'back', (g, q) => { const al = 1 - smooth((q - .55) / .45); g.moveTo(F[0].x - 160, A.G - 1).lineTo(F[n - 1].x + 160, A.G - 1).moveTo(F[0].x - 160, A.G - H - 4).lineTo(F[n - 1].x + 160, A.G - H - 4).stroke({ color: 0xc05a4c, width: 2.4, alpha: al }); });
+        const g = new Graphics(); A.add(g, 'front', (_dt, t) => { g.clear(); const L = F.filter(f => f.alive && f.has('link')); if (!L.length && t > .2) return false; for (const f of L) { const b = 1 - smooth((t - .7) / .2), y = f.cy - 6; if (b > 0) frame(g, f.x - f.w - 12, f.y - f.h - 8, f.x + f.w + 12, f.y + 4, b); const s = 11 * (1 + .12 * Math.sin(t * 7)) * Math.min(1, f.left('link') * 3); g.poly([f.cx, y - s, f.cx + s, y, f.cx, y + s, f.cx - s, y]).fill(OR).poly([f.cx, y - s * .4, f.cx + s * .4, y, f.cx, y + s * .4, f.cx - s * .4, y]).fill(0xf3eadc); } for (let i = 1; i < L.length; i++) dashed(g, { x: L[i - 1].cx + 16, y: L[i - 1].cy - 6 }, { x: L[i].cx - 16, y: L[i].cy - 6 }, t * 46, OR, 3, .9); return; });
+        const s = txt(n > 1 ? `Componente · ${n} istanze` : 'Componente · 1 istanza', { font: UI, bold: true, size: 28, color: ORL, shadow: .8, anchor: [.5, 1] }); A.add(s, 'front', (_d, t) => { s.position.set(mid, A.G - H - 34); s.alpha = clamp(t / .1) * (1 - smooth((t - 1.1) / .3)); return t < 1.4; });
       }]],
     },
     {

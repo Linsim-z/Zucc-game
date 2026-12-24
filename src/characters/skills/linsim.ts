@@ -8,6 +8,7 @@ import { blaze, starburst } from '../../fx/strokes';
 import type { Pose } from '../../rig/pose';
 import { GOTH, UI, txt } from '../../ui/ui';
 import { Ctx, armAdd, breathe, foot } from '../clips';
+import { bit, parry } from './basic';
 import { BACK, OUT, SNAP, anim, ready, win } from './anim';
 import { piece } from './art';
 import { Double, snap, stick } from './doubles';
@@ -144,6 +145,16 @@ const segare = anim([
   [.86, { aF0: -10, aF1: 34, aF2: 62, tor: -8, hip: -4, head: 2, x: -16, y: 4, yaw: 2 }, SNAP], [1, { aF0: 122, aF1: 142, aF2: 150, tor: -9, head: -9, x: -8, y: -4, yaw: -24 }, BACK], [1.1, { tor: -8 }], [1.3, { aF0: null, aF1: null, aF2: null, tor: null, hip: null, head: null, x: null, y: null, yaw: null }],
 ]);
 
+// ================================================================== colpo semplice: due pagine e il libro che si chiude
+const pageA = anim([[.055, { yaw: -26, tor: -6, x: -5, aF0: 70, aF1: 152, aF2: 176 }, OUT], [.1, { yaw: 14, tor: 11, hip: 5, x: 12, aF0: 88, aF1: 82, aF2: 66, fFx: 46, fNr: 18 }, SNAP], [.17, { aF0: 80, aF1: 70 }], [.31, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, fFx: null, fNr: null }]]);
+const pageB = anim([[.055, { yaw: 24, tor: 8, x: 0, aF0: 34, aF1: 50, aF2: 40 }, OUT], [.1, { yaw: -20, tor: 2, hip: 4, x: 14, aF0: 106, aF1: 128, aF2: 150, fFx: 44, fNr: 18 }, SNAP], [.17, { aF0: 114, aF1: 138 }], [.32, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, fFx: null, fNr: null }]]);
+const shut = anim([[.1, { yaw: -24, tor: -13, head: -8, y: -8, aF0: 156, aF1: 176, aF2: 184, sy: 1.05 }, OUT], [.155, { yaw: 14, tor: 23, hip: 13, head: 11, x: 16, y: 12, aF0: 68, aF1: 54, aF2: 42, sy: .95, fFx: 54, fNr: 28 }, SNAP], [.28, { tor: 20 }], [.5, { yaw: null, tor: null, hip: null, head: null, x: null, y: null, aF0: null, aF1: null, aF2: null, sy: 1, fFx: null, fNr: null }]]);
+const MANO: [number, number] = [430, 668];
+/** una pagina strappata che taglia l'aria per poca strada */
+function flyPage(k: Cast, up: number) { const A = k.A, m = k.pt('hF', MANO), c = new Container(), s = piece('linsim', 'page', .62); c.addChild(s); A.shoot({ x: m.x, y: m.y, vx: k.dir * 1500, vy: up, r: 26, life: .23, mine: true, free: true, pierce: true, dmg: 3, c, spin: k.dir * 15, blow: { kind: 'paper', kx: 90, stun: .14, stop: .025 }, end: q => pages(k.kit, q.x, q.y, 2, 140) }); A.smear(() => c.destroyed ? null : { x: c.x, y: c.y }, .2, { w: 11, tint: 0xcfc4b8, life: .08 }); }
+/** due mezze copertine che si chiudono di scatto davanti a LINSIM */
+function clap(k: Cast) { const A = k.A, x = k.a.x + k.dir * 112, y = k.a.y - 104; A.paint(.3, 'front', (g, q) => { const e = ease.in3(clamp(q * 3.2)), al = 1 - smooth((q - .55) / .45); for (const s of [-1, 1]) { const o = lerp(74, 5, e) * s; g.poly([x + o, y - 62, x + o + s * 13 * (1 - e) + s * 7, y - 54, x + o + s * 13 * (1 - e) + s * 7, y + 60, x + o, y + 52]).fill({ color: GREEN, alpha: al }).poly([x + o * .8, y - 54, x + o, y - 60, x + o, y + 50, x + o * .8, y + 46]).fill({ color: CREAM, alpha: al }); } }); }
+
 export const LINSIM: KitDef = {
   id: 'linsim', verb: 'inganna', accent: GREEN, line: 'mettetevi comodi, è una storia breve', rule: 'Distrazione', ruleText: 'Chi guarda altrove (la controfigura, il soffitto, il libro) subisce il 30% in più.',
   init(k) { k.m.look = new Map<Foe, number>(); k.m.dbl = null; k.m.open = [0, 0, 0]; k.m.at = 0; },
@@ -151,6 +162,11 @@ export const LINSIM: KitDef = {
   power(k, f) { if (k.cast?.i === 3 || !away(k, f)) return 1; k.wasCrit = true; return 1.3; },
   veil(g, k, t) { for (const f of k.A.live) if (away(k, f) && !(k.cast?.i === 3)) { const L = k.A.lure, d = L ? clamp((L.x - f.x) / 200, -1, 1) : Math.sin(t * 3.4), x = f.x, y = f.y - 246, o = (t * .8 + f.n) % 2.3 < .1 ? .15 : 1; g.moveTo(x - 21, y).quadraticCurveTo(x, y - 24 * o, x + 21, y).quadraticCurveTo(x, y + 24 * o, x - 21, y).fill(INKC).stroke({ color: GREEN, width: 3 }).circle(x + d * 7, y - (L ? 0 : 3 * o), 6 * o).fill(PAPER); } },
   meter(g, k, t) { const n = k.A.live.filter(f => away(k, f)).length, O: number[] = k.m.open, dt = clamp(t - k.m.at, 0, .05); k.m.at = t; for (let i = 0; i < 3; i++) { O[i] += ((i < n ? 1 : 0) - O[i]) * Math.min(1, dt * 12); const x = 30 + i * 60, o = O[i]; g.moveTo(x - 24, 22).quadraticCurveTo(x, 22 - 30 * o, x + 24, 22).quadraticCurveTo(x, 22 + 30 * o, x - 24, 22).stroke({ color: o > .1 ? GREEN : DIM, width: 3.4 }); if (o > .1) g.circle(x + 5 * Math.sin(t * 2 + i), 22, 8 * o).fill(PAPER).circle(x + 5 * Math.sin(t * 2 + i), 22, 3.6 * o).fill(INKC); else for (const u of [-13, 0, 13]) g.moveTo(x + u, 24).lineTo(x + u * 1.2, 31).stroke({ color: DIM, width: 2.6 }); } },
+  basic: [
+    bit({ name: 'Pagina', T: .31, next: .23, hit: .1, dmg: 0, step: 120, swing: ['flip', .4, 1.4], clip(p, c) { base(p, c); pageA(p, c.t); p.armFz = 1; }, fx: k => { flyPage(k, -40); parry(k, 130); } }),
+    bit({ name: 'Voltapagina', T: .32, next: .23, hit: .1, dmg: 0, step: 120, swing: ['flip', .4, 1.6], clip(p, c) { base(p, c); pageB(p, c.t); p.armFz = 1; }, fx: k => { flyPage(k, 30); parry(k, 130); } }),
+    bit({ name: 'Fine capitolo', T: .5, next: .44, hit: .165, dmg: 5.5, reach: 184, kind: 'paper', kx: 280, ky: -60, stun: .35, stop: .06, swing: ['whoosh', .5, 1], clip(p, c) { base(p, c); shut(p, c.t); p.armFz = 1; }, at: [[.09, clap]], fx: k => { k.A.sfx('thud', .6, 1.3); pages(k.kit, k.a.x + k.dir * 112, k.a.y - 110, 7, 300); } }),
+  ],
   skills: [
     {
       name: 'Controfigura', cd: 8, T: .55, cancel: .32, grav: .1, safe: [0, .32], blend: .03, text: 'Lascia una controfigura a raccontare: tutti guardano lei. Ripremi per scambiarti di posto e farla scoppiare; altrimenti scoppia da sola.',

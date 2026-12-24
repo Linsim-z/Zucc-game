@@ -2,7 +2,9 @@
 
 Nel gioco si chiama **Registro delle Presenze**: lo tiene la Portineria, che di notte segna tutto quello che gira in ufficio dopo le 17:59. Si sfoglia dal leggio nell'atrio o dalla pausa. Ventisei creature in tre famiglie, più una pagina bianca per la prossima.
 
-Per ora sono **disegni e idee**: nessuna si muove o attacca ancora. La regola che le tiene insieme è una sola: nessuno si fa male. I componenti si chiudono, la cancelleria torna al suo posto, i colleghi timbrano l'uscita e vanno a casa.
+Sei abitano già il primo piano, dove si muovono e attaccano davvero: **L'Assuefatto, Toast, Sciame di post-it, Sedia girevole, Priorità Alta** e la **Riunione ricorrente**. Come si comportano è in [PIANI.md](PIANI.md). Le altre venti per ora sono **disegni e idee**.
+
+La regola che le tiene insieme è una sola: nessuno si fa male. I componenti si chiudono, la cancelleria torna al suo posto, i colleghi timbrano l'uscita e vanno a casa.
 
 ## Chi c'è
 
@@ -49,17 +51,11 @@ Il pericolo va da 1 a 5.
 | Quasi in ferie | fuggitivo | 1 | Semina ciabatte, creme e richieste dell'ultimo minuto. | Se lo raggiungi prima che parta lascia cadere le ferie. |
 | **Riunione ricorrente** | mini boss | 4 | Ti aggiunge agli invitati e ti avvicina una sedia. | Zittisci chi parla, e gli altri si alzano da soli. |
 
-## Una proposta per il primo piano
+## Chi va dove
 
-Da discutere, non è deciso. L'idea è insegnare un ruolo per stanza e mescolarli solo dopo.
+Il Piano 1 insegna un ruolo per stanza e mescola le creature solo dopo averle presentate: è la stessa idea da tenere per i prossimi.
 
-1. **L'Assuefatto** da solo: lento, serve a prendere le misure.
-2. **Toast** in alto e **L'Assuefatto** a terra: la prima volta che si deve scegliere chi togliere prima.
-3. **Post-it** e **Sedia girevole**: chi rallenta e chi carica.
-4. **Priorità Alta** dietro a tutti: si impara che il supporto viene per primo.
-5. **Riunione ricorrente** in fondo, prima dell'ascensore.
-
-Il Contatore sta meglio in cima: è lui che tiene ferme le 17:59.
+Da discutere, non è deciso: il secondo piano potrebbe essere quello dei **componenti** (Card, Scheletro, Tendina, Modale), che nel primo si vedono appena. Il Contatore sta meglio in cima: è lui che tiene ferme le 17:59.
 
 ## Aggiungere una creatura
 
@@ -78,7 +74,9 @@ npm run art:bestiary
 
 La pagina, la miniatura e il posto nell'indice si sistemano da soli. `npm run build && npm test` controlla che ogni testo stia nella sua pagina e che ogni creatura abbia un disegno.
 
-Per rifarne una sola senza aspettare le altre: `node tools/art/build_bestiary.mjs printer thumbs` (`thumbs` sono le miniature).
+Questo basta per il Registro. Per farla **muovere e attaccare** in un piano servono i pezzi da animare e il suo comportamento: vedi «Una creatura nuova» in [PIANI.md](PIANI.md).
+
+Per rifare un solo disegno senza aspettare gli altri: `node tools/art/build_bestiary.mjs printer thumbs` (`thumbs` sono le miniature).
 
 ## Come sono scritte
 

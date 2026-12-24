@@ -1,7 +1,7 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { game } from '../engine/app';
 import { clamp, damp, ease, lerp, noise1, smooth } from '../engine/math';
-import { Rain, halo } from '../fx/ambient';
+import { Rain, halo, leaflet } from '../fx/ambient';
 import { Diorama, Pane, floorY, shaftOf } from '../fx/diorama';
 import { Fx, shapes } from '../fx/fx';
 import { UI } from '../ui/ui';
@@ -56,7 +56,7 @@ export class Life {
     this.moths.forEach(m => { const a = t * 1.9 + m.k, x = 1040 + (m.k > 12 ? 1190 : 0); m.s.position.set(x + Math.sin(a * 1.3) * 46 + 16 * noise1(t * 3, m.k), 344 + Math.cos(a * 1.7) * 26 + 12 * noise1(t * 3.4, m.k + 3)); m.s.scale.y = .03 + .05 * Math.abs(Math.sin(t * 21 + m.k)); m.s.alpha = .75; });
   }
   /** un foglio che scende dondolando */
-  leaflet(x: number, y0: number) { const s = new Sprite(shapes().page), sd = Math.random() * 9, y1 = G - 4; s.anchor.set(.5); s.tint = 0xcfc4b8; this.fx.timed(s, 7, q => { const u = Math.min(1, q * 1.25), y = lerp(y0, y1, u), sw = Math.sin(u * 13 + sd) * (1 - u); s.position.set(x + sw * 110 + u * 60, y); s.rotation = u < 1 ? sw * .9 : 1.45; s.scale.set(.36 * (u < 1 ? .55 + .45 * Math.abs(Math.cos(u * 13 + sd)) : 1), u < 1 ? .36 : .14); s.alpha = clamp(q * 12) * clamp((1 - q) * 6); }); }
+  leaflet(x: number, y0: number) { leaflet(this.fx, x, y0, G - 4, { back: true }); }
   /** consegna la posta, ma non a chi gli corre incontro */
   private pigeon(dt: number, me: Eye['me']) {
     const b = this.birdQ, P = this.d.props, set = (n: string) => { const q = P.size(n); this.bird.texture = P.tex(n); this.bird.anchor.set(q.ax, q.ay); this.bird.scale.set(b.f / q.s, 1 / q.s); };

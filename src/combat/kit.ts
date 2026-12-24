@@ -30,6 +30,7 @@ export interface Skill {
 export interface KitDef {
   id: string; verb: string; rule: string; ruleText: string; accent: number; line: string;   // line: frase della super nell'entrata in scena
   skills: [Skill, Skill, Skill, Skill];
+  /** colpo semplice: mosse che si concatenano, senza ricarica (vedi characters/skills/basic.ts) */ basic: Skill[];
   meter(g: Graphics, k: Kit, t: number): void;       // indicatore della regola, in un riquadro 220 x 44
   /** segni della regola nel mondo (a terra o attorno a chi si comanda), dietro ai personaggi; e quelli davanti */
   aura?(g: Graphics, k: Kit, t: number): void; veil?(g: Graphics, k: Kit, t: number): void;
@@ -62,6 +63,7 @@ export class Kit {
   readonly cds = [0, 0, 0, 0]; readonly full = [1, 1, 1, 1]; cast: Cast | null = null; hp = 100; flash = 0; wasCrit = false; eats = false;
   /** memoria della regola e delle abilità */
   readonly m: Record<string, any> = {};
+  /** colpo semplice: a che mossa siamo, per quanto si può ancora concatenare, quante in aria; `hold` = tasto tenuto */ chain = 0; private chainT = 0; air = 0; hold = false; bashes = 0;
   /** prova libera: ricariche quasi istantanee */
   quick = false; ax = 0; private want = -1; private wantT = 0; private holdDash = 0; private holdJump = 0; safeT = 0; uses = [0, 0, 0, 0]; readyT = [0, 0, 0, 0]; pressT = [0, 0, 0, 0]; readonly accent: number; private aura = new Graphics(); private front = new Graphics();
   constructor(readonly a: Actor, readonly A: Arena, readonly def: KitDef) { this.accent = def.accent; A.world.addChildAt(this.aura, 3); A.world.addChildAt(this.front, A.world.children.length - 2); def.init?.(this); def.skills.forEach((s, i) => { this.full[i] = s.cd; }); }
@@ -71,14 +73,20 @@ export class Kit {
   charge(i: number) { return 1 - clamp(this.cds[i] / this.full[i]); }
   cut(i: number, s: number) { this.cds[i] = Math.max(0, this.cds[i] - s); }
   heal(n: number) { const v = Math.min(n, 100 - this.hp); this.hp += v; this.A.number(Math.round(n), this.a.x, this.a.y - 236, false, 0xa6c48e, '+'); this.A.sfx('chime', .5, 1.2); }
-  tired() { this.hp = 100; this.A.word('Pausa caffè!', this.a.x, this.a.y - 280, { size: 54 }); }
+  tired() { if (this.A.defeat) { this.A.defeat(); return; } this.hp = 100; this.A.word('Pausa caffè!', this.a.x, this.a.y - 280, { size: 54 }); }
   guard(dmg: number, x: number, s?: Shot) { const c = this.cast; if (c?.safe) { c.s.dodge?.(c, x, s); return 0; } if (this.safeT > 0) return 0; const v = this.def.guard?.(this, dmg, x, s); return v ?? dmg; }
   power(f: Foe, b: Blow) { return this.def.power?.(this, f, b) ?? 1; }
-  landed(f: Foe, n: number, b: Blow) { if (this.cast?.i !== 3) this.cut(3, Math.min(1.5, n * .03)); this.def.landed?.(this, f, n, b); }
+  landed(f: Foe, n: number, b: Blow) { if (this.cast?.i === 4) this.cut(3, Math.min(.5, n * .015)); else if (this.cast?.i !== 3) this.cut(3, Math.min(1.5, n * .03)); this.def.landed?.(this, f, n, b); }
 
+  /** quante volte si è premuto qualcosa: serve a divincolarsi */ taps = 0;
   /** battuta (con la virgola) dell'ultima pressione: serve a chi deve andare a tempo */
   pressB = 0;
-  press(i: number) { this.pressB = this.A.beatT; this.pressT[i] = 1; this.want = i; this.wantT = .22; }
+  /** 0..2 le abilità, 3 la super, 4 il colpo semplice */
+  press(i: number) { this.taps++; if (i < 4) { this.pressB = this.A.beatT; this.pressT[i] = 1; } this.want = i; this.wantT = i < 4 ? .22 : .3; }
+  private bash() {
+    const B = this.def.basic, a = this.a, i = this.chainT > 0 ? this.chain % B.length : 0; if (this.ax) a.look(this.ax); else { const f = this.A.near(a.x, 240)[0]; if (f && !this.A.near(a.x, 240, a.facing).length) a.look(f.x - a.x); }
+    this.air++; this.bashes++; const c = this.act(B[i], 4); this.chain = i + 1; this.chainT = c.T + .3;
+  }
   start(i: number) {
     const s = this.def.skills[i]; this.stop(true); this.uses[i]++; this.full[i] = s.cd; this.cds[i] = this.quick ? Math.min(s.cd, i === 3 ? 1.6 : .5) : s.cd; this.def.cast?.(this, i);
     if (s.aim && !this.ax) { const a = this.a, f = this.A.near(a.x, s.aim)[0]; if (f && !this.A.near(a.x, s.aim, a.facing).length) a.look(f.x - a.x); }
@@ -91,11 +99,12 @@ export class Kit {
   /** un passo di fisica: restituisce i comandi che restano al personaggio */
   step(dt: number, cmd: Cmd): Cmd {
     const c = this.cast; this.ax = Math.abs(cmd.x) > .2 ? Math.sign(cmd.x) : 0; for (let i = 0; i < 4; i++) { const was = this.cds[i]; if (was > 0) { this.cds[i] = Math.max(0, was - dt * (this.def.rate?.(this, i) ?? 1)); if (this.cds[i] <= 0) { this.readyT[i] = 1; this.A.sfx(i === 3 ? 'readyBig' : 'ready', i === 3 ? .8 : .35); } } }
-    this.safeT -= dt; this.flash = Math.max(0, this.flash - dt * 5); this.def.step?.(this, dt); this.wantT -= dt; if (cmd.dashP) this.holdDash = .16; if (cmd.jumpP) this.holdJump = .16; this.holdDash -= dt; this.holdJump -= dt;
-    const free = !c || c.t >= (c.s.cancel ?? c.T * .62);
-    if (this.want >= 0 && this.wantT > 0) { const i = this.want, s = this.def.skills[i]; if (this.ready(i)) { if (free) { this.want = -1; this.start(i); return { ...cmd, dashP: false, jumpP: false }; } } else if (s.again && s.again(this)) this.want = -1; else if (free) { this.want = -1; this.A.sfx('no', .4, 1.3); this.pressT[i] = -1; } } else this.want = -1;
+    this.safeT -= dt; this.flash = Math.max(0, this.flash - dt * 5); this.def.step?.(this, dt); this.wantT -= dt; if (cmd.dashP) { this.holdDash = .16; this.taps++; } if (cmd.jumpP) { this.holdJump = .16; this.taps++; } this.holdDash -= dt; this.holdJump -= dt;
+    const free = !c || c.t >= (c.s.cancel ?? c.T * .62), soft = free || c?.i === 4; this.chainT -= dt; if (this.a.grounded) this.air = 0; if (this.hold && this.want < 0) { this.want = 4; this.wantT = .02; }
+    if (this.want === 4 && this.wantT > 0) { if (free) { this.want = -1; this.bash(); return { ...cmd, dashP: false, jumpP: false }; } }
+    else if (this.want >= 0 && this.wantT > 0) { const i = this.want, s = this.def.skills[i]; if (this.ready(i)) { if (soft) { this.want = -1; this.start(i); return { ...cmd, dashP: false, jumpP: false }; } } else if (s.again && s.again(this)) this.want = -1; else if (free) { this.want = -1; this.A.sfx('no', .4, 1.3); this.pressT[i] = -1; } } else this.want = -1;
     if (c && this.cast === c) {
-      if (free && c.i !== 3 && (this.holdDash > 0 || this.holdJump > 0)) { const o = { ...cmd, dashP: this.holdDash > 0, jumpP: this.holdJump > 0 }; this.holdDash = this.holdJump = 0; this.stop(true); return o; }
+      if (soft && c.i !== 3 && (this.holdDash > 0 || this.holdJump > 0)) { const o = { ...cmd, dashP: this.holdDash > 0, jumpP: this.holdJump > 0 }; this.holdDash = this.holdJump = 0; this.stop(true); return o; }
       c.step(dt); if (c.t >= c.T && this.cast === c) this.stop(false); return { ...cmd, dashP: false, jumpP: false };
     }
     this.holdDash = this.holdJump = 0; return cmd;

@@ -1,23 +1,25 @@
 /** Tastiera, gamepad e tocco: tutto diventa gli stessi pochi "tasti" di gioco. */
-export type Btn = 'left' | 'right' | 'up' | 'down' | 'jump' | 'dash' | 'use' | 'ok' | 'back' | 'pause' | 'mute' | 'full' | 'a1' | 'a2' | 'a3' | 'ult' | 'opt';
+export type Btn = 'left' | 'right' | 'up' | 'down' | 'jump' | 'dash' | 'use' | 'ok' | 'back' | 'pause' | 'mute' | 'full' | 'a1' | 'a2' | 'a3' | 'ult' | 'opt' | 'hit';
 export type Device = 'keys' | 'pad' | 'touch';
 
 const KEYS: Record<string, Btn[]> = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'],
   ArrowUp: ['up', 'jump'], KeyW: ['up', 'jump'], ArrowDown: ['down'], KeyS: ['down'],
   Space: ['jump', 'ok'], ShiftLeft: ['dash'], ShiftRight: ['dash'], KeyK: ['dash'], KeyX: ['dash'], KeyJ: ['jump'], KeyZ: ['jump'],
-  KeyE: ['use', 'ok'], Enter: ['use', 'ok'], NumpadEnter: ['use', 'ok'], Escape: ['back', 'pause'], KeyP: ['pause'], Backspace: ['back'], KeyM: ['mute'], KeyF: ['full'],
+  KeyE: ['use', 'ok'], Enter: ['use', 'ok'], NumpadEnter: ['use', 'ok'], Escape: ['back', 'pause'], KeyP: ['pause'], Backspace: ['back'], KeyM: ['mute'], KeyG: ['full'],
+  // colpo semplice: F per chi ha la sinistra su WASD o su Z X C V, H accanto a J K; e il tasto sinistro del mouse
+  KeyF: ['hit'], KeyH: ['hit'],
   // abilità: numeri (con WASD), U I O (mano destra), C V B (con le frecce)
   Digit1: ['a1'], KeyU: ['a1'], KeyC: ['a1'], Digit2: ['a2'], KeyI: ['a2'], KeyV: ['a2'], Digit3: ['a3'], KeyO: ['a3'], KeyB: ['a3'], Digit4: ['ult'], KeyR: ['ult'], KeyL: ['ult'], KeyN: ['ult'], KeyT: ['opt'],
 };
-const PAD: [number, Btn[]][] = [[0, ['jump', 'ok']], [1, ['back', 'dash']], [2, ['dash']], [3, ['use']], [4, ['a1']], [5, ['a2']], [6, ['a3']], [7, ['ult']], [8, ['opt']], [9, ['pause']], [12, ['up']], [13, ['down']], [14, ['left']], [15, ['right']]];
+const PAD: [number, Btn[]][] = [[0, ['jump', 'ok']], [1, ['back', 'dash']], [2, ['hit']], [3, ['use']], [4, ['a1']], [5, ['a2']], [6, ['a3']], [7, ['ult']], [8, ['opt']], [9, ['pause']], [12, ['up']], [13, ['down']], [14, ['left']], [15, ['right']]];
 
 export class Input {
   device: Device = 'keys';
   /** tasti premuti in questo fotogramma */
   readonly pressed = new Set<Btn>();
   /** in questo fotogramma si è toccato (o cliccato) da qualche parte */
-  tapped = false; private taps = 0;
+  tapped = false; private taps = 0; private mouse = false;
   private keys = new Set<string>(); private queue: Btn[] = []; private touch = new Map<number, Btn>(); private padHeld = new Set<Btn>(); private padX = 0;
   private repeatT = 0; private repeatB: Btn | null = null; private script = new Set<Btn>();
   onDevice: (d: Device) => void = () => {}; onGesture: () => void = () => {};
@@ -28,13 +30,13 @@ export class Input {
       e.preventDefault(); this.setDevice('keys'); if (e.repeat || this.keys.has(e.code)) return; this.keys.add(e.code); this.queue.push(...b);
     });
     addEventListener('keyup', e => { this.keys.delete(e.code); });
-    const drop = () => { this.keys.clear(); this.touch.clear(); this.drawTouch(); }; addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
-    addEventListener('pointerdown', e => { this.taps++; window.focus(); this.onGesture(); if (e.pointerType === 'touch') this.setDevice('touch'); else if (this.device === 'touch') this.setDevice('keys'); });
-    addEventListener('pointerup', () => this.onGesture()); host.addEventListener('contextmenu', e => e.preventDefault());
+    const drop = () => { this.keys.clear(); this.touch.clear(); this.mouse = false; this.drawTouch(); }; addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
+    addEventListener('pointerdown', e => { this.taps++; window.focus(); this.onGesture(); if (e.pointerType === 'touch') this.setDevice('touch'); else if (this.device === 'touch') this.setDevice('keys'); if (e.pointerType === 'mouse' && e.button === 0) { this.mouse = true; this.queue.push('hit'); } });
+    addEventListener('pointerup', e => { this.onGesture(); if (e.pointerType === 'mouse') this.mouse = false; }); host.addEventListener('contextmenu', e => e.preventDefault());
   }
   private setDevice(d: Device) { if (d !== this.device) { this.device = d; this.onDevice(d); } }
   held(b: Btn) {
-    if (this.padHeld.has(b) || this.script.has(b)) return true; for (const k of this.keys) if (KEYS[k]?.includes(b)) return true;
+    if (this.padHeld.has(b) || this.script.has(b) || b === 'hit' && this.mouse) return true; for (const k of this.keys) if (KEYS[k]?.includes(b)) return true;
     for (const t of this.touch.values()) if (t === b) return true; return false;
   }
   get axis() { if (Math.abs(this.padX) > .28) return Math.abs(this.padX) > .75 ? Math.sign(this.padX) : this.padX; return (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0); }
@@ -67,11 +69,10 @@ export class Input {
   // ------------------------------------------------------------ comandi a schermo
   private pads: [HTMLButtonElement, Btn][] = [];
   buildTouch(el: HTMLElement) {
-    const defs: [Btn, string, string][] = [['left', '◀', 'left:3vw;bottom:5vh'], ['right', '▶', 'left:calc(3vw + var(--b) + 14px);bottom:5vh'], ['down', '▼', 'left:calc(3vw + var(--b)/2 + 7px);bottom:calc(5vh + var(--b) + 8px)'],
-      ['jump', 'SALTA', 'right:3vw;bottom:5vh'], ['dash', 'SCATTO', 'right:calc(3vw + var(--b) + 14px);bottom:5vh'], ['use', 'USA', 'right:calc(3vw + var(--b)/2 + 7px);bottom:calc(5vh + var(--b) + 8px)'],
-      ['a1', '1', 'right:calc(3vw + 2*var(--b) + 28px);bottom:5vh'], ['a2', '2', 'right:calc(3vw + 1.5*var(--b) + 21px);bottom:calc(5vh + var(--b) + 8px)'], ['a3', '3', 'right:calc(3vw + var(--b)/2 + 7px);bottom:calc(5vh + var(--b) + 8px)'], ['ult', 'SUPER', 'right:3vw;bottom:calc(5vh + 2*var(--b) + 16px)'], ['pause', 'II', 'right:3vw;top:4vh']];
-    for (const [b, label, css] of defs) {
-      const n = document.createElement('button'); n.type = 'button'; n.tabIndex = -1; n.textContent = label; n.style.cssText = css; n.dataset.b = b; el.append(n); this.pads.push([n, b]);
+    // dove stanno lo dice index.html: con le abilità (#pad.kit) il colpo prende il posto comodo sotto al pollice
+    const defs: [Btn, string][] = [['left', '◀'], ['right', '▶'], ['down', '▼'], ['jump', 'SALTA'], ['dash', 'SCATTO'], ['use', 'USA'], ['hit', 'COLPO'], ['a1', '1'], ['a2', '2'], ['a3', '3'], ['ult', 'SUPER'], ['pause', 'II']];
+    for (const [b, label] of defs) {
+      const n = document.createElement('button'); n.type = 'button'; n.tabIndex = -1; n.textContent = label; n.dataset.b = b; el.append(n); this.pads.push([n, b]);
       n.addEventListener('pointerdown', e => { e.preventDefault(); n.setPointerCapture(e.pointerId); this.setDevice('touch'); this.touch.set(e.pointerId, b); this.queue.push(b); if (b === 'jump') this.queue.push('ok'); if (b === 'use') this.queue.push('ok'); this.drawTouch(); });
       const up = (e: PointerEvent) => { this.touch.delete(e.pointerId); this.drawTouch(); }; n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up); n.addEventListener('lostpointercapture', up);
       // il pollice scivola da sinistra a destra senza staccarsi

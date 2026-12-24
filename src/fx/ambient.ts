@@ -1,7 +1,7 @@
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { clamp, lerp, noise1, rng } from '../engine/math';
 import { game } from '../engine/app';
-import { shapes } from './fx';
+import { Fx, shapes } from './fx';
 
 /** Tutto ciò che respira da solo nelle scene: fiammelle, pioggia, temporale, pulviscolo, bagliori. */
 const canvas = (w: number, h: number, f: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); return Texture.from(c); };
@@ -48,6 +48,12 @@ export class Motes {
 }
 
 export const halo = (x: number, y: number, r: number, tint: number, a: number, sy = 1) => { const s = new Sprite(shapes().glow); s.anchor.set(.5); s.position.set(x, y); s.scale.set(r / 64, r / 64 * sy); s.tint = tint; s.alpha = a; s.blendMode = 'add'; return s; };
+
+/** un foglio che scende dondolando da (x, y0) e si posa a y1 */
+export function leaflet(fx: Fx, x: number, y0: number, y1: number, o: { tex?: Texture; tint?: number; k?: number; T?: number; back?: boolean } = {}) {
+  const s = new Sprite(o.tex ?? shapes().page), sd = Math.random() * 9, k = o.k ?? .36; s.anchor.set(.5); s.tint = o.tint ?? 0xcfc4b8;
+  fx.timed(s, o.T ?? 7, q => { const u = Math.min(1, q * 1.25), sw = Math.sin(u * 13 + sd) * (1 - u); s.position.set(x + sw * 110 + u * 60, lerp(y0, y1, u)); s.rotation = u < 1 ? sw * .9 : 1.45; s.scale.set(k * (u < 1 ? .55 + .45 * Math.abs(Math.cos(u * 13 + sd)) : 1), u < 1 ? k : k * .4); s.alpha = clamp(q * 12) * clamp((1 - q) * 6); }, !o.back);
+}
 
 let coneTex: Texture | null = null;
 /** cono di luce sotto una lampada */

@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createCanvas, loadImage } from './brush.mjs';
 import { ROOT } from './pack.mjs';
 
-const DATA = { hub: 'src/scenes/hub.generated.json', gym: 'src/scenes/gym.generated.json', select: 'src/scenes/select.generated.json', bestiary: 'src/ui/registry.generated.json' };
+const DATA = { hub: 'src/scenes/hub.generated.json', gym: 'src/scenes/gym.generated.json', openspace: 'src/scenes/floor1.generated.json', foes: 'src/foes/art.generated.json', select: 'src/scenes/select.generated.json', bestiary: 'src/ui/registry.generated.json' };
 const [dir, ...names] = process.argv.slice(2);
 if (!DATA[dir]) { console.error('Quale cartella? ' + Object.keys(DATA).join(', ')); process.exit(1); }
 const d = JSON.parse(readFileSync(ROOT + DATA[dir], 'utf8')), IN = `${ROOT}public/assets/${dir}/`, OUT = `${ROOT}art/parts/${dir}/`, strips = { ...d.t, ...d.u };

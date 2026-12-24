@@ -3,7 +3,7 @@ import { Actor, Cmd, Level, NO_CMD } from '../characters/actor';
 import { KITS, needs } from '../characters/skills';
 import { loadArt } from '../characters/skills/art';
 import { Arena } from '../combat/arena';
-import { Foe } from '../combat/foe';
+import { Dummy } from '../combat/dummy';
 import { Kit } from '../combat/kit';
 import { VH, game } from '../engine/app';
 import { characterTexture } from '../engine/assets';
@@ -48,7 +48,7 @@ export class Reel {
   readonly c = new Container(); private cam = new Container(); private icon = new Graphics(); readonly A: Arena; readonly me: Actor; readonly k: Kit; private lvl: Level; private room: Room; private i = 0; private t = 0; private n = 0; private shot = false; private acc = 0; private x = 0; private z = 1;
   constructor(readonly id: string, tex: Texture, props: Props) {
     const A = this.A = new Arena(G, [EDGE[0], EDGE[1]]); A.vol = 0; A.foesFight = false; this.me = new Actor(id, tex, A.fx); this.me.autoFlair = false; this.k = new Kit(this.me, A, KITS[id]); this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: 4000, y0: G, y1: G + 300 }] };
-    A.join(this.me, this.k, this.lvl); FOES.forEach((x, i) => A.addFoe(new Foe(A, x, 'still', i + 1))); this.room = new Room(this.cam, props, null); this.room.d.plane(1).addChild(A.world); this.icon.position.set(0, 140); this.icon.scale.set(1.35); this.room.board.addChild(this.icon); this.c.addChild(this.cam, A.over);
+    A.join(this.me, this.k, this.lvl); FOES.forEach((x, i) => A.addFoe(new Dummy(A, x, 'still', i + 1))); this.room = new Room(this.cam, props, null); this.room.d.plane(1).addChild(A.world); this.icon.position.set(0, 140); this.icon.scale.set(1.35); this.room.board.addChild(this.icon); this.c.addChild(this.cam, A.over);
   }
   get skill() { return this.k.def.skills[this.i]; }
   /** a che punto è la scena, 0..1 */

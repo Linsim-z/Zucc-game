@@ -1,18 +1,19 @@
 /**
- * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in circa venti secondi.
+ * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in circa un minuto.
  *
  *   npm run build && npm test
  *
  * Serve Playwright, che non è fra le dipendenze per non appesantire l'installazione:
  *   npm i --no-save playwright && npx playwright install chromium
  */
-import { HEROES, URL0, browser, chromium, close } from './page.mjs';
+import { HEROES, URL0, chromium, close, fair } from './page.mjs';
+import { play } from './player.mjs';
 
 let bad = 0, good = 0; const check = (ok, msg, extra = '') => { ok ? good++ : bad++; console.log(ok ? '  ok ' : '  NO ', msg, ok ? '' : extra); };
 
 /** apre una pagina ferma: il tempo lo fa scorrere la prova, così il risultato non dipende dalla velocità del computer */
 async function open(query, size = { width: 640, height: 360 }) {
-  const page = await browser.newPage({ viewport: size }), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('requestfailed', r => errors.push('non caricato: ' + r.url()));
+  const page = await fair(size), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('requestfailed', r => errors.push('non caricato: ' + r.url()));
   await page.goto(`${URL0}?manual&q=.3&${query}`); await page.waitForFunction(() => window.__game?.scene, null, { timeout: 40000 });
   await page.evaluate(() => { const g = window.__game; window.run = async (s) => { for (let t = 0; t < s; t += 1 / 60) { g.tick(1 / 60); for (let i = 0; i < 4; i++) await null; if (Math.random() < .1) await new Promise(r => setTimeout(r)); } }; window.tap = async b => { g.input.simulate(b, true); await run(1 / 60); g.input.simulate(b, false); await run(1 / 60); }; });
   return { page, errors };
@@ -67,8 +68,8 @@ async function hub() {
   const { page, errors } = await open('scene=hub&id=linsim'); const r = await page.evaluate(async () => {
     const g = window.__game, s = g.scene, m = s.me, out = {}; await run(.6); for (const [k, x] of [['portone', 300], ['timbratrice', 690], ['bacheca', 1040], ['portineria', 1500], ['caffe', 2230], ['server', 3940]]) { m.setPos(x, 880); await run(.4); const near = s.info.near; await tap('use'); await run(.3); const talk = s.info.talk; for (let i = 0; i < 24 && s.info.talk; i++) { await tap('ok'); await run(.1); } out[k] = near === k && talk && !s.info.talk; }
     await run(.4); await tap('pause'); await run(.3); const x = m.x; g.input.simulate('right', true); await run(.4); g.input.simulate('right', false); out.pausa = m.x === x && !s.info.free; await tap('pause'); await run(.4); out.riprende = s.info.free;
-    m.setPos(4780, 834); await run(.5); out.vicino = s.info.near; await tap('use'); let top = 0; for (let i = 0; i < 170 && !(i > 20 && s.info.free); i++) { await run(.1); top = Math.max(top, s.info.floor); } out.piano = top; out.torna = s.info.free && s.info.floor === 0 && m.y === 834; m.setPos(2790, 880); await run(.4); await tap('use'); for (let i = 0; i < 60 && g.scene?.name !== 'select'; i++) { await run(.1); await new Promise(r => setTimeout(r, 30)); } out.armadietti = g.scene?.name === 'select'; return out; });
-  const talk = ['portone', 'timbratrice', 'bacheca', 'portineria', 'caffe', 'server']; check(!errors.length && talk.every(k => r[k]), 'atrio: si parla e si legge dappertutto', JSON.stringify({ errors, ...r })); check(r.pausa && r.riprende, 'atrio: la pausa ferma il gioco e si riprende', JSON.stringify(r)); check(r.vicino === 'ascensore' && r.piano > .99 && r.torna, "atrio: l'ascensore sale al piano 1 e torna", JSON.stringify(r)); check(r.armadietti, 'atrio: dagli armadietti si cambia personaggio', JSON.stringify(r)); await page.close();
+    m.setPos(2790, 880); await run(.4); await tap('use'); for (let i = 0; i < 60 && g.scene?.name !== 'select'; i++) { await run(.1); await new Promise(r => setTimeout(r, 30)); } out.armadietti = g.scene?.name === 'select'; return out; });
+  const talk = ['portone', 'timbratrice', 'bacheca', 'portineria', 'caffe', 'server']; check(!errors.length && talk.every(k => r[k]), 'atrio: si parla e si legge dappertutto', JSON.stringify({ errors, ...r })); check(r.pausa && r.riprende, 'atrio: la pausa ferma il gioco e si riprende', JSON.stringify(r)); check(r.armadietti, 'atrio: dagli armadietti si cambia personaggio', JSON.stringify(r)); await page.close();
 }
 /** le tre abilità e la super di ciascuno: che cosa ci si aspetta da ognuna, provata vicino al primo bersaglio */
 const EFFECT = {
@@ -92,11 +93,13 @@ async function skills(id) {
     // la ricarica dura quanto c'è scritto (le regole dei personaggi possono solo accorciarla, e Sacco e Componente a vuoto tornano subito)
     await reset(); A.foes.forEach(f => { f.x = f.home = 2500; }); m.setPos(500, A.G); for (let i = 0; i < 3; i++) { await reset(); A.foes.forEach(f => { f.x = 2500; }); m.setPos(700, A.G); await go(.1); await cast(i); let t = .05; while (k.cds[i] > 0 && t < 20) { await go(1 / 60); t += 1 / 60; } out.ricarica.push(+(t / k.def.skills[i].cd).toFixed(2)); }
     await reset(); A.foes.forEach((f, i) => { f.x = 1430 + i * 150; f.hp = 1e4; }); m.setPos(1250, A.G); await go(.1); const parte = await cast(3); let inv = true, n = 0; while (k.cast && n++ < 600) { if (n === 60) { A.hurt(30, m.x + 50); inv = k.hp === 100; } await go(1 / 60); } await go(3); out.super = [parte, inv, Math.round(A.foes.reduce((a, f) => a + 1e4 - f.hp, 0)), +(n / 60).toFixed(1)];
-    await go(6); out.resta = { colpi: A.shots.length, camera: !!A.cam, presi: A.foes.filter(f => f.held).length, oggetti: A.world.children.length - kids, stato: m.state }; out.nan = nan; return out;
+    // un gesto cominciato mentre si sale non deve trasformare il salto in un volo
+    out.alto = []; for (const i of [-1, 4, 0, 1, 2, 3]) { await reset(); let h = 0; g.input.simulate('jump', true); await go(.07); if (i === 4) g.input.simulate('hit', true); else if (i >= 0) k.press(i); for (let j = 0; j < 90; j++) { if (i === 4 && j % 4 === 0) g.input.simulate('hit', j % 8 === 0); await go(1 / 60); h = Math.max(h, A.G - m.y); } g.input.simulate('hit', false); g.input.simulate('jump', false); out.alto.push(Math.round(h)); await done(); }
+    await reset(); await go(6); out.resta = { colpi: A.shots.length, camera: !!A.cam, presi: A.foes.filter(f => f.held).length, oggetti: A.world.children.length - kids, stato: m.state }; out.nan = nan; return out;
   }, EFFECT[id]);
   NAMES.push(...r.nomi); CDS[id] = r.cds;
   check(!errors.length && !r.nan && r.fa.every(Boolean), `${id}: ${r.nomi.slice(0, 3).join(', ')} partono e fanno effetto`, JSON.stringify({ errors, ...r })); check(r.interrompe.every(Boolean), `${id}: lo scatto interrompe il recupero di ogni abilità`, JSON.stringify(r.interrompe)); check(r.ricarica.every(v => v > .15 && v < 1.03) && r.ricarica[0] > .6, `${id}: le ricariche durano quanto promesso`, JSON.stringify(r.ricarica));
-  check(r.super[0] && r.super[1] && r.super[2] >= 180 && r.super[2] <= 245, `${id}: ${r.nomi[3]} vale ${r.super[2]} danni su tre bersagli, senza farsi male`, JSON.stringify(r.super)); check(!r.resta.colpi && !r.resta.camera && !r.resta.presi && r.resta.oggetti < 6 && ['idle', 'flair'].includes(r.resta.stato), `${id}: dopo la super torna tutto a posto`, JSON.stringify(r.resta)); await page.close();
+  check(r.super[0] && r.super[1] && r.super[2] >= 180 && r.super[2] <= 245, `${id}: ${r.nomi[3]} vale ${r.super[2]} danni su tre bersagli, senza farsi male`, JSON.stringify(r.super)); check(r.alto.every(h => h < r.alto[0] + 120), `${id}: colpendo in salita non si vola (${r.alto[0]} px di salto, ${Math.max(...r.alto.slice(1))} con le mosse)`, JSON.stringify(r.alto)); check(!r.resta.colpi && !r.resta.camera && !r.resta.presi && r.resta.oggetti < 6 && ['idle', 'flair'].includes(r.resta.stato), `${id}: dopo la super torna tutto a posto`, JSON.stringify(r.resta)); await page.close();
 }
 /** la sala: dentro dalla porta dell'atrio, diapositive, ricariche veloci, pausa, e di nuovo in atrio */
 async function gym() {
@@ -105,6 +108,14 @@ async function gym() {
     await run(.6); G().me.setPos(3146, 880); await run(.4); out.porta = G().info.near; await tap('use'); out.entra = await wait('gym'); const s = G(), k = s.k; s.me.setPos(1262, 880); await run(.3); const a = s.info.slide; await tap('a1'); await run(.3); out.usa = k.uses[0] === 1; out.lavagna = s.info.slide !== a || a === 1; await run(1.2); await tap('a1'); await run(.1); out.aspetta = k.uses[0] === 1;
     await tap('opt'); await run(.7); await tap('a1'); await run(.1); out.veloci = k.uses[0] === 2; await run(1); const d = k.uses[0]; await tap('pause'); await run(.3); await tap('a1'); await run(.2); out.pausa = k.uses[0] === d; await tap('pause'); await run(.4); s.me.setPos(236, 880); await run(.4); await tap('use'); out.esce = await wait('hub'); return out; });
   check(!errors.length && r.porta === 'formazione' && r.entra && r.esce, "sala formazione: si entra dall'atrio e si torna", JSON.stringify({ errors, ...r })); check(r.usa && r.aspetta && r.veloci && r.pausa, 'sala formazione: ricariche, prova veloce e pausa', JSON.stringify(r)); await page.close();
+}
+/** i comandi veri del colpo semplice: tasti, clic, tocco; G è lo schermo intero e non deve colpire */
+async function keys() {
+  const { page, errors } = await open('scene=prova&id=bardal'); const r = await page.evaluate(async () => {
+    const g = window.__game, k = g.scene.k, out = {}; let full = 0; g.fullscreen = () => { full++; }; await run(.5); const key = async (code, t = .05) => { const b = k.bashes; for (const e of ['keydown', 'keyup']) { window.dispatchEvent(new KeyboardEvent(e, { code, key: code, bubbles: true })); await run(t); } await run(.7); return k.bashes - b; };
+    out.f = await key('KeyF'); out.h = await key('KeyH'); out.g = await key('KeyG'); out.pieno = full; out.tenuto = await key('KeyF', 1.5); let b = k.bashes; const cv = g.app.canvas, ptr = (n, e, o) => n.dispatchEvent(new PointerEvent(e, { bubbles: true, pointerId: 1, button: 0, ...o }));
+    ptr(cv, 'pointerdown', { pointerType: 'mouse' }); await run(.05); ptr(cv, 'pointerup', { pointerType: 'mouse' }); await run(.7); out.clic = k.bashes - b; const p = document.querySelector('#pad button[data-b="hit"]'); p.setPointerCapture = () => {}; b = k.bashes; ptr(p, 'pointerdown', { pointerType: 'touch' }); await run(.05); ptr(p, 'pointerup', { pointerType: 'touch' }); await run(.7); out.tocco = k.bashes - b; out.visibile = document.getElementById('pad').classList.contains('kit'); return out; });
+  check(!errors.length && r.f === 1 && r.h === 1 && r.g === 0 && r.pieno === 1 && r.tenuto >= 3 && r.clic === 1 && r.tocco === 1 && r.visibile, 'comandi: F, H, clic e COLPO colpiscono (tenendo premuto si continua), G è lo schermo intero', JSON.stringify({ errors, ...r })); await page.close();
 }
 /** il registro: dal leggio si apre, si leggono tutte le pagine, si salta dall'indice, si volta indietro; chiuso, il gioco riprende. Poi dalla pausa, in atrio e in sala */
 async function registry() {
@@ -119,11 +130,62 @@ async function registry() {
   check(!errors.length && r.leggio === 'registro' && r.apre && r.n >= 29 && r.pagine.length === r.n && new Set(r.pagine).size === r.n, `registro: dal leggio si apre e si leggono tutte e ${r.n} le pagine doppie`, JSON.stringify({ errors, ...r })); check(!r.fuori.length && !r.vuote.length, 'registro: ogni testo sta nella sua pagina e ogni creatura ha il suo disegno', JSON.stringify([r.fuori, r.vuote]));
   check(r.fine && r.indietro && r.famiglia === 'printer' && r.indice === 'index' && r.scelta === 'modal', 'registro: avanti, indietro, linguette e indice', JSON.stringify(r)); check(r.fermo && r.chiude && r.riprende && r.pausa && r.sala, 'registro: chiuso, il gioco riprende; si apre anche dalla pausa, in atrio e in sala', JSON.stringify(r)); await page.close();
 }
+/** dall'atrio al piano 1 e ritorno: si sale, si esce dalla cabina, si guarda la pausa, si torna giù */
+async function lift() {
+  const { page, errors } = await open('scene=hub&id=linsim'); const r = await page.evaluate(async () => { const g = window.__game, out = {}, wait = async (f, n = 160) => { for (let i = 0; i < n && !f(); i++) { await run(.1); await new Promise(r => setTimeout(r, 20)); } return !!f(); };
+    await run(.6); let s = g.scene; s.me.setPos(4780, 834); await run(.5); out.vicino = s.info.near; await tap('use'); let top = 0; await wait(() => { if (g.scene === s) top = Math.max(top, s.info.floor); return g.scene?.name === 'floor1'; }); out.sale = top; s = g.scene; out.arriva = s?.name === 'floor1' && await wait(() => s.info.free); out.fuori = s.info.x > 480 && s.info.y === 880 && s.me.view.pivot.y === 0; out.chi = s.snapshot().id;
+    await tap('pause'); await run(.3); const x = s.info.x; g.input.simulate('right', true); await run(.4); g.input.simulate('right', false); out.pausa = s.info.x === x && !s.info.free; for (let i = 0; i < 3; i++) await tap('down'); await tap('ok'); out.torna = await wait(() => g.scene?.name === 'hub') && await wait(() => g.scene.info?.free); return out; });
+  check(!errors.length && r.vicino === 'ascensore' && r.sale > .5 && r.arriva && r.fuori && r.chi === 'linsim', "ascensore: dall'atrio si arriva al Piano 1 con lo stesso personaggio", JSON.stringify({ errors, ...r })); check(r.pausa && r.torna, 'Piano 1: dalla pausa si torna in atrio', JSON.stringify(r)); await page.close();
+}
+/** il piano intero, giocato dall'ascensore all'ascensore: alla fine sono andati a casa in 12 e sono tornate a posto 19 cose (nove foglietti compresi), come dice floor1.layout.json. `weak` abbassa la vita di chi c'è: qui si prova la strada, non la difficoltà (per quella: npm run balance -- piano) */
+async function floor(id) {
+  const { page, errors } = await open('scene=piano1&id=' + id); const r = await page.evaluate(play, { weak: 14, dodge: .75, lost: .05, haste: .2, sec: 260 }); const n = Object.keys(r.rooms).length;
+  check(!errors.length && r.slip && r.stuck === null && n === 5 && r.info.home === 12 && r.info.shelved === 19, `${id}: attraversa le cinque stanze del Piano 1 e timbra l'uscita (${Math.floor(r.clock / 60)}:${String(Math.floor(r.clock % 60)).padStart(2, '0')})`, JSON.stringify({ errors, ...r, info: { ...r.info, foes: r.info.foes.length } })); await page.close();
+}
+/** una stanza: i cancelli scendono, le ondate arrivano, chi perde riprova da lì con i conti giusti, chi vince trova una tazza calda */
+async function rooms() {
+  const { page, errors } = await open('scene=piano1&id=tacmar&room=0'); const r = await page.evaluate(async () => {
+    const g = window.__game, s = g.scene, A = s.A, k = s.k, m = s.me, out = {}, I = g.input, H = s.rooms.halls, wait = async (f, n = 200) => { for (let i = 0; i < n && !f(); i++) await run(.05); return !!f(); }, kill = async () => { for (const f of A.foes) if (f.alive) A.hit(f, { dmg: 999, x: m.x, raw: true }); await run(.1); };
+    await run(.4); out.aperta = H[0].state === 'wait' && !H[0].a.shut; I.simulate('right', true); out.chiude = await wait(() => H[0].state === 'fight'); out.cancelli = H[0].a.shut && H[0].b.shut; m.setPos(3980, 880); await run(1); out.trattiene = m.x < H[0].d.r; I.simulate('right', false); out.scesi = H[0].a.q === 1;
+    out.prima = await wait(() => !H[0].due && s.info.left >= 1); for (let i = 0; i < 160 && !H[0].wave; i++) { await kill(); await run(.05); } out.ondata = await wait(() => s.info.foes.some(f => f.coming)); const c = s.info.foes.filter(f => f.coming).length; out.arrivano = c >= 1 && !A.foes.some(f => f.coming && f.alive); await wait(() => !A.foes.some(f => f.coming)); out.davanti = A.foes.filter(f => f.alive).length >= c;
+    // Pazienza finita: cartellino, si riprova dalla stessa stanza
+    const casa = s.info.home; k.hp = 3; A.hurt(20, m.x + 50); await run(.2); out.finita = s.info.over && k.hp <= 0; out.cartellino = await wait(() => s.info.slip); await run(2.2); await tap('ok'); out.riprova = await wait(() => s.info.free); out.capo = k.hp === 100 && H[0].state === 'wait' && !H[0].a.shut && m.x < H[0].d.l && s.info.home < casa && s.info.breaks === 1;
+    // e questa volta la si finisce
+    I.simulate('right', true); await wait(() => H[0].state === 'fight'); I.simulate('right', false); for (let i = 0; i < 160 && H[0].state !== 'free'; i++) { if (!A.foes.some(f => f.coming)) await kill(); await run(.1); } out.libera = H[0].state === 'free' && !H[0].a.shut; out.casa = s.info.home === 3; out.tazza = s.info.cups === 1; k.hp = 50; const cup = s.cups[0].x; m.setPos(cup, 880); out.calda = await wait(() => k.hp === 68 && !s.info.cups, 40); m.setPos(4500, 880); await run(.3); out.passa = m.x > 4400; return out; });
+  check(!errors.length && r.aperta && r.chiude && r.cancelli && r.trattiene && r.scesi, 'stanze: entrando i cancelli scendono e non si esce', JSON.stringify({ errors, ...r })); check(r.prima && r.ondata && r.arrivano && r.davanti, 'stanze: finita un\'ondata, la prossima esce dalla foschia', JSON.stringify(r)); check(r.finita && r.cartellino && r.riprova && r.capo, 'Pazienza finita: si riprova dalla stanza, con i conti di prima', JSON.stringify(r)); check(r.libera && r.casa && r.tazza && r.calda && r.passa, 'stanze: liberata, si passa e la tazza ridà Pazienza', JSON.stringify(r)); await page.close();
+}
+/** cose da leggere, caffè una volta sola, colleghi svegliati; l'uscita c'è solo quando tutte le stanze sono libere */
+async function lounge() {
+  const { page, errors } = await open('scene=piano1&id=capfra&room=5'); const r = await page.evaluate(async () => {
+    const g = window.__game, s = g.scene, m = s.me, k = s.k, out = {}, say = async () => { const t = s.info.talk; for (let i = 0; i < 24 && s.info.talk; i++) { await tap('ok'); await run(.1); } return t && !s.info.talk; }; await run(.5); out.letti = [];
+    for (const [id, x] of [['mese', 880], ['idrante', 4250], ['posta', 5870], ['lavagna', 9720], ['smarriti', 17660]]) { m.setPos(x, 880); await run(.4); const near = s.info.near; await tap('use'); await run(.3); out.letti.push(near === id && await say()); }
+    k.hp = 20; m.setPos(7215, 880); await run(.4); out.caffe = s.info.near; await tap('use'); await run(1.4); out.primo = k.hp === 80 && await say(); await run(.3); await tap('use'); await run(1.4); out.secondo = k.hp === 80 && await say();
+    out.colleghi = []; for (const x of [7520, 8080, 11080, 14230]) { m.setPos(x - 20, 880); await run(.4); const n = s.info.near; await tap('use'); await run(1.6); out.colleghi.push(n === 'pal' && Math.abs(m.x - x) > 90 && await say()); await run(.2); }
+    m.setPos(18040, 880); await run(.4); out.esci = s.info.near; s.rooms.halls[4].state = 'wait'; await run(.2); out.chiuso = s.info.near; return out; });
+  check(!errors.length && r.letti.every(Boolean), 'Piano 1: si legge dappertutto', JSON.stringify({ errors, ...r })); check(r.caffe === 'caffe' && r.primo && r.secondo, 'Piano 1: il caffè ridà Pazienza una volta sola', JSON.stringify(r)); check(r.colleghi.length === 4 && r.colleghi.every(Boolean), 'Piano 1: con i colleghi svegliati si parla stando di fianco', JSON.stringify(r)); check(r.esci === 'esci' && r.chiuso !== 'esci', "Piano 1: l'ascensore si prende solo a stanze libere", JSON.stringify(r)); await page.close();
+}
+/** ogni creatura del piano: attacca, fa male, sente i colpi, regge gli stati delle abilità e poi se ne va davvero */
+async function creatures() {
+  const { page, errors } = await open('scene=piano1&id=sarluc&room=5'); const r = await page.evaluate(async () => {
+    const g = window.__game, s = g.scene, A = s.A, m = s.me, k = s.k, out = {}, X = 9400; let nan = false; const go = async t => { for (let i = 0; i < t * 60; i++) { await run(1 / 60); if (A.foes.some(f => ![f.x, f.y, f.hp].every(Number.isFinite))) nan = true; } };
+    for (const [who, how, n] of [['numb', 'mist'], ['toast', 'drop'], ['postits', 'mist', 3], ['chair', 'mist'], ['priority', 'mist']]) { const o = out[who] = {}; m.setPos(X, 880); k.hp = 100; A.graceT = 0; const F = s.rooms.spawn([who, X + (who === 'toast' ? 330 : 240), how, n]); const helper = who === 'priority' ? s.rooms.spawn(['numb', X + 380, 'mist']) : []; o.attacca = false; for (let i = 0; i < 110 && !o.attacca; i++) { await go(.1); if (m.x !== X) m.setPos(X, 880); if (who === 'priority') { if (helper[0]?.hot > 0) o.attacca = true; } else if (k.hp < 100) o.attacca = true; }
+      const f = F.find(q => q.alive), h = f.hp; o.stati = true; for (const st of ['stun', 'sleep', 'dance', 'mute', 'drunk', 'hang', 'split', 'flat', 'grab', 'open', 'burn']) { if (!f.alive) break; f.put(st, .25); f.held = st === 'hang'; await go(.12); f.drop(st); f.held = false; await go(.03); } o.stati = f.alive; A.hit(f, { dmg: 3, x: m.x, raw: true }); await go(.05); o.sente = f.hp < h; for (const q of [...F, ...helper]) if (q.alive) A.hit(q, { dmg: 999, x: m.x, raw: true }); await go(.1); o.cede = [...F, ...helper].every(q => !q.alive); for (let i = 0; i < 90 && A.foes.length; i++) await go(.1); o.esce = !A.foes.length; A.clear(); }
+    out.nan = nan; return out; });
+  const names = { numb: "L'Assuefatto", toast: 'Toast', postits: 'Sciame di post-it', chair: 'Sedia girevole', priority: 'Priorità Alta' }; for (const w in names) { const o = r[w]; check(!errors.length && !r.nan && o.attacca && o.stati && o.sente && o.cede && o.esce, `${names[w]}: attacca, sente i colpi e alla fine se ne va`, JSON.stringify({ errors, ...o })); } await page.close();
+}
 function rules() {   // regole di progetto delle ricariche: vedi docs/ABILITA.md
   const all = Object.entries(CDS), off = all.filter(([, c]) => c[0] < 4 || c[0] > 8 || c[3] < 70 || c[3] > 90 || c.slice(0, 3).some(v => v > 15) || c[0] + c[1] + c[2] < 20 || c[0] + c[1] + c[2] > 32); check(all.length === 10 && !off.length, 'ricariche dentro le regole di progetto', JSON.stringify(off)); check(new Set(NAMES).size === 40, 'quaranta abilità con quaranta nomi diversi', NAMES.join());
 }
 async function sizes() {
-  for (const [w, h, where = 'hub'] of [[390, 844], [844, 390], [720, 900], [2560, 1080], [844, 390, 'prova'], [2560, 1080, 'prova']]) { const { page, errors } = await open(`scene=${where}&id=benmir`, { width: w, height: h }); const ok = await page.evaluate(async () => { await run(.3); const g = window.__game; g.app.render(); return g.W * g.scale <= innerWidth + 1 && 1080 * g.scale <= innerHeight + 1; }); check(ok && !errors.length, `${where === 'hub' ? 'atrio' : 'sala'}: si adatta a ${w}×${h}`, errors.join(' | ')); await page.close(); }
+  for (const [w, h, where = 'hub'] of [[390, 844], [844, 390], [720, 900], [2560, 1080], [844, 390, 'prova'], [2560, 1080, 'prova'], [390, 844, 'piano1'], [844, 390, 'piano1'], [2560, 1080, 'piano1']]) { const { page, errors } = await open(`scene=${where}&id=benmir`, { width: w, height: h }); const ok = await page.evaluate(async () => { await run(.3); const g = window.__game; g.app.render(); return g.W * g.scale <= innerWidth + 1 && 1080 * g.scale <= innerHeight + 1; }); check(ok && !errors.length, `${{ hub: 'atrio', prova: 'sala', piano1: 'Piano 1' }[where]}: si adatta a ${w}×${h}`, errors.join(' | ')); await page.close(); }
+}
+/** i pulsanti a schermo: nessuno sopra un altro, nessuno fuori, e le abilità si vedono sempre (nel quadrante, o da sole se il telefono è in verticale) */
+async function thumbs() {
+  const { page, errors } = await open('scene=piano1&id=becale&room=0', { width: 844, height: 390 }), bad = []; await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 5 })));
+  for (const [width, height] of [[844, 390], [667, 375], [932, 430], [390, 844], [360, 640], [1180, 820]]) { await page.setViewportSize({ width, height }); bad.push(...await page.evaluate(async () => {
+    await run(.7); const at = `${innerWidth}×${innerHeight}: `, out = [], B = [...document.querySelectorAll('#pad button')].map(e => ({ e, n: e.dataset.b, r: e.getBoundingClientRect() })).filter(b => b.r.width); if (B.length !== 12) out.push(at + B.length + ' pulsanti');
+    B.forEach((a, i) => { const x = a.r.left + a.r.width / 2, y = a.r.top + a.r.height / 2, q = window.__game.toView(x, y); if (a.r.left < 0 || a.r.top < 0 || a.r.right > innerWidth || a.r.bottom > innerHeight) out.push(`${at}${a.n} esce dallo schermo`); if (getComputedStyle(a.e).color === 'rgba(0, 0, 0, 0)' && (q.y < 0 || q.y > 1080)) out.push(`${at}${a.n} non si vede`); for (const b of B.slice(i + 1)) if (Math.hypot(x - b.r.left - b.r.width / 2, y - b.r.top - b.r.height / 2) < (a.r.width + b.r.width) / 2 - 3) out.push(`${at}${a.n} sopra ${b.n}`); }); return out; })); }
+  check(!errors.length && !bad.length, 'pulsanti a schermo: sei misure di telefono, nessuno coperto, nessuno invisibile', [...errors, ...bad].join(' | ')); await page.close();
 }
 /** senza accelerazione grafica i personaggi non si possono disegnare: il gioco lo deve dire, non restare nero */
 async function noWebgl() {
@@ -136,6 +198,6 @@ async function noWebgl() {
   check(!errors.length && out.every(r => !r.webgl && r.testo?.includes('WebGL') && r.siLegge && !r.tele), 'senza accelerazione grafica spiega cosa fare, invece di restare nero', JSON.stringify({ errors: [...new Set(errors)], out })); await b.close();
 }
 // una coda sola, sei pagine per volta: più di così, su un computer piccolo, si rubano il tempo a vicenda
-const t0 = Date.now(), only = process.argv[2], jobs = [registry, menu, monitor, hub, gym, sizes, drink, noWebgl, ...HEROES.flatMap(id => [skills, moves, turns].map(f => Object.defineProperty(() => f(id), 'name', { value: `${f.name} ${id}` })))].filter(j => !only || j.name.includes(only));
+const t0 = Date.now(), only = process.argv[2], jobs = [registry, menu, monitor, hub, lift, gym, keys, rooms, lounge, creatures, sizes, thumbs, drink, noWebgl, ...HEROES.flatMap(id => [skills, floor, moves, turns].map(f => Object.defineProperty(() => f(id), 'name', { value: `${f.name} ${id}` })))].filter(j => !only || j.name.includes(only));
 const worker = async () => { for (let j; (j = jobs.shift());) await j().catch(e => check(false, `${j.name}: la prova si è interrotta`, e.message)); }; await Promise.all(Array.from({ length: 6 }, worker)); if (!only) rules();
 console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); await close(bad ? 1 : 0);

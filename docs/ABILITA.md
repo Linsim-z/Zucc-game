@@ -1,6 +1,6 @@
 # Le abilità
 
-Ogni personaggio ha tre abilità e una super, ciascuna con la sua ricarica, più una regola propria che cambia il modo di usarle. Quaranta mosse, nessuna ripetuta.
+Ogni personaggio ha tre abilità e una super, ciascuna con la sua ricarica, più una regola propria che cambia il modo di usarle. Quaranta mosse, nessuna ripetuta. Fra l'una e l'altra c'è il **colpo semplice**, sempre pronto.
 
 Si provano nella **sala formazione**: la porta rossa nell'atrio, oppure `?scene=prova&id=tacmar` in fondo all'indirizzo. Con `T` (Select sul gamepad, un tocco sulla scritta dal telefono) le ricariche diventano velocissime. Nel menu, scegliendo uno dei quattro quadranti, il monitor recita l'abilità dal vivo.
 
@@ -9,6 +9,8 @@ Si provano nella **sala formazione**: la porta rossa nell'atrio, oppure `?scene=
 | Tastiera | `1` `2` `3`, oppure `U` `I` `O`, oppure `C` `V` `B` | `R` o `4`, oppure `L`, oppure `N` |
 | Gamepad | LB, RB, LT | RT |
 | Telefono | i quadranti a schermo | il quadrante grande |
+
+Il colpo semplice è su `F`, `H` o clic sinistro, X sul gamepad, COLPO sul telefono.
 
 ## Le regole comuni
 
@@ -26,6 +28,10 @@ Le tre ricariche normali di un personaggio, sommate, stanno sempre fra 20 e 32 s
 **La super arriva prima a chi si dà da fare.** La sua ricarica scende con il tempo, e ogni danno inflitto toglie 0,03 secondi, al massimo 1,5 per colpo. È la via di mezzo fra i giochi in cui conta solo l'orologio e quelli, come [Overwatch](https://overwatch.fandom.com/wiki/Ultimate_ability) o [Marvel Rivals](https://www.videogamer.com/guides/marvel-rivals-ultimate-charge-faster), dove la super si carica soprattutto facendo danni.
 
 **Niente mana.** In *Have a Nice Death* le armi del mantello non costano mana e hanno solo un [tempo di ricarica](https://haveanicedeath.wiki.gg/wiki/Weapons): qui vale per tutto. Un quadrante che si riempie si capisce al volo.
+
+**Il colpo semplice riempie i vuoti.** Tre mosse che si concatenano ripremendo o tenendo premuto; la terza è la più forte. Vale circa dodici danni al secondo per tutti (TACMAR, che è un pugile, qualcosa in più), rimanda indietro i proiettili e si interrompe in ogni istante. Ognuno ha le sue: la racchetta di BARDAL, le pagine di LINSIM, la spina di FRAIVA.
+
+**In aria si resta un attimo sospesi, ma solo scendendo.** Chi colpisce mentre sale pesa come prima: altrimenti ogni gesto diventerebbe un volo.
 
 **Ogni gesto segue la stessa grammatica.** Un anticipo breve (al massimo 120 millesimi), la scia, un fermo immagine all'impatto tanto più lungo quanto il colpo è forte, le molle che si assestano, un recupero che si può interrompere con uno scatto o un salto. Le fonti sono [Masahiro Sakurai sul fermo immagine](https://sourcegaming.info/2015/11/11/thoughts-on-hitstop-sakurais-famitsu-column-vol-490-1/) e i [dodici principi dell'animazione applicati ai videogiochi](https://www.gamedeveloper.com/production/the-12-principles-of-animation-in-video-games).
 
@@ -171,12 +177,12 @@ Un giocatore automatico usa tutti e dieci sempre nello stesso modo e misura il r
 | SARLUC | 10,1 | 18,7 | 18% / 12% | −10% |
 | BARDAL | 10,5 | 15,5 | 38% / 17% | −10% |
 | MADSTE | 9,1 | 19,4 | 28% / 28% | −7% |
-| CAPFRA | 11,9 | 21,2 | 20% / 14% | +6% |
-| CICGIU | 8,3 | 20,6 | 49% / 47% | +2% |
+| CAPFRA | 11,5 | 21,2 | 20% / 14% | +5% |
+| CICGIU | 8,3 | 20,6 | 49% / 47% | +3% |
 | LINSIM | 9,3 | 17,1 | 64% / 34% | −1% |
-| BECALE | 8,9 | 22,4 | 18% / 16% | −6% |
+| BECALE | 8,9 | 22,4 | 18% / 16% | −5% |
 | BENMIR | 9,7 | 24,0 | 44% / 38% | +15% |
-| FRAIVA | 11,9 | 17,1 | 47% / 23% | +4% |
+| FRAIVA | 11,9 | 17,1 | 47% / 23% | +5% |
 
 *Controllo* è la parte di tempo in cui i bersagli non possono fare niente. Il *valore* conta per metà i danni su uno e per metà quelli su tre, poi aggiunge il controllo in più o in meno rispetto alla media.
 
@@ -184,7 +190,9 @@ Un giocatore automatico usa tutti e dieci sempre nello stesso modo e misura il r
 
 - Il giocatore automatico non sbaglia mai il tempo di BENMIR. A chi preme fuori battuta BENMIR rende circa il 5% *meno* della media.
 - SARLUC e BARDAL sembrano bassi perché annullare un colpo e curarsi non fanno danno.
-- È una sfida contro manichini. Con i nemici veri andrà rifatta.
+- È una sfida contro manichini. La misura con i nemici veri è qui sotto.
+
+**Contro i nemici veri** la differenza si assottiglia: attraversando il Piano 1 i dieci stanno fra −9% e +6% di tempo, media di tre partite. Tempi e Pazienza persa di ognuno sono in [PIANI.md](PIANI.md#è-troppo-facile-o-troppo-difficile).
 
 **Le super** contro tre bersagli fanno fra 225 e 232 danni in tutto. Fa eccezione CAPFRA, fra 190 e 240, perché dipende da quali colleghi si collegano alla chiamata.
 
@@ -215,6 +223,10 @@ npm run build && npm run balance
 npm run balance -- lunghi
 ```
 
+```bash
+npm run balance -- piano
+```
+
 ## Cambiare una mossa
 
 Ogni personaggio ha un file in `src/characters/skills/`, per esempio `becale.ts`.
@@ -224,11 +236,13 @@ Ogni personaggio ha un file in `src/characters/skills/`, per esempio `becale.ts`
 - **Come si muove il corpo** è in `clip`, che riceve la posa e il tempo.
 - **La regola propria** sta prima delle abilità: `power` cambia i danni, `rate` la velocità delle ricariche, `meter` disegna l'indicatore.
 
+Il **colpo semplice** è la voce `basic`, in fondo allo stesso file: tre righe, una per mossa, con danno (`dmg`), durata (`T`) e quanto arriva lontano (`reach`).
+
 `src/combat/arena.ts` contiene quello che le abilità possono chiedere al mondo: colpire, spingere, fermare il tempo, lanciare oggetti.
 
 ## Da decidere insieme
 
-- Serve un **attacco base** senza ricarica? Oggi non c'è: fra un'abilità e l'altra ci si muove e si schiva.
+- Il **colpo semplice** è una proposta, arrivata insieme al primo piano: senza, fra un'abilità e l'altra non c'era niente da premere. Va bene così, o deve contare di più?
 - La vita si chiama **Pazienza**. Il nome piace?
 - La super va bene **ogni minuto abbondante**, o deve essere più rara e più forte?
 - Come **crescono** le abilità salendo di piano: varianti, potenziamenti, scelte alla *Have a Nice Death*?

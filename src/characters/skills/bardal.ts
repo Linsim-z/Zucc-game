@@ -7,6 +7,7 @@ import { TAU, clamp, ease, lerp, smooth } from '../../engine/math';
 import { shapes } from '../../fx/fx';
 import { UI, txt } from '../../ui/ui';
 import { arm, foot } from '../clips';
+import { bit } from './basic';
 import { BACK, IN, OUT, SNAP, anim, ready } from './anim';
 import { piece } from './art';
 import { CREAM, DIM, F, L, O, WINE, star, zed } from './icons';
@@ -90,6 +91,12 @@ function court(k: Cast, cx: number, T: number) {
 }
 const RALLY = 8, beat = (i: number) => .62 + 1.72 * (1 - Math.pow(1 - i / RALLY, 1.35));       // istanti dei colpi: sempre più fitti
 
+// ================================================================== colpo semplice: dritto, rovescio, schiacciata
+const dritto = anim([[.075, { yaw: 42, tor: -4, x: -7, aF0: -46, aF1: -18, aF2: 22, aN0: 60, aN1: 100 }, OUT], [.13, { yaw: -10, x: 20, tor: 12, hip: 6, aF0: 90, aF1: 96, aF2: 112, aN0: 8, aN1: 70, fFx: 56, fNr: 30, sx: 1.05 }, SNAP], [.2, { yaw: -32, aF0: 124, aF1: 154, aF2: 184 }, OUT], [.38, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, fFx: null, fNr: null, sx: 1 }]]);
+const rovescio = anim([[.065, { yaw: -38, tor: 2, x: -2, aF0: 124, aF1: 166, aF2: 206, aN0: 50, aN1: 96 }, OUT], [.125, { yaw: 28, x: 24, tor: 13, hip: 6, aF0: 84, aF1: 80, aF2: 76, aN0: -40, aN1: -10, fFx: 58, fNr: 28, sx: 1.05 }, SNAP], [.2, { yaw: 44, aF0: 26, aF1: 4, aF2: -8, aN0: -60 }, OUT], [.4, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, fFx: null, fNr: null, sx: 1 }]]);
+const schiaccia = anim([[.1, { yaw: -13, x: -10, y: 6, tor: -13, hip: -5, head: -14, aN0: 118, aN1: 142, aN2: 146, aF0: 170, aF1: 238, aF2: 268, fFx: 36, fNx: -34 }, OUT], [.165, { yaw: 26, x: 22, y: -14, tor: 15, hip: 6, head: 5, aN0: 34, aN1: 96, aF0: 132, aF1: 112, aF2: 96, sy: 1.08, sx: .96, fNr: 46, fFx: 42 }, SNAP], [.26, { yaw: 48, x: 30, y: 15, tor: 28, aF0: 52, aF1: 40, aF2: 60, sy: .95, sx: 1.04, fNx: -50 }, OUT], [.54, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aN0: null, aN1: null, aN2: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fNr: null, fNx: null, fFx: null }]]);
+const racket = (k: Cast, T: number, wait: number, w = 22) => k.A.smear(() => k.pt('hF', RK), T, { tint: YEL, w, wait });
+
 export const BARDAL: KitDef = {
   id: 'bardal', verb: 'palleggia', accent: YEL, line: 'silenzio, per favore: punto partita', rule: 'Quince, treinta, cuarenta', ruleText: 'Ogni palla a segno è un punto: dopo il 40 il colpo successivo vale doppio, ed è ¡Juego!',
   init(k) { k.m.pts = 0; k.m.pt = 0; k.m.vol = 0; k.m.ball = null; k.m.go = null; },
@@ -97,6 +104,11 @@ export const BARDAL: KitDef = {
   power(k, _f, b) { if (b.kind === 'ball' && k.m.pts === 3 && k.cast?.i !== 3) { k.wasCrit = true; return 2; } return 1; },
   landed(k, f, _n, b) { if (b.kind !== 'ball' || k.cast?.i === 3) return; const i = k.m.pts as number; k.A.word(SAY[i], f.x, f.y - 292, { size: i === 3 ? 72 : 44, color: i === 3 ? GOLD : YEL, ui: i < 3, T: .6 }); k.m.pts = (i + 1) % 4; k.m.pt = 8; if (i === 3) { k.A.sfx('crowd', .6); k.A.shake(.3); k.cut(1, 2); } },
   meter(g, k, t) { for (let i = 0; i < 4; i++) { const on = k.m.pts > i, x = 20 + i * 48, last = i === 3; g.circle(x, 22, 17).fill(0x17151a).circle(x, 22, 15).fill(on ? YEL : last ? 0x4a3c26 : 0x3a363c); if (on) g.moveTo(x - 11, 14).quadraticCurveTo(x, 22, x - 9, 32).stroke({ color: YL, width: 2.6 }); if (last) { const a = k.m.pts === 3 ? .7 + .3 * Math.sin(t * 10) : .35; g.circle(x, 22, 17).stroke({ color: GOLD, width: 3.4, alpha: a }).star(x, 22, 5, 9, 4).fill({ color: GOLD, alpha: a }); } } },
+  basic: [
+    bit({ name: 'Dritto', T: .38, next: .25, hit: .125, dmg: 3, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); dritto(p, c.t); p.armFz = c.t > .09 ? 1 : 0; }, start: k => racket(k, .12, .075) }),
+    bit({ name: 'Rovescio', T: .4, next: .26, hit: .12, dmg: 4, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); rovescio(p, c.t); p.armFz = 1; }, start: k => racket(k, .13, .065) }),
+    bit({ name: 'Schiacciata', T: .54, next: .46, hit: .16, dmg: 6, reach: 180, h: 280, kind: 'ball', kx: 300, ky: 120, stun: .35, stop: .07, swing: ['whoosh', .7, .95], clip(p, c) { base(p, c); schiaccia(p, c.t); p.armFz = c.t < .12 ? -1 : 1; }, start: k => racket(k, .16, .1, 27) }),
+  ],
   skills: [
     {
       name: 'Víbora', cd: 5, T: .55, cancel: .32, aim: 700, grav: .25, move: .25, text: 'Palla tagliata che morde e rimbalza da un bersaglio all’altro. Quando torna, ripremi: la volée la rimanda più forte.',
