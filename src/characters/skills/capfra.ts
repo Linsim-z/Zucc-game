@@ -11,6 +11,7 @@ import { NO_CMD } from '../actor';
 import { MOVES } from '../moves';
 import { RIGS } from '../rigs';
 import { ROSTER, hero } from '../roster';
+import { bit } from './basic';
 import { BACK, OUT, SNAP, anim, ready } from './anim';
 import { piece } from './art';
 import { Double, wash } from './doubles';
@@ -149,12 +150,29 @@ function leap(k: Cast, i: number) {
 function solve(A: Kit['A'], f: Foe) {
   A.later(.12, () => { if (!f.alive) return; A.hit(f, { dmg: 10, kind: 'paper', kx: 40, stun: .4, stop: .06 }); A.sfx('ding', .7, 1.5); const P = [[-34, 2], [-10, 26], [38, -34]]; A.paint(.6, 'front', (g, q) => { const u = clamp(q * 4.5) * 2, x = f.x, y = f.y - 262 - 26 * ease.out3(q), a = 1 - smooth((q - .6) / .4), at = (v: number) => { const i = Math.min(1, Math.floor(v)), w = v - i; return [x + lerp(P[i][0], P[i + 1][0], w), y + lerp(P[i][1], P[i + 1][1], w)]; }; for (const [w, c] of [[17, 0x17151a], [10, TEAL]]) { g.moveTo(x + P[0][0], y + P[0][1]); if (u > 1) g.lineTo(x + P[1][0], y + P[1][1]); const [X, Y] = at(Math.min(u, 1.999)); g.lineTo(X, Y).stroke({ color: c, width: w, alpha: a, cap: 'round', join: 'round' }); } }); });
 }
+// ================================================================== colpo semplice: finestre a comparsa
+const flick = anim([[.055, { x: -7, tor: -5, hip: -3, head: 4, yaw: -30, aF0: 40, aF1: 166, aF2: 206, aN0: -24 }, OUT], [.105, { x: 14, tor: 12, hip: 6, yaw: 12, aF0: 84, aF1: 88, aF2: 76, aN0: -52, aN1: -26, fFx: 52, fNr: 22 }, SNAP], [.18, { aF0: 90, aF1: 96 }], [.32, { x: null, tor: null, hip: null, head: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, fFx: null, fNr: null }]]);
+const back = anim([[.055, { x: 0, tor: 8, yaw: 26, aF0: 60, aF1: 40, aF2: 20 }, OUT], [.105, { x: 17, tor: 6, hip: 5, head: -4, yaw: -24, aF0: 104, aF1: 122, aF2: 142, aN0: -40, fFx: 50, fNr: 20 }, SNAP], [.18, { aF0: 112, aF1: 134 }], [.33, { x: null, tor: null, hip: null, head: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, fFx: null, fNr: null }]]);
+const close = anim([[.1, { x: -14, y: 9, tor: -6, hip: -4, head: 7, yaw: -34, aF0: -20, aF1: 90, aF2: 130, aN0: 50, aN1: 110, sy: .97 }, OUT], [.155, { x: 27, y: 3, tor: 15, hip: 8, head: -4, yaw: 16, aF0: 92, aF1: 94, aF2: 118, aN0: -60, aN1: -30, sx: 1.06, fFx: 66, fNx: -46, fNr: 32 }, SNAP], [.28, { x: 26 }], [.5, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, sx: 1, sy: 1, fFx: null, fNx: null, fNr: null }]]);
+/** una finestra di ologramma che parte dal palmo e schiaffeggia chi trova; q = apertura, v = verso dell'arco */
+function popup(k: Cast, big: boolean, v: number) {
+  const A = k.A, d = k.dir, w = big ? 116 : 78, h = big ? 84 : 54, T = big ? .34 : .24; A.sfx('holo', big ? .5 : .28, big ? 1 : 1.6); A.paint(T, 'front', (g, q) => {
+    const m = k.pt('hF', PALM), e = ease.out3(clamp(q * 1.7)), al = 1 - smooth((q - .5) / .5), x = m.x + d * lerp(10, big ? 96 : 62, e), y = m.y - 8 + (big ? 0 : v * lerp(-34, 30, e)), s = lerp(.4, 1, ease.outBack(clamp(q * 2.6))); g.position.set(x, y); g.rotation = (big ? 0 : v * d * lerp(-.5, .35, e)); g.scale.set(s * d, s); g.skew.y = big ? -.06 : .1 * v;
+    g.rect(-w / 2, -h / 2, w, h).fill({ color: TEAL, alpha: .3 * al }).stroke({ color: PALE, width: 3, alpha: al }).rect(-w / 2, -h / 2, w, 14).fill({ color: PALE, alpha: .75 * al }); const X = d * (w / 2 - 9); g.moveTo(X - 4, -h / 2 + 3).lineTo(X + 4, -h / 2 + 11).moveTo(X + 4, -h / 2 + 3).lineTo(X - 4, -h / 2 + 11).stroke({ color: 0x23484c, width: 3, alpha: al }); for (let i = 0; i < (big ? 3 : 2); i++) g.rect(-w / 2 + 10, -h / 2 + 24 + i * 13, w * (.72 - .2 * i), 4).fill({ color: PALE, alpha: .6 * al }); if (big) g.rect(d * w * .12 - 18, h / 2 - 20, 36, 13).fill({ color: GOLD, alpha: .95 * al });
+  });
+}
+
 export const CAPFRA: KitDef = {
   id: 'capfra', verb: 'delega', accent: TEAL, line: 'basta una mail? no.', rule: 'Organico', ruleText: 'Fino a due avatar insieme. Ognuno in campo accorcia le ricariche del 12%.',
   init(k) { k.m.av = []; k.m.pool = new Map(); k.m.deck = []; k.m.want = 0; },
   rate: (k, i) => i === 3 ? 1 : 1 + .12 * team(k).filter(a => !a.out).length,
   step(k) { if (k.m.av.length && team(k).some(a => a.c.destroyed)) k.m.av = team(k).filter(a => !a.c.destroyed); },
   meter(g, k, t) { for (let i = 0; i < 2; i++) { const av = team(k).find(a => a.slot === i && !a.out), x = i * 78, col = av?.senior ? GOLD : TEAL; g.poly([x + 2, 3, x + 62, 1, x + 64, 41, x, 43]).fill({ color: av ? 0x2f4a4c : 0x2b2730, alpha: .95 }).stroke({ color: av ? col : DIM, width: av ? 3 : 2, alpha: av ? 1 : .7 }); const c = av ? col : 0x4a434d; g.circle(x + 20, 16, 7.5).fill(c).poly([x + 7, 35, x + 11, 26, x + 29, 26, x + 33, 35]).fill(c); if (av) { const u = clamp(1 - av.t / av.life); g.rect(x + 40, 8, 6, 28).fill({ color: 0x17151a, alpha: .8 }).rect(x + 40, 8 + 28 * (1 - u), 6, 28 * u).fill(u < .25 && Math.sin(t * 12) > 0 ? 0xd0705c : col); if (av.senior) star(g, x + 55, 14, 8, 5, GOLD); } } },
+  basic: [
+    bit({ name: 'Finestra', T: .32, next: .22, hit: .105, dmg: 2.8, reach: 186, kind: 'holo', clip(p, c) { ready(p, c); flick(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => popup(k, false, 1) }),
+    bit({ name: 'Un’altra finestra', T: .33, next: .22, hit: .105, dmg: 2.8, reach: 186, kind: 'holo', clip(p, c) { ready(p, c); back(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => popup(k, false, -1) }),
+    bit({ name: 'Chiudi tutto', T: .5, next: .43, hit: .15, dmg: 4, reach: 214, kind: 'holo', kx: 330, ky: -90, stun: .35, stop: .055, swing: ['whoosh', .5, 1], clip(p, c) { ready(p, c); close(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => popup(k, true, 0) }),
+  ],
   skills: [
     {
       name: 'Crea avatar', cd: 8, T: .62, cancel: .36, grav: .5, text: 'Evoca un collega in ologramma: per dieci secondi corre, scatta e colpisce per conto suo. Al massimo due insieme.',

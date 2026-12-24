@@ -37,13 +37,14 @@ Poi si apre http://localhost:5173.
 |---|---|---|
 | Camminare | ← → oppure A D | levetta o croce |
 | Saltare (due volte per il doppio salto) | Spazio, W o ↑ | A |
-| Scattare, anche in aria | Maiusc, K o X | X o B |
+| Colpire (di seguito, tre mosse) | F, H o clic sinistro; si può tenere premuto | X |
+| Scattare, anche in aria | Maiusc, K o X | B |
 | Abilità 1, 2, 3 | 1 2 3, oppure U I O, oppure C V B | LB, RB, LT |
 | Super | R o 4, oppure L, oppure N | RT |
 | Scendere da un ripiano | ↓ + salto | giù + A |
 | Usare, parlare, leggere | E o Invio | Y |
 | Pausa | Esc o P | Start |
-| Audio, schermo intero | M, F | |
+| Audio, schermo intero | M, G | |
 
 Sul telefono compaiono i pulsanti a schermo. Le abilità si usano nella sala formazione, dove `T` (o Select) rende velocissime le ricariche.
 

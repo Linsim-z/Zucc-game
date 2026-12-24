@@ -26,7 +26,7 @@ class Bench implements Scene {
   }
   layout(W: number) { this.W = W; } destroy() {}
   update(dt: number) {
-    const I = game.input, m = this.me, A = this.A, k = this.k; BTN.forEach((b, i) => { if (I.hit(b)) k.press(i); }); if (I.hit('jump')) this.jp = true; if (I.hit('dash')) this.dp = true;
+    const I = game.input, m = this.me, A = this.A, k = this.k; BTN.forEach((b, i) => { if (I.hit(b)) k.press(i); }); if (I.hit('hit')) k.press(4); k.hold = I.held('hit'); if (I.hit('jump')) this.jp = true; if (I.hit('dash')) this.dp = true;
     const c: Cmd = { ...NO_CMD, x: I.axis, down: I.held('down'), jump: I.held('jump'), ...this.cmd }, sim = A.rate(dt); this.acc += sim; while (this.acc >= STEP) { this.acc -= STEP; m.step(STEP, k.step(STEP, { ...c, jumpP: this.jp || !!this.cmd.jumpP, dashP: this.dp || !!this.cmd.dashP }), this.lvl); A.step(STEP); this.jp = this.dp = false; this.cmd.jumpP = this.cmd.dashP = false; }
     m.animate(sim, this.acc / STEP); k.animate(dt); A.animate(dt, sim); this.x = damp(this.x, clamp(m.x - this.W / 2, 0, W0 - this.W), 5, dt); A.view = { x: this.x, y: 0, w: this.W, h: VH }; this.root.x = -this.x; A.over.x = this.x;
   }

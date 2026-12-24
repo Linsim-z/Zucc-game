@@ -7,6 +7,7 @@ import { clamp, ease, lerp, smooth } from '../../engine/math';
 import { COL, UI, txt } from '../../ui/ui';
 import { arm, foot } from '../clips';
 import { palm } from '../moves';
+import { bit } from './basic';
 import { OUT, SNAP, anim, ready, win } from './anim';
 import { group, piece } from './art';
 import { snap } from './doubles';
@@ -62,6 +63,14 @@ function track(k: Kit, dt: number) {
   const s = a.state === 'dash' ? 'Scatto' : a.state === 'djump' ? 'Doppio salto' : a.state === 'air' && a.vy < 0 ? 'Salto' : a.state === 'run' ? 'Corsa' : ''; if (s && s !== m.last) m.acts.push([k.A.t, s]); m.last = s; while (m.acts.length > 8) m.acts.shift();
 }
 
+// ================================================================== colpo semplice: due tratti e una sottolineatura
+const NIB: [number, number] = [566, 288];
+const strokeDn = anim([[.055, { yaw: -32, x: -8, tor: -10, head: 4, aF0: 146, aF1: 172, aF2: 184 }, OUT], [.105, { yaw: 12, x: 20, y: 5, tor: 15, hip: 7, head: -4, aF0: 66, aF1: 58, aF2: 50, sx: 1.04, fFx: 54, fNr: 22 }, SNAP], [.17, { aF0: 50, aF1: 40, aF2: 34 }], [.31, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sx: 1, fFx: null, fNr: null }]]);
+const strokeUp = anim([[.05, { yaw: 24, x: 4, y: 9, tor: 18, aF0: 26, aF1: 20, aF2: 16 }, OUT], [.105, { yaw: -22, x: 24, y: -3, tor: -4, hip: 4, head: -6, aF0: 122, aF1: 142, aF2: 156, sy: 1.03, fFx: 48, fNr: 26 }, SNAP], [.18, { aF0: 134, aF1: 156, aF2: 170 }], [.32, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sy: 1, fFx: null, fNr: null }]]);
+const underline = anim([[.09, { yaw: -34, x: -14, y: 9, tor: -7, hip: -6, head: 5, aF0: -34, aF1: 58, aF2: 96, sx: .98, fFx: 30, fNx: -44 }, OUT], [.14, { yaw: 6, x: 42, y: 12, tor: 15, hip: 9, head: -7, aF0: 100, aF1: 107, aF2: 100, sx: 1.07, sy: .97, fFx: 80, fNx: -54, fNr: 34 }, SNAP], [.27, { x: 44 }], [.5, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNx: null, fNr: null }]]);
+/** tratto di penna che resta un attimo sul foglio */
+const nib = (k: Cast, T: number, wait: number, w = 15) => k.A.smear(() => k.pt('hF', NIB), T, { tint: OR, core: 0xf3eadc, w, wait, life: .17 });
+
 export const SARLUC: KitDef = {
   id: 'sarluc', verb: 'misura', accent: OR, line: 'questa volta è quella buona', rule: 'Al pixel', ruleText: 'Alla distanza esatta segnata a terra ogni colpo vale più del doppio.',
   init(k) { k.m.hist = []; k.m.acts = []; k.m.ht = 0; k.m.hurtT = -9; k.m.lock = 0; },
@@ -79,6 +88,11 @@ export const SARLUC: KitDef = {
     const m = (x0 + x1) / 2; g.moveTo(m - 9, y).lineTo(m + 9, y).moveTo(m, y - 9).lineTo(m, y + 9).stroke({ color: OR, width: 2.6, alpha: al });
   },
   meter(g, k) { const l = k.m.lock as number; g.moveTo(0, 22).lineTo(208, 22).stroke({ color: 0x4a434d, width: 3 }); for (let i = 0; i <= 16; i++) { const on = i >= 12 && i <= 15; g.rect(i * 13 - 1.2, on ? 8 : i % 4 ? 16 : 11, 2.6, on ? 28 : i % 4 ? 12 : 22).fill({ color: on ? OR : 0x91888a, alpha: on ? .5 + .5 * l : .7 }); } const f = k.A.near(k.a.x, 560, k.a.facing)[0]; if (f) { const x = clamp(Math.abs(f.x - k.a.x) / 560) * 208 * .97; g.poly([x, 20, x - 8, 4, x + 8, 4]).fill(l > .5 ? ORL : 0xe6dacd); } },
+  basic: [
+    bit({ name: 'Tratto', T: .31, next: .21, hit: .1, dmg: 3, reach: 176, kind: 'cut', swing: ['zip', .3, 1.7], clip(p, c) { base(p, c); strokeDn(p, c.t); }, start: k => nib(k, .12, .05), fx: k => k.A.slash(k.a.x + k.dir * 52, k.a.y - 112, 98, k.dir > 0 ? -1.5 : Math.PI + 1.5, k.dir > 0 ? .8 : Math.PI - .8, { tint: OR, w: 15, T: .2 }) }),
+    bit({ name: 'Contro tratto', T: .32, next: .21, hit: .1, dmg: 3, reach: 176, kind: 'cut', swing: ['zip', .3, 1.9], clip(p, c) { base(p, c); strokeUp(p, c.t); }, start: k => nib(k, .12, .045), fx: k => k.A.slash(k.a.x + k.dir * 52, k.a.y - 112, 98, k.dir > 0 ? .9 : Math.PI - .9, k.dir > 0 ? -1.5 : Math.PI + 1.5, { tint: OR, w: 15, T: .2 }) }),
+    bit({ name: 'Sottolineatura', T: .5, next: .42, hit: .135, dmg: 5, reach: 244, kind: 'cut', kx: 260, stop: .055, swing: ['zip', .45, 1.3], clip(p, c) { base(p, c); underline(p, c.t); }, start: k => nib(k, .1, .09, 12), fx(k) { const A = k.A, a = k.a, d = k.dir, y = a.y - 96; A.paint(.24, 'front', (g, q) => { const x0 = a.x + d * lerp(20, 200, ease.in3(q)), x1 = a.x + d * (252 + 26 * ease.out3(q)), w = 13 * (1 - q), P = [{ x: x0, y }, { x: (x0 + x1) / 2, y }, { x: x1, y }]; band(g, P, t => w * Math.sin(Math.pow(t, 1.5) * Math.PI) + .4, OR, .9); band(g, P, t => w * .4 * Math.sin(Math.pow(t, 1.5) * Math.PI), 0xf3eadc, 1); g.moveTo(a.x + d * 40, y + 46).lineTo(x1, y + 46).stroke({ color: OR, width: 3 * (1 - q), alpha: .8 }); }); } }),
+  ],
   skills: [
     {
       name: 'Pixel perfect', cd: 4, T: .52, cancel: .33, aim: 520, grav: .15, text: 'Un tratto lungo e sottile. Chi si trova nel riquadro segnato a terra prende un colpo «Al pixel».',

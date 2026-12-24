@@ -246,5 +246,7 @@ export class Actor {
     r.vx = this.vx * m / this.k; r.vy = this.vy / this.k; r.wind = noise1(c.T * .35, 4) * 26;
   }
   /** punto dello scheletro in coordinate "view" (px schermo rispetto ai piedi) */
+  /** punta del piede davanti, qualunque sia il disegno delle gambe in uso */
+  toe() { const q = this.pose.legs === 'run' ? this.rig.point('OF', [28, -4], true) : this.rig.point('oF', RIGS[this.id].legF[3]); return { x: q[0] * this.body.scale.x, y: q[1] * this.k + this.body.position.y }; }
   at(bone: Parameters<Rig['point']>[0], v: [number, number]) { const q = this.rig.point(bone, v); return { x: q[0] * this.body.scale.x, y: q[1] * this.k + this.body.position.y }; }
 }

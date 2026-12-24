@@ -10,6 +10,7 @@ import type { Ctx } from '../clips';
 import { breathe, foot } from '../clips';
 import { hover } from '../moves';
 import type { Pose } from '../../rig/pose';
+import { bit } from './basic';
 import { OUT, SNAP, anim, win } from './anim';
 import { piece } from './art';
 import { A as Arc, CREAM, DIM, F, INK, L } from './icons';
@@ -67,17 +68,31 @@ const onFoe = (f: Foe, i: number) => { const r = clamp(f.tilt.x, -88, 88) * DEG,
 /** disegno di quaderno di programmazione: riquadri tratteggiati che si stringono */
 function dashRect(g: Graphics, x: number, y: number, w: number, h: number, col: number, al: number, t: number) { const P: [number, number][] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]; for (let s = 0; s < 4; s++) { const [a, b] = [P[s], P[s + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(d / 24)); for (let i = 0; i < n; i++) { const u = (i + ((t * 2) % 1)) / n, v = Math.min(1, u + .55 / n); if (u < 1) g.moveTo(lerp(a[0], b[0], u), lerp(a[1], b[1], u)).lineTo(lerp(a[0], b[0], v), lerp(a[1], b[1], v)); } } g.stroke({ color: col, width: 3.4, alpha: al }); }
 
+// ================================================================== colpo semplice: palmo, palmo, soffio
+const palm1 = anim([[.06, { x: -8, tor: -5, hip: -3, yaw: 26, head: 3 }, OUT], [.115, { x: 16, tor: 9, hip: 5, yaw: -26, head: -3, sx: 1.03 }, SNAP], [.34, { x: null, tor: null, hip: null, yaw: null, head: null, sx: 1 }]]);
+const palm2 = anim([[.06, { x: -6, tor: -5, hip: -3, yaw: -44, head: 3 }, OUT], [.115, { x: 18, tor: 9, hip: 5, yaw: 24, head: -3, sx: 1.03 }, SNAP], [.34, { x: null, tor: null, hip: null, yaw: null, head: null, sx: 1 }]]);
+const push2 = anim([[.13, { x: -16, y: 8, tor: -9, hip: -6, head: 6, yaw: -28, sy: .96, sx: 1.03 }, OUT], [.19, { x: 28, y: 0, tor: 13, hip: 8, head: 2, yaw: 8, sy: 1.02 }, SNAP], [.32, { x: 26 }], [.54, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, sx: 1, sy: 1 }]]);
+/** una mano di luce che arriva dove serve, si appoggia e svanisce */
+function touch(k: Cast, y: number, size: number, far: number, wait = 0) { const A = k.A, d = k.dir, a = k.a, s = piece('cicgiu', 'push', 1); s.visible = false; A.add(s, 'front', (_d, u) => { const t = u - wait; if (t < 0) return; s.visible = true; const q = clamp(t / .07), o = smooth((t - .13) / .13); s.position.set(a.x + d * (lerp(34, far, ease.out3(q)) + 16 * o), a.y + y); const S = size * lerp(.6, 1, ease.out3(q)) / 2; s.scale.set(S * d, S); s.alpha = .95 * (1 - o); return t < .26; }); }
+
 export const CICGIU: KitDef = {
-  id: 'cicgiu', verb: 'restituisce', accent: GOLD, line: 'vince su tutto, anche sul foglio di stile', rule: 'Quiete', ruleText: 'Stando fermi si disegnano fino a tre cerchi: l’abilità successiva li spende e colpisce +15% per ciascuno.',
+  id: 'cicgiu', verb: 'restituisce', accent: GOLD, line: 'vince su tutto, anche sul foglio di stile', rule: 'Quiete', ruleText: 'Stando fermi, o con il Soffio, si disegnano fino a tre cerchi: l’abilità successiva li spende e colpisce +15% per ciascuno.',
   init(k) { k.m.calm = 0; k.m.used = 0; k.m.show = 0; k.m.at = 0; },
   step(k, dt) { const still = !k.cast && k.a.grounded && Math.abs(k.a.vx) < 30, was = Math.floor(k.m.calm); if (still) k.m.calm = Math.min(3, k.m.calm + dt / .8); if (Math.floor(k.m.calm) > was) k.A.sfx('bell', .16, .8 + .15 * was); if (!k.cast) k.m.used = 0; },
   cast(k) { k.m.used = Math.floor(k.m.calm); k.m.calm = 0; },
   power: k => 1 + .15 * k.m.used,
+  // il Soffio che arriva a segno disegna un cerchio: anche chi non sta mai fermo trova la quiete
+  landed(k) { const c = k.cast; if (c?.i === 4 && c.s.name === 'Soffio' && !c.d.calm) { c.d.calm = true; k.m.calm = Math.min(3, Math.floor(k.m.calm) + 1); k.A.sfx('bell', .16, .8 + .15 * k.m.calm); } },
   aura(g, k, t) {
     const dt = clamp(t - k.m.at, 0, .05); k.m.at = t; moveHands(k, dt); k.m.show += ((k.cast ? k.m.used : k.m.calm) - k.m.show) * Math.min(1, dt * (k.cast ? 20 : 8)); const a = k.a, v = k.m.show as number, h = a.at('head', [160, 640]); g.position.set(a.view.x + h.x, a.view.y + h.y); if (v < .05) return;
     for (let i = 0; i < 3; i++) { const q = clamp(v - i); if (q > .02) enso(g, 74 + i * 19, q, 6 - i, q >= 1 ? GOLD : 0x8d8450, (q >= 1 ? .85 : .55) * (k.cast ? 1 : .9), -2.2 + i * 1.9 + t * .25 * (i % 2 ? -1 : 1)); }
   },
   meter(g, k) { const v = k.m.show as number; for (let i = 0; i < 3; i++) { const q = clamp(v - i); Arc(g, 24 + i * 50, 22, 15, -70, 250, 3, DIM); if (q > .02) Arc(g, 24 + i * 50, 22, 15, -70, -70 + 320 * q, 6, q >= 1 ? GOLD : 0x8d8450); if (q >= 1) g.circle(24 + i * 50, 22, 4).fill(PALE); } },
+  basic: [
+    bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 3, reach: 182, kind: 'palm', swing: ['whoosh', .28, 1.6], clip(p, c) { base(p, c, 16); palm1(p, c.t); }, start: k => touch(k, -84, 1.15, 118, .06) }),
+    bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 3, reach: 182, kind: 'palm', swing: ['whoosh', .28, 1.8], clip(p, c) { base(p, c, 16); palm2(p, c.t); }, start: k => touch(k, -128, 1.15, 124, .06) }),
+    bit({ name: 'Soffio', T: .54, next: .44, hit: .185, dmg: 6.4, reach: 206, kind: 'palm', kx: 380, ky: -60, stun: .35, stop: .06, swing: ['inhale', .25, 1.7], clip(p, c) { base(p, c, 20); push2(p, c.t); }, start: k => { touch(k, -128, 1.45, 138, .13); touch(k, -78, 1.45, 146, .145); }, fx: k => { const A = k.A, x = k.a.x + k.dir * 120, y = k.a.y - 102; A.paint(.32, 'front', (g, q) => { for (let j = 0; j < 2; j++) g.ellipse(x + k.dir * (20 + (90 + 40 * j) * ease.out3(q)), y, 14 + 12 * q, (52 - 16 * j) * (.6 + .6 * ease.out3(q))).stroke({ color: j ? PALE : GOLD, width: 5 * (1 - q) + .5, alpha: .8 * (1 - q) }); }); } }),
+  ],
   skills: [
     {
       name: 'Quattro once', cd: 6, T: 1.05, cancel: .7, safe: [.03, .56], grav: .25, move: .15, aim: 260, text: 'Per mezzo secondo raccoglie i proiettili nella ruota e li rispedisce raddoppiati. Poi un tocco leggero, un attimo di silenzio, e il bersaglio vola via.',

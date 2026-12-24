@@ -54,7 +54,7 @@ class Gym implements Scene {
 
   update(dt: number) {
     const I = game.input, m = this.me, A = this.A, k = this.k; this.t += dt; this.pause.update(dt); if (this.pause.on) return; if (this.shelf.on) { this.shelf.update(dt); this.cam.visible = this.A.over.visible = !this.shelf.full; return; }
-    if (this.live) { if (I.hit('pause')) { this.pause.toggle(true); I.eat(); return; } if (I.hit('opt')) this.hurry(); if (I.hit('use') && this.near) { I.eat(); this.leave(); return; } BTN.forEach((b, i) => { if (I.hit(b)) k.press(i); }); if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; }
+    if (this.live) { if (I.hit('pause')) { this.pause.toggle(true); I.eat(); return; } if (I.hit('opt')) this.hurry(); if (I.hit('use') && this.near) { I.eat(); this.leave(); return; } BTN.forEach((b, i) => { if (I.hit(b)) k.press(i); }); if (I.hit('hit')) k.press(4); k.hold = I.held('hit'); if (I.hit('jump')) this.jumpP = true; if (I.hit('dash')) this.dashP = true; }
     const cmd: Cmd = this.live ? { x: I.axis, down: I.held('down'), jump: I.held('jump'), jumpP: false, dashP: false } : NO_CMD, sim = A.rate(dt); this.acc += sim;
     while (this.acc >= STEP) { this.acc -= STEP; m.step(STEP, k.step(STEP, { ...cmd, jumpP: this.jumpP, dashP: this.dashP }), this.lvl); A.step(STEP); this.jumpP = this.dashP = false; }
     m.animate(sim, this.acc / STEP); k.animate(dt); A.animate(dt, sim);

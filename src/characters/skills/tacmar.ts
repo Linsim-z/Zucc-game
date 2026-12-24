@@ -5,6 +5,7 @@ import { Spring, TAU, clamp, ease } from '../../engine/math';
 import { shapes } from '../../fx/fx';
 import { arm, foot } from '../clips';
 import { guard } from '../moves';
+import { bit } from './basic';
 import { BACK, IN, OUT, SNAP, anim, ready, win } from './anim';
 import { piece } from './art';
 import { A as Arc, CREAM, DIM, F, GOLD, L, O, glove, star, tip } from './icons';
@@ -78,12 +79,22 @@ function ring(k: Cast, cx: number, T: number) {
   return { hit(d: number, v: number) { side = d; bend.kick(d * v); } };
 }
 
+// ================================================================== colpo semplice: jab, diretto, montante corto
+const jab = anim([[.045, { x: -7, tor: -3, yaw: 13, aF0: 18, aF1: 150, aF2: 160 }, OUT], [.085, { x: 17, y: 3, tor: 12, hip: 5, yaw: -6, aF0: 90, aF1: 91, aF2: 92, sx: 1.05, sy: .98, fFx: 52, fNr: 14 }, SNAP], [.14, { x: 16, aF1: 95 }], [.27, { x: null, y: null, tor: null, hip: null, yaw: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNr: null }]]);
+const cross = anim([[.05, { x: 0, tor: 1, yaw: -38, aN0: -46, aN1: 104, aN2: 122, aF0: 40, aF1: 156 }, OUT], [.1, { x: 31, y: 7, tor: 21, hip: 9, yaw: 54, aN0: 87, aN1: 89, aN2: 91, sx: 1.09, sy: .965, fNx: -40, fNr: 46 }, SNAP], [.17, { x: 30, aN1: 95 }], [.33, { x: null, y: null, tor: null, hip: null, yaw: null, aN0: null, aN1: null, aN2: null, aF0: null, aF1: null, sx: 1, sy: 1, fNx: null, fNr: null }]]);
+const short = anim([[.1, { x: 2, y: 32, tor: 18, hip: 9, yaw: 56, aF0: -46, aF1: 26, aF2: 38, aN0: 28, aN1: 154, head: 9, sx: 1.04, sy: .94 }, OUT], [.16, { x: 28, y: -5, tor: -7, hip: -2, yaw: -30, aF0: 146, aF1: 158, aF2: 164, aN0: -26, aN1: 40, head: -14, sx: .95, sy: 1.09, fNx: -20, fFx: 24, fNr: 46, fFr: 20 }, SNAP], [.25, { y: -3, aF0: 154 }], [.48, { x: null, y: null, tor: null, hip: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, head: null, sx: 1, sy: 1, fNx: null, fFx: null, fNr: null, fFr: null }]]);
+
 export const TACMAR: KitDef = {
   id: 'tacmar', verb: 'incalza', accent: RED, line: 'e il verbale lo scrive il gong', rule: 'Pressione', ruleText: 'Con un bersaglio a portata di guantone le ricariche corrono del 30% in più.',
   init(k) { k.m.near = 0; k.m.counter = 0; },
   step(k, dt) { const on = k.A.near(k.a.x, 290).length > 0; k.m.near = clamp(k.m.near + (on ? dt * 4 : -dt * 1.6)); k.m.counter = Math.max(0, k.m.counter - dt); },
   rate: k => 1 + .3 * k.m.near,
   meter(g, k, t) { const n = k.m.near; for (let i = 0; i < 6; i++) { const on = n * 6 > i, h = 10 + i * 3.4; g.poly([i * 30, 30, i * 30 + 6, 30 - h, i * 30 + 26, 30 - h, i * 30 + 20, 30]).fill({ color: on ? RED : 0x3a343c, alpha: on ? .75 + .25 * Math.sin(t * 9 + i) : 1 }); } if (k.m.counter > 0) glove(g, 200, 18, .8, 1, GOLD); },
+  basic: [
+    bit({ name: 'Jab', T: .27, next: .19, hit: .085, dmg: 3, reach: 152, clip(p, c) { base(p, c, 1.1); jab(p, c.t); }, start: k => k.A.smear(() => k.pt('lF', GF), .08, { tint: RED, w: 16, wait: .045 }) }),
+    bit({ name: 'Diretto', T: .33, next: .22, hit: .1, dmg: 3, reach: 166, swing: ['whoosh', .5, 1.1], clip(p, c) { base(p, c, 1.1); cross(p, c.t); }, start: k => k.A.smear(() => k.pt('lN', GN), .09, { tint: RED, w: 20, wait: .055 }) }),
+    bit({ name: 'Montante corto', T: .48, next: .4, hit: .15, dmg: 5, reach: 160, h: 270, kx: 260, ky: -330, stun: .4, stop: .06, swing: ['whoosh', .65, .9], clip(p, c) { base(p, c, 1.1); short(p, c.t); p.armFz = 1; }, start: k => k.A.smear(() => k.pt('lF', GF), .13, { tint: RED, w: 25, wait: .1 }) }),
+  ],
   skills: [
     {
       name: 'Uno-due', cd: 4, T: .8, cancel: .56, aim: 260, grav: .3, text: 'Jab, diretto e gancio, un passo avanti a colpo. Dopo una schivata al pelo il gancio diventa un montante.',

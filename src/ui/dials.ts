@@ -15,23 +15,27 @@ export function dialFace(r: number) {
 interface Dial { c: Container; ic: Graphics; g: Graphics; key: Container; n: Text; r: number; k: number; shown: number; on: number }
 
 export class Dials {
-  readonly c = new Container(); private info = new Container(); private d: Dial[] = []; private stickT = 0; private bar = new Graphics(); private rule = new Graphics(); private label: Text; private t = 0; private hp = 100; private lag = 100; private W = 1920;
+  readonly c = new Container(); private info = new Container(); private d: Dial[] = []; /** colpo semplice: tre tagli che si accendono uno alla volta */ private jab = new Container(); private cuts = new Graphics(); private jabKey = new Container(); private stickT = 0; private bar = new Graphics(); private rule = new Graphics(); private label: Text; private t = 0; private hp = 100; private lag = 100; private W = 1920;
   constructor(readonly k: Kit) {
+    this.jab.addChild(dialFace(26), this.cuts, this.jabKey); this.c.addChild(this.jab);
     KEYS.forEach((_, i) => {
       const c = new Container(), r = R[i], face = dialFace(r), ic = new Graphics(), g = new Graphics(), key = new Container(), n = txt('', { size: i === 3 ? 46 : 38, bold: true, color: COL.white, anchor: [.5, .5], shadow: 1 });
       k.def.skills[i].icon(ic); ic.scale.set(r / 40 * .72); c.addChild(face, ic, g, n, key); this.c.addChild(c); this.d.push({ c, ic, g, key, n, r, k: 1, shown: -1, on: 1 });
     });
     this.label = txt(k.def.rule, { size: 26, italic: true, color: COL.pale, shadow: .9 }); this.rule.position.set(0, 26); this.label.position.set(232, 22); this.info.addChild(this.bar, this.rule, this.label); this.c.addChild(this.info);
   }
-  device() { this.d.forEach((d, i) => { d.key.removeChildren().forEach(c => c.destroy({ children: true })); if (game.input.device === 'touch') return; const q = keycap(KEYS[i], game.input.device, 32); q.position.set(-(q as any).w / 2, 0); d.key.addChild(q); d.key.position.set(0, d.r + 13); }); this.layout(this.W); }
+  device() {
+    this.jabKey.removeChildren().forEach(c => c.destroy({ children: true })); this.jab.visible = game.input.device !== 'touch'; if (this.jab.visible) { const q = keycap('hit', game.input.device, 32); q.position.set(-(q as any).w / 2, 39); this.jabKey.addChild(q); }
+    this.d.forEach((d, i) => { d.key.removeChildren().forEach(c => c.destroy({ children: true })); if (game.input.device === 'touch') return; const q = keycap(KEYS[i], game.input.device, 32); q.position.set(-(q as any).w / 2, 0); d.key.addChild(q); d.key.position.set(0, d.r + 13); }); this.layout(this.W); }
   layout(W: number) {
-    this.W = W; const touch = game.input.device === 'touch', s = game.ui; this.c.scale.set(touch ? 1 : s); this.c.position.set(touch ? 0 : 44, touch ? 0 : 1080 - 100 * s); this.info.scale.set(touch ? s : 1); this.info.position.set(touch ? 40 : 452, touch ? 34 : -30); this.stickT = 0;
-    if (!touch) { let x = 40; this.d.forEach((d, i) => { d.k = 1; d.c.position.set(x + (i === 3 ? 14 : 0), i === 3 ? -12 : 0); x += 102; }); }
+    this.W = W; const touch = game.input.device === 'touch', s = game.ui; this.c.scale.set(touch ? 1 : s); this.c.position.set(touch ? 0 : 44, touch ? 0 : 1080 - 100 * s); this.info.scale.set(touch ? s : 1); this.info.position.set(touch ? 40 : 540, touch ? 34 : -30); this.stickT = 0;
+    if (!touch) { this.jab.position.set(26, 14); let x = 128; this.d.forEach((d, i) => { d.k = 1; d.c.position.set(x + (i === 3 ? 14 : 0), i === 3 ? -12 : 0); x += 102; }); }
   }
   /** sul telefono ogni quadrante sta dentro il suo pulsante */
   private stick() { this.d.forEach((d, i) => { const b = document.querySelector(`#pad button[data-b="${KEYS[i]}"]`)?.getBoundingClientRect(); d.c.visible = !!b?.width; if (!b?.width) return; const p = game.toView(b.left + b.width / 2, b.top + b.height / 2); d.c.position.set(p.x, p.y); d.k = b.width / 2 / game.scale / (d.r + 7); }); }
   update(dt: number) {
     const k = this.k, A = game.calm; this.t += dt; if (game.input.device === 'touch') { this.stickT -= dt; if (this.stickT <= 0) { this.stickT = .5; this.stick(); } } else if (!this.d[0].c.visible) for (const d of this.d) d.c.visible = true;
+    if (this.jab.visible) { const on = k.cast?.i === 4 ? k.chain : 0, g = this.cuts; g.clear(); for (let j = 0; j < 3; j++) { const x = -13 + j * 11; g.poly([x + 7, -13 + j * 1.5, x + 9, -11 + j * 1.5, x - 1, 13 - j, x - 4, 12 - j]).fill(j < on ? k.accent : COL.cream); } const s = on ? 1.1 : 1; this.jab.scale.set(damp(this.jab.scale.x, s, 24, dt)); }
     this.d.forEach((d, i) => {
       const q = k.charge(i), ready = q >= 1, g = d.g, r = d.r, s = k.def.skills[i], again = !ready && !!s.more?.(k), cd = k.cds[i]; g.clear(); d.on = damp(d.on, ready || again ? 1 : 0, 12, dt); d.ic.alpha = .22 + .78 * d.on;
       if (!ready) { const a = -Math.PI / 2 + TAU * q; g.moveTo(0, 0).arc(0, 0, r - 1, a, Math.PI * 1.5).lineTo(0, 0).fill({ color: 0x0d0c0f, alpha: again ? .35 : .62 }); g.moveTo(0, 0).lineTo(Math.cos(a) * (r - 4), Math.sin(a) * (r - 4)).stroke({ color: COL.gold, width: 3.4 }).circle(0, 0, 4).fill(COL.gold); }
