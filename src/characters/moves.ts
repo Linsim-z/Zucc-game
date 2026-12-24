@@ -202,6 +202,12 @@ const linsim = make(P({ speed: 480, jump: 232, dash: 1240 }), linsimGait, {
 // ============================================================ BECALE — dopo le 18: il pavimento si muove, lui no
 const becaleGait: Gait = { S: 92, lift: 70, bob: 7, lean: 9, sway: 5, nod: 6, head: -4 };
 export const drunk = (c: Ctx) => wave(c.T, 2.7) * .7 + wave(c.T, 1.63, 1) * .3;
+/** un sorso, q da 0 a 1: su, labbra, testa indietro, tre sorsi, giù. Il braccio che arriva al viso è un disegno apposta (canale sip) */
+export const gulp = (p: Pose, c: Ctx, q: number) => {
+  const up = sstep(.05, .25, q) * (1 - sstep(.72, .9, q)), sip = sstep(.1, .27, q) * (1 - sstep(.7, .82, q)), tilt = win(q, .25, .74, .1), g = tilt * Math.sin(clamp((q - .34) / .34) * 3 * TAU);
+  p.tor += 4 * win(q, 0, .2, .08) - 8 * tilt; p.head += 6 * win(q, 0, .24, .1) - (20 + 1.5 * g) * tilt + 5 * win(q, .78, 1, .1); p.x += 3 * tilt; p.hip -= 2 * tilt; p.hy -= 1.4 * g;
+  arm(p, 'F', lerp(c.rest.aF0, 96, up), lerp(c.rest.aF1, 150, up), track([[0, c.rest.aF2], [.12, 172], [.26, 240], [.36, 276], [.66, 283], [.73, 236], [.8, 186], [.88, 166], [1, c.rest.aF2]], q) + 2.5 * g); armAdd(p, 'N', -9 * tilt, -13 * tilt); p.sip = sip; p.e3 = tilt;
+};
 const becale = make(P({ speed: 455, accel: 3600, jump: 222, dash: 1160, dashT: .26, djT: .4 }), becaleGait, {
   idle: (p, c) => { breathe(p, c, 3.6, 1.2); const a = wave(c.T, 3.1), b = wave(c.T, 3.1, .9); p.x += 5 * a; p.hip += 2.2 * a; p.tor -= 3.2 * b; p.head += 4 * wave(c.T, 3.1, 1.5); armAdd(p, 'F', 4 * b, 5 * b, 7 * wave(c.T, 3.1, 1.8)); armAdd(p, 'N', -4 * b, -5 * b); },
   run: (p, c) => { gait(p, c, becaleGait); const s = swing(c), d = drunk(c); p.tor += 6 * d; p.head -= 7 * d; p.x += 5 * d; arm(p, 'N', -34 - 40 * s, -20 - 46 * s); armAdd(p, 'F', 10 + 12 * s + 8 * d, 10 * s + 6 * d, 12 * swing(c, .12) + 10 * d); },
@@ -217,11 +223,7 @@ const becale = make(P({ speed: 455, accel: 3600, jump: 222, dash: 1160, dashT: .
   land: (p, c) => { land(p, c); const k = 1 - c.q; arm(p, 'F', c.rest.aF0 + 20 * k, c.rest.aF1 + 14 * k, c.rest.aF2 + 18 * k); p.tor += 8 * Math.sin(c.t * 22) * k; },
   skid: (p, c) => { skid(p, c); arm(p, 'N', -80, -60); arm(p, 'F', c.rest.aF0 + 30, c.rest.aF1 + 20, c.rest.aF2 + 24); },
   flairT: 3.4,
-  flair: (p, c) => {                                       // un sorso: su, labbra, testa indietro, tre sorsi, giù
-    const q = c.q, up = sstep(.05, .25, q) * (1 - sstep(.72, .9, q)), sip = sstep(.1, .27, q) * (1 - sstep(.7, .82, q)), tilt = win(q, .25, .74, .1), g = tilt * Math.sin(clamp((q - .34) / .34) * 3 * TAU);
-    breathe(p, c, 3.6, .7 * (1 - up)); p.tor += 4 * win(q, 0, .2, .08) - 8 * tilt; p.head += 6 * win(q, 0, .24, .1) - (20 + 1.5 * g) * tilt + 5 * win(q, .78, 1, .1); p.x += 3 * tilt; p.hip -= 2 * tilt; p.hy -= 1.4 * g;
-    arm(p, 'F', lerp(c.rest.aF0, 96, up), lerp(c.rest.aF1, 150, up), track([[0, c.rest.aF2], [.12, 172], [.26, 240], [.36, 276], [.66, 283], [.73, 236], [.8, 186], [.88, 166], [1, c.rest.aF2]], q) + 2.5 * g); armAdd(p, 'N', -9 * tilt, -13 * tilt); p.sip = sip; p.e3 = tilt;
-  },
+  flair: (p, c) => { breathe(p, c, 3.6, .7 * (1 - sstep(.05, .25, c.q) * (1 - sstep(.72, .9, c.q)))); gulp(p, c, c.q); },
 });
 
 // ============================================================ BENMIR — balla. Anche quando corre

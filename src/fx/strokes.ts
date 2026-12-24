@@ -81,3 +81,12 @@ export class Cloth {
   }
 }
 const mix = (a: number, b: number, t: number) => { const f = (s: number) => Math.round(lerp(a >> s & 255, b >> s & 255, t)) << s; return f(16) | f(8) | f(0); };
+
+/** fiammata a strati di lingue spigolose, dall'origine in avanti (d = verso): colori dal bordo al cuore */
+export function blaze(g: Graphics, d: number, len: number, h: number, ph: number, a: number, cols: readonly number[] = [0x8d3c3a, 0xe0683c, 0xffc46b]) {
+  cols.forEach((c, m) => {
+    const k = [1, .78, .48, .24][m], r = [1, .9, .74, .5][m], P: number[] = [0, -6 * k], B: number[] = [], n = 9;
+    for (let i = 1; i <= n; i++) { const u = i / n, x = d * len * r * u, w = h * k * Math.pow(u, .6) * (i === n ? 0 : 1), z = (i % 2 ? 1.16 : .62) * (1 + .14 * Math.sin(ph * 1.7 + i * 2 + m)), y = 10 * Math.sin(ph + u * 5) * u; P.push(x + d * (i % 2 ? 26 : 0) * k, y - w * z); B.unshift(x + d * (i % 2 ? 0 : 22) * k, y + w * (i % 2 ? .6 : 1.02)); }
+    g.poly([...P, ...B, 0, 8 * k]).fill({ color: c, alpha: a });
+  });
+}

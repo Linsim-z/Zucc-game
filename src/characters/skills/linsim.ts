@@ -4,7 +4,7 @@ import type { Foe } from '../../combat/foe';
 import { game } from '../../engine/app';
 import { DEG, TAU, clamp, ease, lerp, smooth } from '../../engine/math';
 import { shapes } from '../../fx/fx';
-import { starburst } from '../../fx/strokes';
+import { blaze, starburst } from '../../fx/strokes';
 import type { Pose } from '../../rig/pose';
 import { GOTH, UI, txt } from '../../ui/ui';
 import { Ctx, armAdd, breathe, foot } from '../clips';
@@ -116,10 +116,6 @@ function tale(k: Cast) {
   });
   k.d.cast = []; const at = [[-262, 1, 0], [262, -1, 0], [-236, 1, -54], [250, -1, 0]] as const;
   at.forEach(([dx, d, dy], i) => A.later(SCENE[i] - .3, () => { if (K.cast === k) k.d.cast.push(figure(k, i, cx + dx, A.G + dy, d)); }));
-}
-/** fiammata di carta: tre strati di lingue spigolose, dalla bocca in avanti */
-function blaze(g: Graphics, d: number, len: number, h: number, ph: number, a: number) {
-  for (const [c, k, u0] of [[0x8d3c3a, 1, 1], [0xe0683c, .78, .9], [0xffc46b, .48, .74]] as const) { const P: number[] = [0, -6], B: number[] = [], n = 9; for (let i = 1; i <= n; i++) { const u = i / n, x = d * len * u0 * u, w = h * k * Math.pow(u, .6) * (i === n ? 0 : 1), z = i % 2 ? 1.16 : .62, y = 10 * Math.sin(ph + u * 5) * u; P.push(x + d * (i % 2 ? 26 : 0) * k, y - w * z); B.unshift(x + d * (i % 2 ? 0 : 22) * k, y + w * (i % 2 ? .6 : 1.02)); } g.poly([...P, ...B, 0, 8]).fill({ color: c, alpha: a }); }
 }
 /** una figura della favola si alza dalla pagina, recita la sua parte e resta a guardare */
 function figure(k: Cast, i: number, x: number, y: number, dir: number) {

@@ -46,6 +46,8 @@ export class Actor {
   boost = 1;
   /** abilità in corso */
   doing: Doing | null = null; private did: Doing | null = null;
+  /** ritocco alla posa di tutti gli stati (chi barcolla, chi trema): casting = c'è un'abilità in corso */
+  tweak: ((p: Pose, c: Ctx, casting: boolean) => void) | null = null;
   onEvent: (e: ActorEvent, power: number) => void = () => {};
   readonly ctx: Ctx; readonly pose: Pose = zeroPose();
   private blend = new PoseBlender();
@@ -196,7 +198,7 @@ export class Actor {
     c.q = this.state === 'dash' ? clamp(c.t / P.dashT) : this.state === 'djump' ? this.djQ : this.state === 'land' ? this.landQ : this.state === 'flair' ? clamp(c.t / M.flairT) : 0; c.air = !this.grounded; const D = this.state === 'cast' ? this.doing : null; if (D) { c.t = D.t; c.q = clamp(D.t / D.T); }
     if (this.state === 'run' && c.v > .5) { const a = Math.floor(this.lastPh * 2), b = Math.floor(c.ph * 2); if (a !== b) { this.onEvent('step', c.v); if (M.gait.lift > 0 && this.fx) this.fx.dust(this.x - this.facing * 12, this.y, -this.facing * .6, 2, .55 + P.weight * .35); } } this.lastPh = c.ph;
 
-    const p = this.pose; copyPose(p, r.rest); if (this.state === 'cast') D?.clip(p, c); else M[this.state](p, c);
+    const p = this.pose; copyPose(p, r.rest); if (this.state === 'cast') D?.clip(p, c); else M[this.state](p, c); this.tweak?.(p, c, !!D);
     // inerzia: il busto anticipa le partenze e "arriva dopo" nelle frenate
     const ax = dt > 0 ? (this.vx - this.lvx) / dt * r.facing : 0; this.lvx = this.vx;
     const ln = this.lean.step(this.state === 'dash' || this.state === 'djump' || D ? 0 : clamp(ax / 5200, -1, 1) * 8, dt); p.tor += ln; p.hip += ln * .3; p.head -= ln * .25;
