@@ -16,10 +16,19 @@ export interface Level { solids: Solid[]; left: number; right: number }
 export interface Cmd { x: number; down: boolean; jump: boolean; jumpP: boolean; dashP: boolean }
 export const NO_CMD: Cmd = { x: 0, down: false, jump: false, jumpP: false, dashP: false };
 
-export type State = 'idle' | 'run' | 'air' | 'djump' | 'dash' | 'land' | 'crouch' | 'skid' | 'flair';
+/** Un gesto in corso (un'abilità): decide la posa, quanto ci si può muovere e quanto si pesa. Lo governa combat/kit.ts */
+export interface Doing {
+  clip(p: Pose, c: Ctx): void;
+  t: number; T: number;                       // secondi passati, durata
+  move: number; grav: number;                 // quanto risponde ai comandi (0..1) e alla gravità (0 = resta sospeso)
+  vx: number | null; vy: number | null;       // velocità imposta dal gesto
+  blend?: number;                             // passaggio dalla posa precedente, in secondi
+}
+
+export type State = 'idle' | 'run' | 'air' | 'djump' | 'dash' | 'land' | 'crouch' | 'skid' | 'flair' | 'cast';
 export type ActorEvent = 'step' | 'jump' | 'djump' | 'dash' | 'land' | 'turn';
 /** quanto dura il passaggio verso ogni stato: brevi dove serve prontezza */
-const BLEND: Record<State, number> = { idle: .24, run: .13, air: .11, djump: .06, dash: .05, land: .05, crouch: .11, skid: .07, flair: .16 };
+const BLEND: Record<State, number> = { idle: .24, run: .13, air: .11, djump: .06, dash: .05, land: .05, crouch: .11, skid: .07, flair: .16, cast: .07 };
 const HW = 30, TALL = 200, STEP_UP = 30;
 /** durata di un cambio di direzione: a terra, in aria, partendo di scatto */
 const TURN = .19, TURN_AIR = .22, TURN_DASH = .085;
@@ -35,6 +44,8 @@ export class Actor {
   autoFlair = true; frozen = false;
   /** moltiplicatore di velocità (il caffè dell'atrio) */
   boost = 1;
+  /** abilità in corso */
+  doing: Doing | null = null; private did: Doing | null = null;
   onEvent: (e: ActorEvent, power: number) => void = () => {};
   readonly ctx: Ctx; readonly pose: Pose = zeroPose();
   private blend = new PoseBlender();
@@ -63,15 +74,24 @@ export class Actor {
   get turning() { return this.turnQ < 1 ? this.turnQ : 0; }
   playFlair() { if (this.grounded && this.state !== 'dash') { this.flairLeft = this.mv.flairT; this.enter('flair', true); } }
   get flairing() { return this.flairLeft > 0; }
+  /** contraccolpo: il corpo si schiaccia e si allunga come una molla */
+  kick(v: number) { this.squash.kick(v); }
+  /** le ricariche di aria (scatto e secondo salto) tornano disponibili */
+  refresh() { this.airDash = this.airJump = true; }
+  get dashing() { return this.dashLeft > 0; }
+  /** comincia un gesto: interrompe scatto, mezzi giri e capriole */
+  begin(d: Doing) { this.doing = d; this.dashLeft = 0; this.djQ = this.landQ = 1; this.skidT = 0; this.crouching = false; }
+  /** si gira verso d; at = secondi per arrivarci */
+  look(d: number, T = TURN_DASH) { if (d) this.setFacing(Math.sign(d), T); }
 
   // ============================================================== fisica (passo fisso)
   step(dt: number, cmd: Cmd, lvl: Level) {
     const P = this.mv.par; this.px = this.x; this.py = this.y; if (this.frozen) return;
     this.coyote = this.grounded ? .09 : this.coyote - dt; this.buffer = cmd.jumpP ? .13 : this.buffer - dt; this.dashCd -= dt; this.dropT -= dt; this.skidT -= dt;
     if (this.grounded) { this.airDash = true; this.airJump = true; }
-    const want = Math.abs(cmd.x) > .2 ? Math.sign(cmd.x) : 0;
+    const want = Math.abs(cmd.x) > .2 ? Math.sign(cmd.x) : 0, D = this.doing;
 
-    if (cmd.dashP && this.dashCd <= 0 && this.dashLeft <= 0 && (this.grounded || this.airDash)) {
+    if (cmd.dashP && !D && this.dashCd <= 0 && this.dashLeft <= 0 && (this.grounded || this.airDash)) {
       if (!this.grounded) this.airDash = false;
       this.dashDir = want || this.facing; this.setFacing(this.dashDir, TURN_DASH); this.dashLeft = P.dashT; this.dashCd = P.dashT + .22; this.crouching = false; this.flairLeft = 0;
       this.enter('dash', true); this.onEvent('dash', 1); this.ghostT = 0;
@@ -83,19 +103,20 @@ export class Actor {
       if (this.buffer > 0 && (this.coyote > 0) && q > .35) this.dashLeft = 0;
       if (this.dashLeft <= 0) this.vx = this.dashDir * P.speed * (want === this.dashDir ? 1.05 : .55);
     } else {
-      this.crouching = this.grounded && cmd.down && Math.abs(this.vx) < 160;
-      const top = P.speed * this.boost, target = this.crouching ? 0 : cmd.x * top, over = Math.abs(this.vx) > top && want === Math.sign(this.vx);
+      this.crouching = this.grounded && !D && cmd.down && Math.abs(this.vx) < 160;
+      const top = P.speed * this.boost * (D ? D.move : 1), target = this.crouching ? 0 : cmd.x * top, over = Math.abs(this.vx) > top && want === Math.sign(this.vx);
       const acc = (this.grounded ? (want === 0 ? 1.15 : want !== Math.sign(this.vx || want) ? 1.5 : 1) : want === 0 ? .42 : .8) * P.accel * (over ? .35 : 1);
       if (this.grounded && want && want !== Math.sign(this.vx) && Math.abs(this.vx) > P.speed * .62 && this.skidT <= 0) { this.skidT = .1; this.fx?.dust(this.x + Math.sign(this.vx) * 26, this.y, Math.sign(this.vx), 4, .9); this.onEvent('turn', 1); }
-      this.vx = approach(this.vx, target, acc * dt);
-      if (want && (this.skidT <= 0 || Math.sign(this.vx) === want)) this.setFacing(want);
-      if (this.buffer > 0) {
+      this.vx = D && D.vx !== null ? D.vx : approach(this.vx, target, acc * dt * (D && !this.grounded ? .5 : 1));
+      if (want && (!D || D.move > .5) && (this.skidT <= 0 || Math.sign(this.vx) === want)) this.setFacing(want);
+      if (this.buffer > 0 && !D) {
         if (this.crouching && this.ground?.oneWay) { this.dropS = this.ground; this.dropT = .25; this.buffer = 0; this.grounded = false; this.coyote = 0; this.vy = 60; this.crouching = false; }
         else if (this.coyote > 0) this.doJump(1);
         else if (this.airJump) { this.airJump = false; this.doJump(.86, true); }
       }
-      if (!this.grounded) {
-        let g = P.grav; if (this.vy < 0 && !cmd.jump) g *= 2.1; else if (Math.abs(this.vy) < 110 && cmd.jump) g *= .62; else if (this.vy > 0) g *= 1.1;
+      if (D && D.vy !== null) { this.vy = D.vy; if (this.vy < 0) this.grounded = false; }
+      else if (!this.grounded) {
+        let g = P.grav * (D ? D.grav : 1); if (D) { /* il gesto decide da solo quanto pesa */ } else if (this.vy < 0 && !cmd.jump) g *= 2.1; else if (Math.abs(this.vy) < 110 && cmd.jump) g *= .62; else if (this.vy > 0) g *= 1.1;
         this.vy = Math.min(this.vy + g * dt, P.fall);
       }
     }
@@ -151,6 +172,7 @@ export class Actor {
 
   private pick(dt: number) {
     const M = this.mv, sp = Math.abs(this.vx);
+    if (this.doing) { this.idleT = this.flairLeft = 0; this.landQ = 1; const again = this.doing !== this.did; this.did = this.doing; return this.enter('cast', again); } this.did = null;
     if (this.dashLeft > 0) return this.enter('dash');
     if (!this.grounded) { this.idleT = 0; if (this.djQ < 1) return this.enter('djump'); return this.enter('air'); }
     if (this.skidT > 0) return this.enter('skid');
@@ -171,15 +193,15 @@ export class Actor {
     if (this.landQ < 1) this.landQ = Math.min(1, this.landQ + dt / .3); if (this.djQ < 1) this.djQ = Math.min(1, this.djQ + dt / P.djT);
     c.v = clamp(sp / P.speed, 0, 1.15); c.u = clamp(this.vy < 0 ? this.vy / 820 : this.vy / 760, -1, 1);
     c.ph = (c.ph + sp * dt / k / cycleLength(M.gait, c.v)) % 1;
-    c.q = this.state === 'dash' ? clamp(c.t / P.dashT) : this.state === 'djump' ? this.djQ : this.state === 'land' ? this.landQ : this.state === 'flair' ? clamp(c.t / M.flairT) : 0;
+    c.q = this.state === 'dash' ? clamp(c.t / P.dashT) : this.state === 'djump' ? this.djQ : this.state === 'land' ? this.landQ : this.state === 'flair' ? clamp(c.t / M.flairT) : 0; c.air = !this.grounded; const D = this.state === 'cast' ? this.doing : null; if (D) { c.t = D.t; c.q = clamp(D.t / D.T); }
     if (this.state === 'run' && c.v > .5) { const a = Math.floor(this.lastPh * 2), b = Math.floor(c.ph * 2); if (a !== b) { this.onEvent('step', c.v); if (M.gait.lift > 0 && this.fx) this.fx.dust(this.x - this.facing * 12, this.y, -this.facing * .6, 2, .55 + P.weight * .35); } } this.lastPh = c.ph;
 
-    const p = this.pose; copyPose(p, r.rest); M[this.state](p, c);
+    const p = this.pose; copyPose(p, r.rest); if (this.state === 'cast') D?.clip(p, c); else M[this.state](p, c);
     // inerzia: il busto anticipa le partenze e "arriva dopo" nelle frenate
     const ax = dt > 0 ? (this.vx - this.lvx) / dt * r.facing : 0; this.lvx = this.vx;
-    const ln = this.lean.step(this.state === 'dash' || this.state === 'djump' ? 0 : clamp(ax / 5200, -1, 1) * 8, dt); p.tor += ln; p.hip += ln * .3; p.head -= ln * .25;
+    const ln = this.lean.step(this.state === 'dash' || this.state === 'djump' || D ? 0 : clamp(ax / 5200, -1, 1) * 8, dt); p.tor += ln; p.hip += ln * .3; p.head -= ln * .25;
     if (this.grounded && p.legs === 'run') { p.fNy = Math.min(p.fNy, -clear(p.fNr)); p.fFy = Math.min(p.fFy, -clear(p.fFr)); }  // le suole non bucano il pavimento
-    if (this.fresh) { this.blend.begin(p, BLEND[this.state], dt); this.fresh = false; }
+    if (this.fresh) { this.blend.begin(p, D?.blend ?? BLEND[this.state], dt); this.fresh = false; }
     this.blend.apply(p, dt);
     const sq = clamp(this.squash.step(0, dt), -.22, .2); p.sy *= 1 + sq; p.sx *= 1 - sq * .62;
 

@@ -4,12 +4,14 @@ import { progress } from './engine/assets';
 import { hero } from './characters/roster';
 import { makeSelect } from './scenes/select';
 
-/** Avvio. Parametri utili in sviluppo: ?scene=hub&id=tacmar  ?skip  ?q=1 (qualità fissa)  ?manual (test) */
+/** Avvio. Parametri utili in sviluppo: ?scene=hub&id=tacmar  ?scene=prova&id=tacmar  ?skip  ?q=1 (qualità fissa)  ?manual (test) */
 const params = new URLSearchParams(location.search), boot = document.getElementById('boot')!, bar = boot.querySelector('i')!;
 const keep = (id: string) => { try { localStorage.setItem('up.id', id); } catch { /* memoria non disponibile */ } }, kept = () => { try { return localStorage.getItem('up.id') ?? undefined; } catch { return undefined; } };
 
 const toSelect = (id: string) => game.go(() => makeSelect({ id, onPick: toHub }), 'T', 'Spogliatoio');
 const toHub = (id: string) => { keep(id); return game.go(async () => { const { makeHub } = await import('./scenes/hub'); return makeHub({ id, onSwitch: toSelect }); }, 'T', 'Piano terra'); };
+
+const toGym = (id: string) => { keep(id); return game.go(async () => { const { makeGym } = await import('./scenes/gym'); return makeGym({ id, onSwitch: toSelect, onHub: toHub }); }, 'F', 'Sala formazione'); };
 
 async function start(saved?: { scene?: string; id?: string }) {
   progress.on = () => bar.style.setProperty('--p', `${8 + 92 * progress.done / Math.max(progress.asked, 20)}%`);
@@ -17,7 +19,8 @@ async function start(saved?: { scene?: string; id?: string }) {
   await Promise.all(['500 20px "Barlow Condensed"', 'italic 500 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '600 20px "Grenze Gotisch"'].map(f => document.fonts.load(f, 'Aàèéìòù«»').catch(() => [])));
   await game.init(document.getElementById('game')!, params); game.input.buildTouch(document.getElementById('pad')!);
   const id = hero(params.get('id') ?? saved?.id ?? kept() ?? 'linsim').id, sc = params.get('scene') ?? saved?.scene;
-  if (sc === 'hub') { const { makeHub } = await import('./scenes/hub'); game.mount(await makeHub({ id, onSwitch: toSelect })); } else game.mount(await makeSelect({ title: !params.has('skip') && sc !== 'select', id, onPick: toHub }));
+  if (sc === 'hub') { const { makeHub } = await import('./scenes/hub'); game.mount(await makeHub({ id, onSwitch: toSelect })); }
+  else if (sc === 'gym' || sc === 'prova') { const { makeGym } = await import('./scenes/gym'); game.mount(await makeGym({ id, onSwitch: toSelect, onHub: toHub })); } else game.mount(await makeSelect({ title: !params.has('skip') && sc !== 'select', id, onPick: toHub }));
   game.scene!.ready?.(); boot.classList.add('off'); setTimeout(() => boot.remove(), 700); if (self === top) game.app.canvas.focus();
 }
 const webgl = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };

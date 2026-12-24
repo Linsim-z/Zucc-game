@@ -1,0 +1,56 @@
+import { Graphics } from 'pixi.js';
+import { TAU, clamp, lerp, rng } from '../engine/math';
+
+/** Segni disegnati fotogramma per fotogramma: scie, mezzelune, lampi, impatti. Il nero e la luce dei gesti veloci. */
+export type P2 = { x: number; y: number };
+
+/** Catmull-Rom: la mano di chi disegna non fa spezzate */
+export function curve(p: P2[], sub = 4): P2[] {
+  if (p.length < 3) return p; const o: P2[] = [];
+  for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; for (let j = 0; j < sub; j++) { const t = j / sub, t2 = t * t, t3 = t2 * t, f = (k: 'x' | 'y') => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3); o.push({ x: f('x'), y: f('y') }); } }
+  o.push(p[p.length - 1]); return o;
+}
+/** nastro che si assottiglia: w(t) = metà larghezza a t = 0 (coda) .. 1 (testa) */
+export function band(g: Graphics, p: P2[], w: (t: number) => number, color: number, alpha = 1) {
+  const n = p.length; if (n < 2) return; const L: number[] = [], R: number[] = [];
+  for (let i = 0; i < n; i++) { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, k = w(i / (n - 1)); L.push(p[i].x - dy / d * k, p[i].y + dx / d * k); R.unshift(p[i].x + dy / d * k, p[i].y - dx / d * k); }
+  g.poly([...L, ...R]).fill({ color, alpha });
+}
+
+/** Scia attaccata a un punto che si muove (guantone, racchetta, bottiglia): ricorda dov'è passato negli ultimi istanti */
+export class Ribbon {
+  readonly g = new Graphics(); private p: (P2 & { t: number })[] = []; private t = 0; on = true;
+  constructor(readonly w: number, readonly tint: number, readonly life = .11, readonly core = 0xf3eadc) {}
+  push(x: number, y: number) { this.p.push({ x, y, t: this.t }); }
+  /** restituisce falso quando è finita */
+  draw(dt: number, alpha = 1) {
+    this.t += dt; while (this.p.length && this.t - this.p[0].t > this.life) this.p.shift(); this.g.clear(); if (this.p.length < 2) return this.on;
+    let d = 0; for (let i = 1; i < this.p.length; i++) d += Math.hypot(this.p[i].x - this.p[i - 1].x, this.p[i].y - this.p[i - 1].y); const k = clamp(d / 90) * alpha; if (k < .05) return this.on || this.p.length > 0;
+    const q = curve(this.p, 5); band(this.g, q, t => this.w * Math.pow(t, .8) * (1 - .25 * t), this.tint, .55 * k); band(this.g, q.slice(Math.floor(q.length * .35)), t => this.w * .5 * Math.pow(t, .9) * (1 - .3 * t), this.core, .85 * k); return true;
+  }
+}
+
+/** mezzaluna: l'arco di un fendente, da a0 ad a1 (radianti), che si svuota da dietro quando q passa 0..1 */
+export function crescent(g: Graphics, r: number, a0: number, a1: number, w: number, q: number, tint: number, core = 0xf3eadc, flat = 1) {
+  const head = clamp(q / .35), tail = clamp((q - .22) / .78), s = lerp(a0, a1, tail * tail), e = lerp(a0, a1, 1 - Math.pow(1 - head, 3)); if (Math.abs(e - s) < .02) return;
+  const n = 18, ring = (rr: number, k: number, from = 0) => { const p: P2[] = []; for (let i = 0; i <= n; i++) { const t = lerp(from, 1, i / n), a = lerp(s, e, t); p.push({ x: Math.cos(a) * rr * (1 + k * Math.sin(t * Math.PI) * .04), y: Math.sin(a) * rr * flat }); } return p; };
+  band(g, ring(r, 1), t => w * Math.sin(Math.pow(t, .7) * Math.PI) * (1 - tail * .7), tint, .7 * (1 - tail * .6)); band(g, ring(r * 1.03, 1, .25), t => w * .42 * Math.sin(Math.pow(t, .75) * Math.PI) * (1 - tail * .8), core, .95 * (1 - tail * .5));
+}
+
+/** stella d'impatto spigolosa, come nelle tavole a fumetti */
+export function starburst(g: Graphics, r: number, n: number, seed: number, color: number, alpha = 1, inner = .42) {
+  const R = rng(seed), p: number[] = []; for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * TAU + (R() - .5) * .22, d = i % 2 ? r * inner * (.8 + R() * .4) : r * (.62 + R() * .5); p.push(Math.cos(a) * d, Math.sin(a) * d); } g.poly(p).fill({ color, alpha });
+}
+/** saetta spezzata da a a b, con rametti */
+export function lightning(g: Graphics, a: P2, b: P2, seed: number, w = 5, color = 0xffc46b, core = 0xfff3d6, jag = 26) {
+  const R = rng(seed), d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(3, Math.round(d / 44)), nx = -(b.y - a.y) / (d || 1), ny = (b.x - a.x) / (d || 1), p: P2[] = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, o = i === 0 || i === n ? 0 : (R() * 2 - 1) * jag; p.push({ x: lerp(a.x, b.x, t) + nx * o, y: lerp(a.y, b.y, t) + ny * o }); }
+  const go = (q: P2[], k: number, c: number, al: number) => { g.moveTo(q[0].x, q[0].y); for (const v of q.slice(1)) g.lineTo(v.x, v.y); g.stroke({ color: c, width: k, alpha: al, join: 'miter' }); };
+  go(p, w * 2.6, color, .28); go(p, w * 1.2, color, .95); go(p, w * .45, core, 1);
+  for (let i = 1; i < n; i++) if (R() < .4) { const s = p[i], l = 18 + R() * 40, h = (R() - .5) * 2.4 + Math.atan2(b.y - a.y, b.x - a.x), e = { x: s.x + Math.cos(h) * l, y: s.y + Math.sin(h) * l }; go([s, e], w * .6, color, .8); }
+}
+/** cerchio a pennello, aperto: l'enso */
+export function enso(g: Graphics, r: number, q: number, w: number, color: number, alpha = 1, start = -2.2) {
+  const n = 40, p: P2[] = [], e = TAU * .93 * clamp(q); for (let i = 0; i <= n; i++) { const t = i / n, a = start + e * t; p.push({ x: Math.cos(a) * r * (1 + .02 * Math.sin(a * 3)), y: Math.sin(a) * r * (1 - .02 * Math.cos(a * 2)) }); }
+  if (e > .05) band(g, p, t => w * (.35 + .65 * Math.sin(Math.pow(t, .55) * Math.PI)) * (1 - .35 * t), color, alpha);
+}

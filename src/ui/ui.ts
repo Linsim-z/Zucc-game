@@ -26,9 +26,9 @@ export function slab(w: number, h: number, o: { fill?: number; alpha?: number; r
 }
 
 const NAMES: Record<Device, Partial<Record<Btn, string>>> = {
-  keys: { left: '<', right: '>', up: '^', down: 'v', jump: 'SPAZIO', dash: 'MAIUSC', use: 'E', ok: 'INVIO', back: 'ESC', pause: 'ESC', mute: 'M', full: 'F' },
-  pad: { left: '<', right: '>', up: '^', down: 'v', jump: 'A', dash: 'X', use: 'Y', ok: 'A', back: 'B', pause: 'START' },
-  touch: { left: '<', right: '>', up: '^', down: 'v', jump: 'SALTA', dash: 'SCATTO', use: 'USA', ok: 'TOCCA', back: 'II', pause: 'II' },
+  keys: { left: '<', right: '>', up: '^', down: 'v', jump: 'SPAZIO', dash: 'MAIUSC', use: 'E', ok: 'INVIO', back: 'ESC', pause: 'ESC', mute: 'M', full: 'F', a1: '1', a2: '2', a3: '3', ult: 'R', opt: 'T' },
+  pad: { left: '<', right: '>', up: '^', down: 'v', jump: 'A', dash: 'X', use: 'Y', ok: 'A', back: 'B', pause: 'START', a1: 'LB', a2: 'RB', a3: 'LT', ult: 'RT', opt: 'SELECT' },
+  touch: { left: '<', right: '>', up: '^', down: 'v', jump: 'SALTA', dash: 'SCATTO', use: 'USA', ok: 'TOCCA', back: 'II', pause: 'II', a1: '1', a2: '2', a3: '3', ult: 'SUPER', opt: 'T' },
 };
 /** tasto disegnato: '<' '>' '^' 'v' diventano frecce */
 export function keycap(b: Btn | string, dev: Device, size = 44): Container {

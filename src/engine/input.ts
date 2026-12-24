@@ -1,5 +1,5 @@
 /** Tastiera, gamepad e tocco: tutto diventa gli stessi pochi "tasti" di gioco. */
-export type Btn = 'left' | 'right' | 'up' | 'down' | 'jump' | 'dash' | 'use' | 'ok' | 'back' | 'pause' | 'mute' | 'full';
+export type Btn = 'left' | 'right' | 'up' | 'down' | 'jump' | 'dash' | 'use' | 'ok' | 'back' | 'pause' | 'mute' | 'full' | 'a1' | 'a2' | 'a3' | 'ult' | 'opt';
 export type Device = 'keys' | 'pad' | 'touch';
 
 const KEYS: Record<string, Btn[]> = {
@@ -7,8 +7,10 @@ const KEYS: Record<string, Btn[]> = {
   ArrowUp: ['up', 'jump'], KeyW: ['up', 'jump'], ArrowDown: ['down'], KeyS: ['down'],
   Space: ['jump', 'ok'], ShiftLeft: ['dash'], ShiftRight: ['dash'], KeyK: ['dash'], KeyX: ['dash'], KeyJ: ['jump'], KeyZ: ['jump'],
   KeyE: ['use', 'ok'], Enter: ['use', 'ok'], NumpadEnter: ['use', 'ok'], Escape: ['back', 'pause'], KeyP: ['pause'], Backspace: ['back'], KeyM: ['mute'], KeyF: ['full'],
+  // abilità: numeri (con WASD), U I O (mano destra), C V B (con le frecce)
+  Digit1: ['a1'], KeyU: ['a1'], KeyC: ['a1'], Digit2: ['a2'], KeyI: ['a2'], KeyV: ['a2'], Digit3: ['a3'], KeyO: ['a3'], KeyB: ['a3'], Digit4: ['ult'], KeyR: ['ult'], KeyL: ['ult'], KeyN: ['ult'], KeyT: ['opt'],
 };
-const PAD: [number, Btn[]][] = [[0, ['jump', 'ok']], [1, ['back', 'dash']], [2, ['dash']], [3, ['use']], [5, ['dash']], [7, ['dash']], [9, ['pause']], [12, ['up']], [13, ['down']], [14, ['left']], [15, ['right']]];
+const PAD: [number, Btn[]][] = [[0, ['jump', 'ok']], [1, ['back', 'dash']], [2, ['dash']], [3, ['use']], [4, ['a1']], [5, ['a2']], [6, ['a3']], [7, ['ult']], [8, ['opt']], [9, ['pause']], [12, ['up']], [13, ['down']], [14, ['left']], [15, ['right']]];
 
 export class Input {
   device: Device = 'keys';
@@ -66,9 +68,10 @@ export class Input {
   private pads: [HTMLButtonElement, Btn][] = [];
   buildTouch(el: HTMLElement) {
     const defs: [Btn, string, string][] = [['left', '◀', 'left:3vw;bottom:5vh'], ['right', '▶', 'left:calc(3vw + var(--b) + 14px);bottom:5vh'], ['down', '▼', 'left:calc(3vw + var(--b)/2 + 7px);bottom:calc(5vh + var(--b) + 8px)'],
-      ['jump', 'SALTA', 'right:3vw;bottom:5vh'], ['dash', 'SCATTO', 'right:calc(3vw + var(--b) + 14px);bottom:5vh'], ['use', 'USA', 'right:calc(3vw + var(--b)/2 + 7px);bottom:calc(5vh + var(--b) + 8px)'], ['pause', 'II', 'right:3vw;top:4vh']];
+      ['jump', 'SALTA', 'right:3vw;bottom:5vh'], ['dash', 'SCATTO', 'right:calc(3vw + var(--b) + 14px);bottom:5vh'], ['use', 'USA', 'right:calc(3vw + var(--b)/2 + 7px);bottom:calc(5vh + var(--b) + 8px)'],
+      ['a1', '1', 'right:calc(3vw + 2*var(--b) + 28px);bottom:5vh'], ['a2', '2', 'right:calc(3vw + 1.5*var(--b) + 21px);bottom:calc(5vh + var(--b) + 8px)'], ['a3', '3', 'right:calc(3vw + var(--b)/2 + 7px);bottom:calc(5vh + var(--b) + 8px)'], ['ult', 'SUPER', 'right:3vw;bottom:calc(5vh + 2*var(--b) + 16px)'], ['pause', 'II', 'right:3vw;top:4vh']];
     for (const [b, label, css] of defs) {
-      const n = document.createElement('button'); n.type = 'button'; n.tabIndex = -1; n.textContent = label; n.style.cssText = css; el.append(n); this.pads.push([n, b]);
+      const n = document.createElement('button'); n.type = 'button'; n.tabIndex = -1; n.textContent = label; n.style.cssText = css; n.dataset.b = b; el.append(n); this.pads.push([n, b]);
       n.addEventListener('pointerdown', e => { e.preventDefault(); n.setPointerCapture(e.pointerId); this.setDevice('touch'); this.touch.set(e.pointerId, b); this.queue.push(b); if (b === 'jump') this.queue.push('ok'); if (b === 'use') this.queue.push('ok'); this.drawTouch(); });
       const up = (e: PointerEvent) => { this.touch.delete(e.pointerId); this.drawTouch(); }; n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up); n.addEventListener('lostpointercapture', up);
       // il pollice scivola da sinistra a destra senza staccarsi
