@@ -62,7 +62,7 @@ export class Arena {
   addFoe(f: Foe) { this.foes.push(f); this.mid.addChild(f.view); return f; }
   destroy() { this.things.forEach(t => t.c.destroy({ children: true })); this.things = []; this.fx.clear(); }
   /** via tutto quello che è in volo */
-  clear() { for (const t of this.things) t.kill(); for (const s of this.shots) s.d.c.destroy({ children: true }); this.shots = []; this.things = this.things.filter(t => { t.c.destroy({ children: true }); return false; }); this.lure = null; this.held = this.stop = this.slowT = this.foeStop = 0; this.slowK = 1; this.dimTo = 0; this.dimT = 0; this.cam = null; this.fx.clear(); this.live2 = []; for (const n of this.nums.removeChildren()) n.destroy({ children: true }); }
+  clear() { for (const t of this.things) t.kill(); for (const s of this.shots) s.d.c.destroy({ children: true }); this.shots = []; this.things = this.things.filter(t => { t.c.destroy({ children: true }); return false; }); this.lure = null; this.held = this.stop = this.slowT = this.foeStop = 0; this.slowK = 1; this.dimTo = 0; this.dimT = 0; this.cam = null; this.fx.clear(); this.live2 = []; this.said = []; for (const n of this.nums.removeChildren()) n.destroy({ children: true }); }
 
   // ================================================================= tempo
   /** secondi di gioco che passano in dt secondi veri */
@@ -116,9 +116,11 @@ export class Arena {
     if (pow > .3) this.fx.emit({ tex: S.ring, x, y, s0: .1, s1: r / 95, life: .26, tint: K.b, a0: .8, a1: 0, hold: 0 });
   }
   number(n: number, x: number, y: number, crit = false, tint = COL.cream, sign = '', lane = this.rnd(-.5, .5)) {
-    const c = digits(sign + n, crit ? 0xffd27a : mixTint(tint, 0xf3eadc, .55)), k = (crit ? .9 : .5 + clamp(n / 60) * .28) * clamp(game.ui, 1, 1.25); x += lane * 46; y += Math.abs(lane) * 14; c.position.set(x, y); const dx = lane * 52; let t = 0; this.nums.addChild(c); c.scale.set(k);
+    const c = digits(sign + n, crit ? 0xffd27a : mixTint(tint, 0xf3eadc, .55)), k = (crit ? .9 : .5 + clamp(n / 60) * .28) * clamp(game.ui, 1, 1.25); x += lane * 46; y += Math.abs(lane) * 14; this.said = this.said.filter(o => this.t - o.t < .3 && this.t >= o.t); const wide = (sign + n).length * 19 * k; for (let i = 0; i < 4 && this.said.some(o => Math.abs(o.x - x) < o.w + wide && Math.abs(o.y - y) < 40); i++) y -= 44; this.said.push({ x, y, t: this.t, w: wide }); c.position.set(x, y); const dx = lane * 52; let t = 0; this.nums.addChild(c); c.scale.set(k);
     this.live2.push({ c, up: dt => { t += dt; const q = t / (crit ? .95 : .7), p = ease.outBack(clamp(t / .16), crit ? 3 : 2); c.scale.set(k * p * (1 - .25 * smooth((q - .7) / .3))); c.position.set(x + dx * ease.out3(clamp(q)), y - 52 * ease.out3(clamp(q * 1.2)) + 30 * q * q); c.alpha = 1 - smooth((q - .62) / .38); return q < 1; } });
   }
+  /** dove sono appena usciti gli altri numeri, per non scriverci sopra */
+  private said: { x: number; y: number; t: number; w: number }[] = [];
   private live2: { c: Container; up: (dt: number) => boolean }[] = [];
 
   /** colpisce chi si comanda, se non è protetto */
