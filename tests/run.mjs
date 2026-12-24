@@ -1,19 +1,19 @@
 /**
- * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in circa quaranta secondi.
+ * PROVA GENERALE — apre il gioco costruito (dist/) in un browser vero e lo gioca da solo, in circa un minuto.
  *
  *   npm run build && npm test
  *
  * Serve Playwright, che non è fra le dipendenze per non appesantire l'installazione:
  *   npm i --no-save playwright && npx playwright install chromium
  */
-import { HEROES, URL0, browser, chromium, close } from './page.mjs';
+import { HEROES, URL0, chromium, close, fair } from './page.mjs';
 import { play } from './player.mjs';
 
 let bad = 0, good = 0; const check = (ok, msg, extra = '') => { ok ? good++ : bad++; console.log(ok ? '  ok ' : '  NO ', msg, ok ? '' : extra); };
 
 /** apre una pagina ferma: il tempo lo fa scorrere la prova, così il risultato non dipende dalla velocità del computer */
 async function open(query, size = { width: 640, height: 360 }) {
-  const page = await browser.newPage({ viewport: size }), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('requestfailed', r => errors.push('non caricato: ' + r.url()));
+  const page = await fair(size), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('requestfailed', r => errors.push('non caricato: ' + r.url()));
   await page.goto(`${URL0}?manual&q=.3&${query}`); await page.waitForFunction(() => window.__game?.scene, null, { timeout: 40000 });
   await page.evaluate(() => { const g = window.__game; window.run = async (s) => { for (let t = 0; t < s; t += 1 / 60) { g.tick(1 / 60); for (let i = 0; i < 4; i++) await null; if (Math.random() < .1) await new Promise(r => setTimeout(r)); } }; window.tap = async b => { g.input.simulate(b, true); await run(1 / 60); g.input.simulate(b, false); await run(1 / 60); }; });
   return { page, errors };
@@ -109,6 +109,14 @@ async function gym() {
     await tap('opt'); await run(.7); await tap('a1'); await run(.1); out.veloci = k.uses[0] === 2; await run(1); const d = k.uses[0]; await tap('pause'); await run(.3); await tap('a1'); await run(.2); out.pausa = k.uses[0] === d; await tap('pause'); await run(.4); s.me.setPos(236, 880); await run(.4); await tap('use'); out.esce = await wait('hub'); return out; });
   check(!errors.length && r.porta === 'formazione' && r.entra && r.esce, "sala formazione: si entra dall'atrio e si torna", JSON.stringify({ errors, ...r })); check(r.usa && r.aspetta && r.veloci && r.pausa, 'sala formazione: ricariche, prova veloce e pausa', JSON.stringify(r)); await page.close();
 }
+/** i comandi veri del colpo semplice: tasti, clic, tocco; G è lo schermo intero e non deve colpire */
+async function keys() {
+  const { page, errors } = await open('scene=prova&id=bardal'); const r = await page.evaluate(async () => {
+    const g = window.__game, k = g.scene.k, out = {}; let full = 0; g.fullscreen = () => { full++; }; await run(.5); const key = async (code, t = .05) => { const b = k.bashes; for (const e of ['keydown', 'keyup']) { window.dispatchEvent(new KeyboardEvent(e, { code, key: code, bubbles: true })); await run(t); } await run(.7); return k.bashes - b; };
+    out.f = await key('KeyF'); out.h = await key('KeyH'); out.g = await key('KeyG'); out.pieno = full; out.tenuto = await key('KeyF', 1.5); let b = k.bashes; const cv = g.app.canvas, ptr = (n, e, o) => n.dispatchEvent(new PointerEvent(e, { bubbles: true, pointerId: 1, button: 0, ...o }));
+    ptr(cv, 'pointerdown', { pointerType: 'mouse' }); await run(.05); ptr(cv, 'pointerup', { pointerType: 'mouse' }); await run(.7); out.clic = k.bashes - b; const p = document.querySelector('#pad button[data-b="hit"]'); p.setPointerCapture = () => {}; b = k.bashes; ptr(p, 'pointerdown', { pointerType: 'touch' }); await run(.05); ptr(p, 'pointerup', { pointerType: 'touch' }); await run(.7); out.tocco = k.bashes - b; out.visibile = document.getElementById('pad').classList.contains('kit'); return out; });
+  check(!errors.length && r.f === 1 && r.h === 1 && r.g === 0 && r.pieno === 1 && r.tenuto >= 3 && r.clic === 1 && r.tocco === 1 && r.visibile, 'comandi: F, H, clic e COLPO colpiscono (tenendo premuto si continua), G è lo schermo intero', JSON.stringify({ errors, ...r })); await page.close();
+}
 /** il registro: dal leggio si apre, si leggono tutte le pagine, si salta dall'indice, si volta indietro; chiuso, il gioco riprende. Poi dalla pausa, in atrio e in sala */
 async function registry() {
   const { page, errors } = await open('scene=hub&id=fraiva'); const r = await page.evaluate(async () => {
@@ -171,6 +179,14 @@ function rules() {   // regole di progetto delle ricariche: vedi docs/ABILITA.md
 async function sizes() {
   for (const [w, h, where = 'hub'] of [[390, 844], [844, 390], [720, 900], [2560, 1080], [844, 390, 'prova'], [2560, 1080, 'prova'], [390, 844, 'piano1'], [844, 390, 'piano1'], [2560, 1080, 'piano1']]) { const { page, errors } = await open(`scene=${where}&id=benmir`, { width: w, height: h }); const ok = await page.evaluate(async () => { await run(.3); const g = window.__game; g.app.render(); return g.W * g.scale <= innerWidth + 1 && 1080 * g.scale <= innerHeight + 1; }); check(ok && !errors.length, `${{ hub: 'atrio', prova: 'sala', piano1: 'Piano 1' }[where]}: si adatta a ${w}×${h}`, errors.join(' | ')); await page.close(); }
 }
+/** i pulsanti a schermo: nessuno sopra un altro, nessuno fuori, e le abilità si vedono sempre (nel quadrante, o da sole se il telefono è in verticale) */
+async function thumbs() {
+  const { page, errors } = await open('scene=piano1&id=becale&room=0', { width: 844, height: 390 }), bad = []; await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 5 })));
+  for (const [width, height] of [[844, 390], [667, 375], [932, 430], [390, 844], [360, 640], [1180, 820]]) { await page.setViewportSize({ width, height }); bad.push(...await page.evaluate(async () => {
+    await run(.7); const at = `${innerWidth}×${innerHeight}: `, out = [], B = [...document.querySelectorAll('#pad button')].map(e => ({ e, n: e.dataset.b, r: e.getBoundingClientRect() })).filter(b => b.r.width); if (B.length !== 12) out.push(at + B.length + ' pulsanti');
+    B.forEach((a, i) => { const x = a.r.left + a.r.width / 2, y = a.r.top + a.r.height / 2, q = window.__game.toView(x, y); if (a.r.left < 0 || a.r.top < 0 || a.r.right > innerWidth || a.r.bottom > innerHeight) out.push(`${at}${a.n} esce dallo schermo`); if (getComputedStyle(a.e).color === 'rgba(0, 0, 0, 0)' && (q.y < 0 || q.y > 1080)) out.push(`${at}${a.n} non si vede`); for (const b of B.slice(i + 1)) if (Math.hypot(x - b.r.left - b.r.width / 2, y - b.r.top - b.r.height / 2) < (a.r.width + b.r.width) / 2 - 3) out.push(`${at}${a.n} sopra ${b.n}`); }); return out; })); }
+  check(!errors.length && !bad.length, 'pulsanti a schermo: sei misure di telefono, nessuno coperto, nessuno invisibile', [...errors, ...bad].join(' | ')); await page.close();
+}
 /** senza accelerazione grafica i personaggi non si possono disegnare: il gioco lo deve dire, non restare nero */
 async function noWebgl() {
   const b = await chromium.launch({ args: ['--disable-3d-apis'] }), errors = [], out = [];
@@ -182,6 +198,6 @@ async function noWebgl() {
   check(!errors.length && out.every(r => !r.webgl && r.testo?.includes('WebGL') && r.siLegge && !r.tele), 'senza accelerazione grafica spiega cosa fare, invece di restare nero', JSON.stringify({ errors: [...new Set(errors)], out })); await b.close();
 }
 // una coda sola, sei pagine per volta: più di così, su un computer piccolo, si rubano il tempo a vicenda
-const t0 = Date.now(), only = process.argv[2], jobs = [registry, menu, monitor, hub, lift, gym, rooms, lounge, creatures, sizes, drink, noWebgl, ...HEROES.flatMap(id => [skills, floor, moves, turns].map(f => Object.defineProperty(() => f(id), 'name', { value: `${f.name} ${id}` })))].filter(j => !only || j.name.includes(only));
+const t0 = Date.now(), only = process.argv[2], jobs = [registry, menu, monitor, hub, lift, gym, keys, rooms, lounge, creatures, sizes, thumbs, drink, noWebgl, ...HEROES.flatMap(id => [skills, floor, moves, turns].map(f => Object.defineProperty(() => f(id), 'name', { value: `${f.name} ${id}` })))].filter(j => !only || j.name.includes(only));
 const worker = async () => { for (let j; (j = jobs.shift());) await j().catch(e => check(false, `${j.name}: la prova si è interrotta`, e.message)); }; await Promise.all(Array.from({ length: 6 }, worker)); if (!only) rules();
 console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); await close(bad ? 1 : 0);

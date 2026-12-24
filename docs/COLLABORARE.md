@@ -23,7 +23,7 @@ Non serve spiegare il progetto da capo: il Claude del collega legge `CLAUDE.md`,
 2. Quando va bene, si chiede a Claude di aprire una **pull request**.
 3. L'altra persona la guarda e la unisce a `main`.
 
-Per non toccare gli stessi file nello stesso momento conviene dividersi per zone: testi (`hub.text.ts`, `registry.text.ts`), abilità (un file per personaggio in `src/characters/skills/`), disegni (`tools/art/kit/`), un piano nuovo.
+Per non toccare gli stessi file nello stesso momento conviene dividersi per zone: testi (`hub.text.ts`, `floor1.text.ts`, `registry.text.ts`), abilità (un file per personaggio in `src/characters/skills/`), nemici (un file per creatura in `src/foes/`), disegni (`tools/art/kit/`), un piano nuovo.
 
 I file generati (`public/assets/`, `*.generated.json`) non si uniscono a mano: se due rami li hanno cambiati entrambi, si tiene uno dei due e si rilancia il comando `npm run art:…` di quella scena.
 

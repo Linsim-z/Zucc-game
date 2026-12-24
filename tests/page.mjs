@@ -17,4 +17,6 @@ export const chromium = pw.chromium;
 export const URL0 = `http://127.0.0.1:${server.address().port}/`;
 export const HEROES = ['tacmar', 'sarluc', 'bardal', 'madste', 'capfra', 'cicgiu', 'linsim', 'becale', 'benmir', 'fraiva'];
 export const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+/** una pagina in cui anche il caso è sempre lo stesso: due prove uguali danno lo stesso risultato */
+export async function fair(viewport, seed = 1) { const page = await browser.newPage({ viewport }); await page.addInitScript(n => { let q = n * 7919 + 1; Math.random = () => (q = (q * 16807) % 2147483647) / 2147483647; }, seed); return page; }
 export async function close(code) { await browser.close(); server.close(); process.exit(code); }

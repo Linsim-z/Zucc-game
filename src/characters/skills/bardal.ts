@@ -105,9 +105,9 @@ export const BARDAL: KitDef = {
   landed(k, f, _n, b) { if (b.kind !== 'ball' || k.cast?.i === 3) return; const i = k.m.pts as number; k.A.word(SAY[i], f.x, f.y - 292, { size: i === 3 ? 72 : 44, color: i === 3 ? GOLD : YEL, ui: i < 3, T: .6 }); k.m.pts = (i + 1) % 4; k.m.pt = 8; if (i === 3) { k.A.sfx('crowd', .6); k.A.shake(.3); k.cut(1, 2); } },
   meter(g, k, t) { for (let i = 0; i < 4; i++) { const on = k.m.pts > i, x = 20 + i * 48, last = i === 3; g.circle(x, 22, 17).fill(0x17151a).circle(x, 22, 15).fill(on ? YEL : last ? 0x4a3c26 : 0x3a363c); if (on) g.moveTo(x - 11, 14).quadraticCurveTo(x, 22, x - 9, 32).stroke({ color: YL, width: 2.6 }); if (last) { const a = k.m.pts === 3 ? .7 + .3 * Math.sin(t * 10) : .35; g.circle(x, 22, 17).stroke({ color: GOLD, width: 3.4, alpha: a }).star(x, 22, 5, 9, 4).fill({ color: GOLD, alpha: a }); } } },
   basic: [
-    bit({ name: 'Dritto', T: .38, next: .25, hit: .125, dmg: 3.1, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); dritto(p, c.t); p.armFz = c.t > .09 ? 1 : 0; }, start: k => racket(k, .12, .075) }),
-    bit({ name: 'Rovescio', T: .4, next: .26, hit: .12, dmg: 3.1, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); rovescio(p, c.t); p.armFz = 1; }, start: k => racket(k, .13, .065) }),
-    bit({ name: 'Schiacciata', T: .54, next: .46, hit: .16, dmg: 5, reach: 180, h: 280, kind: 'ball', kx: 300, ky: 120, stun: .35, stop: .07, swing: ['whoosh', .7, .95], clip(p, c) { base(p, c); schiaccia(p, c.t); p.armFz = c.t < .12 ? -1 : 1; }, start: k => racket(k, .16, .1, 27) }),
+    bit({ name: 'Dritto', T: .38, next: .25, hit: .125, dmg: 3, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); dritto(p, c.t); p.armFz = c.t > .09 ? 1 : 0; }, start: k => racket(k, .12, .075) }),
+    bit({ name: 'Rovescio', T: .4, next: .26, hit: .12, dmg: 4, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); rovescio(p, c.t); p.armFz = 1; }, start: k => racket(k, .13, .065) }),
+    bit({ name: 'Schiacciata', T: .54, next: .46, hit: .16, dmg: 6, reach: 180, h: 280, kind: 'ball', kx: 300, ky: 120, stun: .35, stop: .07, swing: ['whoosh', .7, .95], clip(p, c) { base(p, c); schiaccia(p, c.t); p.armFz = c.t < .12 ? -1 : 1; }, start: k => racket(k, .16, .1, 27) }),
   ],
   skills: [
     {

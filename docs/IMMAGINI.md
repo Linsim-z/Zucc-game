@@ -27,6 +27,8 @@ Per tornare indietro si toglie il file e si rilancia il comando.
 |---|---|---|
 | `hub` | l'atrio | `npm run art:hub` |
 | `gym` | la sala formazione | `npm run art:gym` |
+| `openspace` | il Piano 1 | `npm run art:openspace` |
+| `foes` | i pezzi animati di chi abita i piani | `npm run art:foes` |
 | `select` | il titolo, il menu e le porte dell'ascensore | `npm run art:select` |
 | `bestiary` | il Registro delle Presenze e le creature | `npm run art:bestiary` |
 
@@ -37,6 +39,8 @@ L'elenco completo, con le misure: `npm run art:pieces hub elenco`.
 **Atrio**: `coffee` (macchina del caffè), `desk` e `deskTop` (portineria), `npcHead` e `npcBody` (chi ci sta dentro: la faccia la disegna il gioco), `registry` (leggio), `lockers`, `board` (bacheca), `clockin` (timbratrice), `servers` (altare), `entrance`, `elevFrame` ed `elevDoor` (ascensore: l'anta destra è la sinistra specchiata), `gymDoor`, `window`, `portraits`, `monument`, `clock` (il grande orologio).
 
 **Sala formazione**: `apse`, `organ`, `glassA` e `glassB` (vetrate), `screen`, `lectern`, `candelabrum`, `pupil0`, `pupil1`, `pupil2` (il coro).
+
+**Piano 1**: `farBay0`, `farBay1`, `farRose` (la navata), `pipes` (l'organo della posta), `stall0`, `stall1`, `stall2` (gli stalli dei colleghi), `gonfalon0`, `gonfalon1`, `gonfalon2`, `desk0`, `desk1`, `desk2`, `cabs0`, `cabs1` (schedari), `rack` (scaffale) e `filed` (chi ci dorme dentro), `copier`, `kanban` (la lavagna), `breakWall` e `coffee` (la pausa caffè), `meetWall` (la sala riunioni), `elevFrame`.
 
 **Titolo e menu**: `sky`, `moon`, `tower`, `treeA`, `treeB`, `pillarL`, `pillarR`, `arch`, `rail` (la balaustra), `dais` (il piedistallo), `punch` (il marcatempo), `niche` e `nicheOn`, `tv`, `door`, `dial`.
 
@@ -73,4 +77,6 @@ Fronte e schiena devono essere simmetrici rispetto al centro, altrimenti a metà
 
 ## Per i prossimi piani
 
-Per i nemici e i colleghi da incontrare funziona bene lo stesso formato della tavola HRIF: figura intera, tre quarti verso destra, braccia staccate dal corpo, sfondo chiaro uniforme, almeno 1000 pixel di altezza. Così si possono animare come i dieci personaggi, e intanto entrano nel Registro.
+I nemici del Piano 1 sono montati con i pezzi della cartella `foes` (teste, schiene, maniche, gambe, oggetti), che si possono ridisegnare uno alla volta come tutti gli altri.
+
+Per un nemico o un collega nuovo funziona bene lo stesso formato della tavola HRIF: figura intera, tre quarti verso destra, braccia staccate dal corpo, sfondo chiaro uniforme, almeno 1000 pixel di altezza. Così si può animare come i dieci personaggi, e intanto entra nel Registro.

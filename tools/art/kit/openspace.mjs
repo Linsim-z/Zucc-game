@@ -213,7 +213,21 @@ export function hang(t = 'SALA RIUNIONI', sub = 'occupata dal 2009', seed = 575)
 const Q = '#0f1417', RIM = '#8fb0ac', near = (s, b = 2.2) => s.blur(b);
 export function fgPanel(seed = 580) { const s = new Sheet([-440, -430, 440, 40], { scale: .7, seed, warp: 3 }); s.flat(box(-420, -250, 840, 300), Q); for (let i = 0; i <= 4; i++) { const x = -420 + i * 210; s.flat(curve([[x - 18, -240, 1], [x - 14, -290], [x, -340, 1], [x + 14, -290], [x + 18, -240, 1]], true), Q); s.flat(oval(x, -346, 9, 9), Q); s.pen(curve([[x - 12, -262], [x - 8, -300], [x - 1, -330]]), 3.4, { c: RIM, a: .6 }); } s.pen([[-420, -248], [0, -249], [420, -248]], 5, { c: RIM, a: .6, tin: 0, tout: 0 }); s.flat(curve([[-150, -246, 1], [-154, -286, 1], [-108, -286, 1], [-112, -246, 1]], true), Q); s.pen(curve([[-110, -278], [-90, -276], [-92, -258], [-110, -256]]), 7, { c: Q, tin: 0, tout: 0 }); s.pen([[-153, -284], [-110, -285]], 3, { c: RIM, a: .6 }); s.flat(curve([[116, -246, 1], [110, -300], [134, -330], [158, -300], [152, -246, 1]], true), Q); s.pen(curve([[113, -262], [111, -298], [130, -326]]), 3, { c: RIM, a: .5 }); return near(s); }
 export function fgCrt(seed = 581) { const s = new Sheet([-260, -460, 300, 40], { scale: .7, seed, warp: 3 }); s.flat(curve([[-190, -330, 1], [40, -340, 1], [70, -310], [74, -120], [50, -96, 1], [-190, -96, 1], [-214, -124], [-214, -306]], true), Q); s.flat([[-240, -70], [280, -76], [300, 50], [-260, 50]], Q); s.flat(box(-110, -110, 90, 50), Q); s.pen(curve([[-212, -120], [-212, -306], [-188, -328], [36, -338]]), 5, { c: RIM, a: .65 }); s.pen([[-238, -70], [20, -73], [278, -76]], 5, { c: RIM, a: .5 }); s.pen(curve([[210, -76], [222, -220], [160, -300]]), 12, { c: Q, tin: 0, tout: 0 }); s.flat(curve([[70, -262, 1], [100, -340], [176, -350], [206, -276, 1]], true), Q); s.pen(curve([[74, -266], [102, -336], [172, -348]]), 4, { c: RIM, a: .6 }); s.glow(138, -256, 90, WARM, .35, .6); return near(s); }
-export function fgPile(seed = 583) { const s = new Sheet([-210, -470, 210, 40], { scale: .7, seed, warp: 3 }); let y = 30; for (let i = 0; y > -420; i++) { const h = s.rnd(22, 46), w = s.rnd(230, 330), o = s.rnd(-22, 22); s.flat(turn(box(o - w / 2, y - h, w, h - 3), s.rnd(-2.6, 2.6) * DEG, o, y), i % 4 === 2 ? '#1d1417' : Q); s.pen([[o - w / 2 + 4, y - h + 3], [o + w * .3, y - h + 2]], 3, { c: RIM, a: .42 }); y -= h; } return near(s); }
+/** pila di faldoni che pende: dorso tondo da una parte, pagine rientrate dall'altra, un foglio che scappa, in cima la tazza con le matite */
+export function fgPile(seed = 583) {
+  const s = new Sheet([-250, -560, 250, 40], { scale: .7, seed, warp: 3 }); let y = 30, x = 0, i = 0;
+  for (; y > -330; i++) {
+    const h = s.rnd(44, 72), w = s.rnd(270, 350), a = s.rnd(-3.4, 3.4) * DEG, d = i % 2 ? 1 : -1, L = x - w / 2, R = x + w / 2, t = y - h + 4, b = y, put = P => turn(P, a, x, y), sp = d > 0 ? R : L, op = d > 0 ? L : R;
+    s.flat(put([[op, t], [sp - d * 14, t], [sp + d * 6, t + h * .28], [sp + d * 6, b - h * .28], [sp - d * 14, b], [op, b], [op, b - 9], [op + d * 16, b - 11], [op + d * 16, t + 11], [op, t + 9]]), i % 3 === 1 ? '#1d1417' : Q);
+    s.pen(put([[L + 12, t + 2], [L + w * .5, t + 1], [R - 16, t + 3]]), 3.4, { c: RIM, a: .5 }); s.pen(put([[sp - d * 40, t + 6], [sp - d * 40, b - 4]]), 2.4, { c: RIM, a: .24 }); if (i % 3 === 0) s.pen(put(oval(sp - d * 20, (t + b) / 2, 8, 8, 0, 6.1, 14)), 2.6, { c: RIM, a: .34, tin: 0 });
+    if (i === 2 || i === 4) s.flat(put([[op + d * 30, t + 12], [op - d * 74, t + 22], [op - d * 96, t + 62], [op - d * 60, t + 54], [op + d * 30, t + 30]]), Q);
+    x += s.rnd(-6, 18); y -= h;
+  }
+  // la tazza con le matite
+  const m = x - 34; s.flat([[m - 46, y - 84], [m + 46, y - 84], [m + 38, y + 4], [m - 38, y + 4]], Q); s.pen(oval(m + 54, y - 44, 22, 26, -1.7, 1.7, 14), 11, { c: Q }); s.pen([[m - 42, y - 82], [m + 42, y - 82]], 3.4, { c: RIM, a: .55 });
+  for (const [u, l, r] of [[-26, 92, -.2], [2, 120, .05], [24, 78, .26]]) { const X = m + u, Y = y - 80, T = [X + Math.sin(r) * l, Y - Math.cos(r) * l]; s.pen([[X, Y], T], 12, { c: Q, tin: 0, tout: 0 }); s.pen([T, [T[0] + Math.sin(r) * 16, T[1] - Math.cos(r) * 16]], 8, { c: Q, tin: 0, tout: .9 }); s.pen([[X - 5, Y - 8], [T[0] - 5, T[1] + 4]], 2, { c: RIM, a: .36 }); }
+  return near(s);
+}
 
 // ================================================================== SUOLO
 /** moquette a quadrotti: qualche toppa di un altro anno, il sentiero consumato di chi va alla macchinetta. 1280 × 128, si ripete */

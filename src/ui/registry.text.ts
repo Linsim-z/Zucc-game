@@ -123,7 +123,7 @@ export const BOOK = {
   sign: 'Li ho disegnati a mano:\ncon Paint non rendevano.', by: 'la Portineria',
   index: 'Indice', pick: 'Scegline uno.\nLoro l’hanno già fatto con te.',
   labels: { family: 'Famiglia', danger: 'Pericolo', where: 'Dove' },
-  blank: { name: 'Pagina bianca', kind: 'prossima segnalazione', text: 'Qui va il prossimo. Si sente già camminare al primo piano, ma nessuno è ancora sceso a raccontare com’è fatto.', note: 'Se lo incontri prima tu,\nla matita è qui.' },
+  blank: { name: 'Pagina bianca', kind: 'prossima segnalazione', text: 'Qui va il prossimo. Si sente già camminare al secondo piano, ma nessuno è ancora sceso a raccontare com’è fatto.', note: 'Se lo incontri prima tu,\nla matita è qui.' },
   prompt: 'Sfoglia il registro', voice: 'Registro delle Presenze',
   hints: { turn: 'sfoglia', index: 'indice', fam: 'famiglia', poke: 'tocca', open: 'apri', move: 'scegli', close: 'chiudi' },
 };

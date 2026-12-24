@@ -24,8 +24,8 @@ Fra uno strato e l'altro ci sono velature di colore, banchi di foschia, coni di 
 
 | Voglio… | File |
 |---|---|
-| spostare, aggiungere o togliere un oggetto | `src/scenes/hub.set.ts`, `gym.set.ts`, `select.set.ts`: una riga per pezzo |
-| cambiare cosa si muove da solo (nuvole, passanti, lampade, topi, corvi) | `hub.life.ts`, `gym.room.ts`, `select.life.ts` |
+| spostare, aggiungere o togliere un oggetto | `src/scenes/hub.set.ts`, `gym.set.ts`, `floor1.set.ts`, `select.set.ts`: una riga per pezzo |
+| cambiare cosa si muove da solo (nuvole, passanti, lampade, topi, corvi) | `hub.life.ts`, `gym.room.ts`, `floor1.life.ts`, `select.life.ts` |
 | ridisegnare un pezzo con il codice | `tools/art/kit/`, diviso per argomento |
 | usare un disegno proprio | [IMMAGINI.md](IMMAGINI.md) |
 | capire il motore | `src/fx/diorama.ts` (strati), `lamps.ts` (luci), `ambient.ts` (fiamme, pioggia, polvere) |
@@ -61,11 +61,15 @@ npm run art:gym
 npm run art:select
 ```
 
+```bash
+npm run art:openspace
+```
+
 Per rifare solo una parte si aggiunge il nome del gruppo, per esempio `npm run art:hub mid`.
 
 ## Un ambiente nuovo
 
-1. Si copiano `gym.set.ts` e `build_gym.mjs` con un altro nome: sono i più corti.
+1. Si copiano `gym.set.ts` e `build_gym.mjs` con un altro nome: sono i più corti. Per un piano intero l'esempio è `floor1.set.ts` ([PIANI.md](PIANI.md)).
 2. Si decide prima la **luce**: una fonte calda principale, una fredda da fuori, il resto al buio.
 3. Si riempiono gli strati dal fondo. Una stanza convince quando ne ha almeno sei e quando in ognuno succede qualcosa di piccolo.
 4. Le misure che servono anche al gioco (ripiani, porte, larghezza) vanno nel file `.layout.json`, così disegno e fisica restano d'accordo.
