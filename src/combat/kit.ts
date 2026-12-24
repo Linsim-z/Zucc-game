@@ -1,4 +1,4 @@
-import type { Graphics } from 'pixi.js';
+import { Graphics } from 'pixi.js';
 import type { Actor, Cmd, Doing } from '../characters/actor';
 import type { Ctx } from '../characters/clips';
 import { hero } from '../characters/roster';
@@ -20,7 +20,7 @@ export interface Skill {
   cancel?: number;                                   // da quando si può interrompere con scatto, salto o un'altra abilità
   move?: number; grav?: number;                      // quanto ci si muove e quanto si pesa durante il gesto
   safe?: [number, number]; blend?: number;           // finestra in cui nulla fa male; passaggio dalla posa precedente
-  at?: [number, (k: Cast) => void][];                // eventi: [secondi, cosa succede]
+  at?: [number, (k: Cast) => void][];                // eventi: [secondi, cosa succede], in qualsiasi ordine
   start?(k: Cast): void; tick?(k: Cast, dt: number): void; end?(k: Cast, cut: boolean): void;
   again?(k: Kit): boolean;                           // ripremuta durante la ricarica: vero se ha fatto qualcosa
   aim?: number;                                      // si gira da solo verso un bersaglio entro questa distanza, se davanti non c'è nessuno
@@ -31,6 +31,8 @@ export interface KitDef {
   id: string; verb: string; rule: string; ruleText: string; accent: number; line: string;   // line: frase della super nell'entrata in scena
   skills: [Skill, Skill, Skill, Skill];
   meter(g: Graphics, k: Kit, t: number): void;       // indicatore della regola, in un riquadro 220 x 44
+  /** segni della regola nel mondo (a terra o attorno a chi si comanda), dietro ai personaggi; e quelli davanti */
+  aura?(g: Graphics, k: Kit, t: number): void; veil?(g: Graphics, k: Kit, t: number): void;
   init?(k: Kit): void; step?(k: Kit, dt: number): void; cast?(k: Kit, i: number): void;
   power?(k: Kit, f: Foe, b: Blow): number;           // moltiplicatore del danno
   landed?(k: Kit, f: Foe, n: number, b: Blow): void;
@@ -42,10 +44,10 @@ export interface KitDef {
 
 /** Un'abilità in corso. È anche il "gesto" che governa il corpo (Doing). */
 export class Cast implements Doing {
-  t = 0; T: number; move: number; grav: number; vx: number | null = null; vy: number | null = null; readonly blend?: number; dir: number; private n = 0;
+  t = 0; T: number; move: number; grav: number; vx: number | null = null; vy: number | null = null; readonly blend?: number; dir: number; private n = 0; private readonly ev: [number, (k: Cast) => void][];
   /** memoria libera dell'abilità */
   readonly d: Record<string, any> = {};
-  constructor(readonly s: Skill, readonly i: number, readonly kit: Kit) { this.T = s.T; this.move = s.move ?? 0; this.grav = s.grav ?? 1; this.blend = s.blend; this.dir = kit.a.facing; }
+  constructor(readonly s: Skill, readonly i: number, readonly kit: Kit) { this.T = s.T; this.move = s.move ?? 0; this.grav = s.grav ?? 1; this.blend = s.blend; this.dir = kit.a.facing; this.ev = [...(s.at ?? [])].sort((a, b) => a[0] - b[0]); }
   get a() { return this.kit.a; } get A() { return this.kit.A; } get q() { return clamp(this.t / this.T); }
   clip(p: Pose, c: Ctx) { this.s.clip(p, c, this); }
   /** punto del disegno (coordinate della tavola) attaccato a un osso, nel mondo */
@@ -53,7 +55,7 @@ export class Cast implements Doing {
   /** bersagli in un riquadro davanti: da -back a reach, alto h */
   front(reach: number, h = 230, back = 30, low = 20) { const a = this.a; return this.A.box(a.x - this.dir * back, a.x + this.dir * reach, a.y - h, a.y + low); }
   get safe() { const w = this.s.safe; return !!w && this.t >= w[0] && this.t <= w[1]; }
-  step(dt: number) { this.t += dt; const e = this.s.at; while (e && this.n < e.length && this.t >= e[this.n][0]) e[this.n++][1](this); this.s.tick?.(this, dt); }
+  step(dt: number) { this.t += dt; const e = this.ev; while (this.n < e.length && this.t >= e[this.n][0]) e[this.n++][1](this); this.s.tick?.(this, dt); }
 }
 
 export class Kit {
@@ -61,8 +63,8 @@ export class Kit {
   /** memoria della regola e delle abilità */
   readonly m: Record<string, any> = {};
   /** prova libera: ricariche quasi istantanee */
-  quick = false; ax = 0; private want = -1; private wantT = 0; private holdDash = 0; private holdJump = 0; safeT = 0; uses = [0, 0, 0, 0]; readyT = [0, 0, 0, 0]; pressT = [0, 0, 0, 0]; readonly accent: number;
-  constructor(readonly a: Actor, readonly A: Arena, readonly def: KitDef) { this.accent = def.accent; def.init?.(this); def.skills.forEach((s, i) => { this.full[i] = s.cd; }); }
+  quick = false; ax = 0; private want = -1; private wantT = 0; private holdDash = 0; private holdJump = 0; safeT = 0; uses = [0, 0, 0, 0]; readyT = [0, 0, 0, 0]; pressT = [0, 0, 0, 0]; readonly accent: number; private aura = new Graphics(); private front = new Graphics();
+  constructor(readonly a: Actor, readonly A: Arena, readonly def: KitDef) { this.accent = def.accent; A.world.addChildAt(this.aura, 3); A.world.addChildAt(this.front, A.world.children.length - 2); def.init?.(this); def.skills.forEach((s, i) => { this.full[i] = s.cd; }); }
 
   ready(i: number) { return this.cds[i] <= 0; }
   /** 1 = pronta */
@@ -80,6 +82,8 @@ export class Kit {
     if (s.aim && !this.ax) { const a = this.a, f = this.A.near(a.x, s.aim)[0]; if (f && !this.A.near(a.x, s.aim, a.facing).length) a.look(f.x - a.x); }
     const c = this.cast = new Cast(s, i, this); this.a.begin(c); if (i === 3) this.A.cutIn(s.name, this.accent, this.def.line); s.start?.(c); return c;
   }
+  /** gesto fuori elenco (una volée, un colpo di ritorno): si anima come un'abilità ma non ha una ricarica sua */
+  act(s: Skill, i: number) { this.stop(true); const c = this.cast = new Cast(s, i, this); this.a.begin(c); s.start?.(c); return c; }
   stop(cut: boolean) { const c = this.cast; if (!c) return; this.cast = null; if (this.a.doing === c) this.a.doing = null; c.s.end?.(c, cut); }
 
   /** un passo di fisica: restituisce i comandi che restano al personaggio */
@@ -94,6 +98,10 @@ export class Kit {
     }
     this.holdDash = this.holdJump = 0; return cmd;
   }
-  animate(dt: number) { const u = this.a.rig.uniforms.uFlash; if (this.flash > 0 || this.m.wasFlash) { u[0] = .75; u[1] = .3; u[2] = .25; u[3] = this.flash * .55; this.m.wasFlash = this.flash > 0; } for (let i = 0; i < 4; i++) { this.readyT[i] = Math.max(0, this.readyT[i] - dt * 1.6); this.pressT[i] = damp(this.pressT[i], 0, 9, dt); } }
+  animate(dt: number) {
+    const t = this.A.t; if (this.def.aura) { this.aura.clear(); this.def.aura(this.aura, this, t); } if (this.def.veil) { this.front.clear(); this.def.veil(this.front, this, t); }
+    const u = this.a.rig.uniforms.uFlash; if (this.flash > 0 || this.m.wasFlash) { u[0] = .75; u[1] = .3; u[2] = .25; u[3] = this.flash * .55; this.m.wasFlash = this.flash > 0; }
+    for (let i = 0; i < 4; i++) { this.readyT[i] = Math.max(0, this.readyT[i] - dt * 1.6); this.pressT[i] = damp(this.pressT[i], 0, 9, dt); }
+  }
 }
 export const heroName = (id: string) => hero(id).name;

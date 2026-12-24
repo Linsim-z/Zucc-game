@@ -468,7 +468,7 @@ export class Rig {
       }
     } else {
       const isF = (n: string) => FAR.has(n) || ofF(n), F = names.filter(isF), N = names.filter(ofN), hair = names.filter(n => n === 'hairBack'), body = names.filter(n => !isF(n) && !ofN(n) && n !== 'hairBack' && n !== 'head');
-      const near = this.lat > 0 ? N : F, far = this.lat > 0 ? F : N, over = zone === 1 && !!this.def.front;   // di fronte: le mani al centro stanno davanti al busto
+      const near = this.lat > 0 ? N : F, far = this.lat > 0 ? F : N, over = zone === 1 && !!this.def.front && P.armFz >= 0;   // di fronte: le mani al centro stanno davanti al busto, a meno che la posa le voglia dietro
       if (this.lat < 0) { const a = body.indexOf('runN'), b = body.indexOf('runF'); body[a] = 'runF'; body[b] = 'runN'; }
       names = [...(back ? [] : hair), ...(over ? [] : far), ...(zone === 3 ? near : []), ...body, ...(back ? hair : []), 'head', ...(over ? far : []), ...(zone === 3 ? [] : near)];
     }

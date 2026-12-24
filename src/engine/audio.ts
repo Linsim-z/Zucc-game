@@ -6,7 +6,7 @@ import { clamp, lerp } from './math';
  */
 export type Sfx = 'step' | 'jump' | 'djump' | 'dash' | 'land' | 'turn' | 'tick' | 'pick' | 'stamp' | 'ding' | 'doors' | 'doorsEnd' | 'blip' | 'coffee' | 'thunder' | 'paper' | 'clock' | 'lift' | 'no'
   // abilità
-  | 'punch' | 'cut' | 'ball' | 'zap' | 'palm' | 'flip' | 'fwoosh' | 'chime' | 'clink' | 'thud' | 'holo' | 'squeak' | 'super' | 'ready' | 'readyBig' | 'whoosh' | 'bell' | 'gong' | 'boom' | 'pop' | 'hic' | 'shout' | 'inhale' | 'hush' | 'glass' | 'crowd' | 'key' | 'snap' | 'chain' | 'saw' | 'drum' | 'clap' | 'tock' | 'rewind' | 'call' | 'rip' | 'drone';
+  | 'punch' | 'cut' | 'ball' | 'zap' | 'palm' | 'flip' | 'fwoosh' | 'chime' | 'clink' | 'thud' | 'holo' | 'squeak' | 'super' | 'ready' | 'readyBig' | 'whoosh' | 'bell' | 'gong' | 'boom' | 'pop' | 'hic' | 'shout' | 'inhale' | 'hush' | 'glass' | 'crowd' | 'key' | 'snap' | 'chain' | 'saw' | 'drum' | 'clap' | 'tock' | 'rewind' | 'call' | 'rip' | 'drone' | 'zip';
 /** equilibrio fra i suoni, misurato: chi si muove resta sopra la musica, i colpi non saturano */
 const MIX: Partial<Record<Sfx, number>> = { step: 1.15, jump: 1.6, djump: 1.7, dash: 1.1, turn: 1.6, pick: 1.2, stamp: .8, doors: 2.6, lift: 2.6, blip: 1.4, coffee: 1.6, thunder: 1.7, clock: 1.6, ding: .85 };
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -122,6 +122,7 @@ export class Sound {
       case 'inhale': this.hiss(t, .9, .45 * v, 'bandpass', 300, 2600, to, .7, 1.2); break;
       case 'hush': this.hiss(t, .7, .3 * v, 'highpass', 3600, 5200, to, .12, .7); this.osc('sine', 440, t, .9, this.env(t, .02, .08 * v, .85, to), 110); break;
       case 'crowd': for (let i = 0; i < 5; i++) this.hiss(t + i * .02, 1.1, .16 * v, 'bandpass', 600 + i * 260, 900 + i * 220, to, .22, 2.4); for (const f of [220, 277, 330]) this.osc('sawtooth', f, t, .9, this.env(t, .18, .03 * v, .7, to), f * 1.04); break;
+      case 'zip': this.osc('sine', 520 * p, t, .13, this.env(t, .004, .09 * v, .13, to), 1900 * p); for (let i = 0; i < 5; i++) this.hiss(t + i * .018, .008, .07 * v, 'bandpass', 3200 + i * 260, 3000, to, .001, 3); break;
       case 'key': this.hiss(t, .022, .26 * v, 'bandpass', 2600 * r * p, 1800, to, .001, 1.4); this.osc('sine', 230 * r, t, .03, this.env(t, .001, .1 * v, .03, to), 120); break;
       case 'snap': this.hiss(t, .035, .6 * v, 'bandpass', 2300 * p, 1500, to, .001, 2.4); this.osc('sine', 1300 * p, t, .03, this.env(t, .001, .2 * v, .03, to), 700); break;
       case 'chain': for (let i = 0; i < 9; i++) { const u = t + i * .034; this.osc('square', 1300 + Math.random() * 1900, u, .03, this.env(u, .001, .045 * v, .03, to)); this.hiss(u, .02, .12 * v, 'highpass', 3000, 3000, to, .001); } break;

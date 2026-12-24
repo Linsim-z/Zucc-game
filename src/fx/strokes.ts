@@ -54,3 +54,30 @@ export function enso(g: Graphics, r: number, q: number, w: number, color: number
   const n = 40, p: P2[] = [], e = TAU * .93 * clamp(q); for (let i = 0; i <= n; i++) { const t = i / n, a = start + e * t; p.push({ x: Math.cos(a) * r * (1 + .02 * Math.sin(a * 3)), y: Math.sin(a) * r * (1 - .02 * Math.cos(a * 2)) }); }
   if (e > .05) band(g, p, t => w * (.35 + .65 * Math.sin(Math.pow(t, .55) * Math.PI)) * (1 - .35 * t), color, alpha);
 }
+
+/** STOFFA: griglia di punti con inerzia (Verlet), appesa per il bordo alto. Cappa, telo, bandiera. */
+export class Cloth {
+  private x: Float32Array; private y: Float32Array; private ox: Float32Array; private oy: Float32Array; private on = false;
+  constructor(readonly w: number, readonly h: number, readonly nx = 6, readonly ny = 6) { const n = (nx + 1) * (ny + 1); this.x = new Float32Array(n); this.y = new Float32Array(n); this.ox = new Float32Array(n); this.oy = new Float32Array(n); }
+  private i(c: number, r: number) { return r * (this.nx + 1) + c; }
+  /** a e b sono i due capi del bordo alto; wind = spinta orizzontale (px/s²) */
+  step(dt: number, a: P2, b: P2, wind = 0, g = 1500) {
+    const { nx, ny, x, y, ox, oy } = this; if (!this.on) { this.on = true; for (let r = 0; r <= ny; r++) for (let c = 0; c <= nx; c++) { const i = this.i(c, r); x[i] = ox[i] = lerp(a.x, b.x, c / nx); y[i] = oy[i] = lerp(a.y, b.y, c / nx) + this.h * r / ny * .4; } }
+    const n = Math.max(1, Math.ceil(dt / .009)), h = dt / n; for (let s = 0; s < n; s++) {
+      for (let r = 1; r <= ny; r++) for (let c = 0; c <= nx; c++) { const i = this.i(c, r), vx = (x[i] - ox[i]) * .985, vy = (y[i] - oy[i]) * .985; ox[i] = x[i]; oy[i] = y[i]; x[i] += vx + (wind + Math.sin(c * 1.3 + r * .9 + x[i] * .02) * 260) * h * h; y[i] += vy + g * h * h; }
+      for (let c = 0; c <= nx; c++) { const i = this.i(c, 0); x[i] = lerp(a.x, b.x, c / nx); y[i] = lerp(a.y, b.y, c / nx) + Math.sin(c / nx * Math.PI) * 5; }
+      const pull = (i: number, j: number, L: number, fi: boolean) => { const dx = x[j] - x[i], dy = y[j] - y[i], d = Math.hypot(dx, dy) || 1, k = (d - L) / d * (fi ? 1 : .5); if (!fi) { x[i] += dx * k; y[i] += dy * k; } x[j] -= dx * k; y[j] -= dy * k; };
+      for (let it = 0; it < 4; it++) { for (let r = 1; r <= ny; r++) for (let c = 0; c <= nx; c++) { pull(this.i(c, r - 1), this.i(c, r), this.h / ny, r === 1); if (c) pull(this.i(c - 1, r), this.i(c, r), this.w / nx, false); } }
+    }
+  }
+  /** strisce verticali, più scure dove la stoffa si piega; stripe = banda colorata in fondo */
+  draw(g: Graphics, col: number, dark: number, rim = 0xf3c0a0, stripe?: number, alpha = 1) {
+    const { nx, ny, x, y } = this; for (let c = 0; c < nx; c++) {
+      const L: number[] = [], R: number[] = []; for (let r = 0; r <= ny; r++) { const i = this.i(c, r), j = this.i(c + 1, r); L.push(x[i], y[i]); R.unshift(x[j], y[j]); }
+      const m = this.i(c, ny >> 1), q = this.i(c + 1, ny >> 1), fold = clamp(.5 + (x[q] - x[m]) / (this.w / nx) * .5 + (c % 2 ? .16 : -.1)); g.poly([...L, ...R]).fill({ color: mix(dark, col, fold), alpha });
+      if (stripe !== undefined) { const r0 = ny - 2, a = this.i(c, r0), b = this.i(c + 1, r0), d = this.i(c + 1, r0 + 1), e = this.i(c, r0 + 1), t = .55; g.poly([x[a], y[a], x[b], y[b], lerp(x[b], x[d], t), lerp(y[b], y[d], t), lerp(x[a], x[e], t), lerp(y[a], y[e], t)]).fill({ color: stripe, alpha: alpha * (.55 + .4 * fold) }); }
+    }
+    g.moveTo(x[0], y[0]); for (let r = 1; r <= ny; r++) g.lineTo(x[this.i(0, r)], y[this.i(0, r)]); for (let c = 1; c <= nx; c++) g.lineTo(x[this.i(c, ny)], y[this.i(c, ny)]); g.stroke({ color: rim, width: 3, alpha: .8 * alpha, join: 'round' });
+  }
+}
+const mix = (a: number, b: number, t: number) => { const f = (s: number) => Math.round(lerp(a >> s & 255, b >> s & 255, t)) << s; return f(16) | f(8) | f(0); };

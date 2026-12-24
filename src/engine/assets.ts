@@ -38,4 +38,7 @@ export const ATLAS: Record<string, AtlasDef> = Object.fromEntries(Object.entries
  * non si ritrova quelle vecchie rimaste in memoria nel browser.
  */
 const atlasImages = import.meta.glob<string>('../characters/atlas/*.webp', { eager: true, query: '?url', import: 'default' });
-export const characterTexture = (id: string) => loadTexture(atlasImages[`../characters/atlas/${id}.webp`], { mip: true });
+const drawn = new Map<string, Texture>();
+export const characterTexture = async (id: string) => { const t = await loadTexture(atlasImages[`../characters/atlas/${id}.webp`], { mip: true }); drawn.set(id, t); return t; };
+/** disegno già caricato (per i doppi delle abilità) */
+export const characterTextureNow = (id: string) => { const t = drawn.get(id); if (!t) throw new Error(`Il disegno di ${id} non è ancora caricato`); return t; };

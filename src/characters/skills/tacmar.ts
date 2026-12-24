@@ -1,13 +1,13 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Cast, KitDef } from '../../combat/kit';
 import type { Foe } from '../../combat/foe';
-import { Spring, TAU, clamp, ease, lerp, smooth, sstep } from '../../engine/math';
+import { Spring, TAU, clamp, ease } from '../../engine/math';
 import { shapes } from '../../fx/fx';
 import { arm, foot } from '../clips';
 import { guard } from '../moves';
 import { BACK, IN, OUT, SNAP, anim, ready, win } from './anim';
 import { piece } from './art';
-import { A as Arc, CREAM, DIM, F, GOLD, L, O, WINE, glove, star, tip } from './icons';
+import { A as Arc, CREAM, DIM, F, GOLD, L, O, glove, star, tip } from './icons';
 
 /**
  * TACMAR, pugile. Verbo: INCALZA. Vicino ai bersagli le ricariche corrono: chi sta addosso colpisce di più, ma si espone.
@@ -104,10 +104,10 @@ export const TACMAR: KitDef = {
     {
       name: 'Schivata', cd: 6, T: .5, cancel: .36, safe: [.03, .42], text: 'Passa sotto al colpo e sbuca alle spalle del bersaglio. Se qualcosa la sfiora, il tempo rallenta e Uno-due torna subito pronto.',
       icon: g => { O(g, 20, -20, 8, 0, RED); Arc(g, -2, -8, 26, 150, 20, 7); tip(g, 24, -4, -65, 14); L(g, [[36, -30], [44, -36]], 3, RED); },
-      start(k) { if (k.kit.ax) { k.dir = k.kit.ax; k.a.look(k.dir); } k.d.x0 = k.a.x; k.A.sfx('whoosh', .7, .8); },
+      start(k) { if (k.kit.ax) { k.dir = k.kit.ax; k.a.look(k.dir); } const f = k.A.near(k.a.x, 330, k.dir)[0]; k.d.v = clamp((f ? Math.abs(f.x - k.a.x) + 100 : 215) - 37, 120, 390) / .1974; k.d.x0 = k.a.x; k.A.sfx('whoosh', .7, .8); },
       clip(p, c) { base(p, c, 1.2); weave(p, c.t); },
-      tick(k) { const t = k.t; k.vx = k.dir * (t > .05 && t < .36 ? 640 * Math.sin(Math.PI * clamp((t - .05) / .31)) + 120 : 0); k.d.g = (k.d.g ?? 0) - 1 / 120; if (k.d.g <= 0 && t < .4) { k.d.g = .05; k.A.fx.ghost(k.a, 0x7a3a38, .32, .2, .8); } },
-      dodge(k, _x, s) { if (k.d.done) return; k.d.done = true; const A = k.A; A.slow(.28, .5); A.sfx('chime', .9, 1.2); A.word('Al pelo!', k.a.x, k.a.y - 250, { size: 56, color: 0xffd27a }); k.kit.cds[0] = 0; k.kit.readyT[0] = 1; k.kit.m.counter = 3; A.fx.emit({ tex: shapes().ring, x: k.a.x, y: k.a.y - 130, s0: .2, s1: 1.5, life: .4, tint: GOLD, a0: .8, a1: 0, hold: 0 }); void s; },
+      tick(k) { const t = k.t; k.vx = k.dir * (t > .05 && t < .36 ? k.d.v * Math.sin(Math.PI * clamp((t - .05) / .31)) + 120 : 0); k.d.g = (k.d.g ?? 0) - 1 / 120; if (k.d.g <= 0 && t < .4) { k.d.g = .05; k.A.fx.ghost(k.a, 0x7a3a38, .32, .2, .8); } },
+      dodge(k) { if (k.d.done) return; k.d.done = true; const A = k.A; A.slow(.28, .5); A.sfx('chime', .9, 1.2); A.word('Al pelo!', k.a.x, k.a.y - 250, { size: 56, color: 0xffd27a }); k.kit.cds[0] = 0; k.kit.readyT[0] = 1; k.kit.m.counter = 3; A.fx.emit({ tex: shapes().ring, x: k.a.x, y: k.a.y - 130, s0: .2, s1: 1.5, life: .4, tint: GOLD, a0: .8, a1: 0, hold: 0 }); },
       end(k) { const f = k.A.near(k.a.x, 300)[0]; if (f && !k.kit.ax && (f.x - k.d.x0) * k.dir > 0 && (f.x - k.a.x) * k.dir < 0) k.a.look(-k.dir); },
     },
     {
@@ -123,7 +123,7 @@ export const TACMAR: KitDef = {
     },
     {
       name: 'Dodicesimo round', cd: 75, T: 4.25, cancel: 4.05, safe: [0, 4.3], text: 'Sale un ring attorno a tutti: raffica, un gancio al rallentatore e il conto fino a dieci.',
-      icon: g => { star(g, 0, 0, 38, 10, RED, .72); O(g, 0, 0, 22, 0, GOLD); O(g, 0, 0, 22, 3, CREAM); L(g, [[0, -10], [0, 2], [8, 8]], 4, 0x4a3018); void WINE; },
+      icon: g => { star(g, 0, 0, 38, 10, RED, .72); O(g, 0, 0, 22, 0, GOLD); O(g, 0, 0, 22, 3, CREAM); L(g, [[0, -10], [0, 2], [8, 8]], 4, 0x4a3018); },
       start(k) { const a = k.a, A = k.A, cx = k.d.cx = clamp(a.x + k.dir * 130, A.bounds[0] + 420, A.bounds[1] - 420); k.vx = 0; k.d.ring = ring(k, cx, 4.2); A.dark(.5, 4); A.look(cx, 1.12, 4.1); A.sfx('bell', 1); const F = A.near(a.x, 760); k.d.main = F.find(f => (f.x - a.x) * k.dir > -40) ?? F[0]; k.d.rest = F.filter(f => f !== k.d.main); for (const f of F) { f.put('grab', 2.42); f.held = true; } },
       tick(k) {
         const A = k.A, a = k.a, t = k.t, m = k.d.main as Foe | undefined, cx = k.d.cx as number; k.vx = clamp((cx - k.dir * 100 - a.x) * 9, -900, 900) * (t < 2.4 ? 1 : 0); if (t < 2.41) { if (m?.held) { const w = 1 - Math.exp(-.09), sh = t > .5 && t < 2 ? Math.sin(t * 60) * 5 : 0; m.x += (cx + k.dir * 34 - m.x) * w + sh * .3; m.y += (A.G - m.y) * w; m.vx = m.vy = 0; } (k.d.rest as Foe[]).forEach((f, i) => { f.x += (cx + k.dir * (178 + i * 72) - f.x) * .08; f.y += (A.G - f.y) * .08; f.vx = f.vy = 0; }); }
@@ -152,4 +152,4 @@ export const TACMAR: KitDef = {
   plan(k) { const n = k.A.near(k.a.x, 200, k.a.facing).length; if (k.ready(3)) return 3; if (k.ready(2)) return 2; if (k.ready(0) && n) return 0; return -1; },
 };
 /** posizione del personaggio sullo schermo, per le linee cinetiche */
-const game_x = (k: Cast) => k.a.x + k.dir * 90 - k.A.view.x; void lerp; void smooth; void sstep;
+const game_x = (k: Cast) => k.a.x + k.dir * 90 - k.A.view.x; 
