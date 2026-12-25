@@ -6,7 +6,7 @@ import { VH, game } from '../../engine/app';
 import { DEG, clamp, ease, lerp, rng, smooth } from '../../engine/math';
 import { shapes } from '../../fx/fx';
 import { P2, band, starburst } from '../../fx/strokes';
-import { bit } from './basic';
+import { bit, sweep } from './basic';
 import { BACK, OUT, Pz, SNAP, anim, morph, ready, win } from './anim';
 import { A as Arc, CREAM, DIM, F, GOLD, INK, L } from './icons';
 
@@ -77,12 +77,13 @@ function sparksOnWalls(g: Graphics, t: number, a: number) { const W = game.W; fo
 const END = 2.42;
 
 // ================================================================== colpo semplice: calcio, giravolta, calcio alto
-/** punta del piede che calcia, nel mondo */
-const foot = (k: Cast) => { const q = k.a.toe(); return { x: k.a.view.x + q.x, y: k.a.view.y + q.y }; };
 const calcio = anim([[.055, { yaw: 14, y: 8, tor: 7, hip: 4, aF0: 60, aF1: 76, aN0: -30, aN1: -10, fNx: -14, fFx: 8, fFy: -34, fFr: 20 }, OUT], [.11, { yaw: 30, y: -3, tor: -15, hip: -9, head: 11, aF0: 98, aF1: 106, aF2: 110, aN0: -100, aN1: -108, aN2: -112, fNx: -4, fNr: 20, fFx: 98, fFy: -72, fFr: -48, sx: 1.03 }, SNAP], [.18, { fFx: 94 }], [.32, { yaw: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, aN2: null, fNx: null, fNr: null, fFx: null, fFy: null, fFr: null, sx: 1 }]]);
 const giro = anim([[.05, { y: 9, tor: 8, aF0: 74, aF1: 84, aN0: 50, aN1: 70, fNx: -10, fFx: 14 }, OUT], [.12, { y: -6, tor: -7, hip: 10, head: 5, aF0: 98, aF1: 104, aN0: -96, aN1: -100, fNx: 0, fNr: 28, fFx: 90, fFy: -58, fFr: -30 }, SNAP], [.24, { fFx: 84 }], [.4, { y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aN0: null, aN1: null, fNx: null, fNr: null, fFx: null, fFy: null, fFr: null }]]);
 const alto = anim([[.1, { y: 17, tor: 13, hip: 9, head: 8, aF0: 44, aF1: 60, aF2: 66, aN0: -84, aN1: -76, sy: .94, fNx: -32, fFx: 26 }, OUT], [.165, { y: -12, tor: -24, hip: 17, head: 10, yaw: 22, aF0: 142, aF1: 158, aF2: 166, aN0: -96, aN1: -104, sy: 1.07, fNx: 6, fNr: 34, fFx: 74, fFy: -148, fFr: -78 }, SNAP], [.25, { fFy: -140 }], [.5, { y: null, tor: null, hip: null, head: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, sy: 1, fNx: null, fNr: null, fFx: null, fFy: null, fFr: null }]]);
-const toe = (k: Cast, T: number, wait: number, w = 20) => k.A.smear(() => foot(k), T, { tint: SILVER, core: PALE, w, wait, life: .14 });
+/** punta del piede che calcia, nel mondo */
+const foot = (k: Cast) => { const q = k.a.toe(); return { x: k.a.view.x + q.x, y: k.a.view.y + q.y }; };
+/** il segno del calcio è d'argento; sul battere, quando fa più male, è d'oro */
+const hue = (k: Cast) => { const f = off(k.A.beatT + .1 * 92 / 60); return f > -.13 && f < .2 ? AMB : SILVER; };
 
 export const BENMIR: KitDef = {
   id: 'benmir', verb: 'trascina', accent: SILVER, line: 'signori, la sala è nostra', rule: 'A tempo', ruleText: 'Premi un’abilità sul battere della musica: ricarica il 35% più corta e un quarto di danni in più. Sulla pista è più facile.',
@@ -92,11 +93,15 @@ export const BENMIR: KitDef = {
   power(k) { if (k.cast?.i === 4) { const f = off(k.A.beatT); if (f < -.13 || f > .2) return 1; k.wasCrit = true; return 1.4; } if (!k.m.on || k.cast?.i === 3) return 1; k.wasCrit = true; return 1.25; },
   aura(g, k) { const a = k.a, b = k.A.beatT, f = b - Math.floor(b), y = k.A.floor(a.x, a.y - 4, 9e3) + 4, q = 1 - f; if (k.cast?.i === 3) return; g.ellipse(a.x, y, 44 + 74 * q, 8 + 13 * q).stroke({ color: SILVER, width: 2.6, alpha: .5 * (1 - q) + .08 }); g.ellipse(a.x, y, 44, 8).stroke({ color: f < .18 ? AMB : SILVER, width: f < .18 ? 6 : 2.6, alpha: f < .18 ? .95 - f * 3 : .35 }); },
   meter(g, k) { const b = k.A.beatT, f = b - Math.floor(b), x = 78, hot = clamp(1 - f * 4) + clamp((f - .85) * 6), w = onFloor(k) ? 1.9 : 1; g.rect(x - 70, 20.5, 140, 3).fill(DIM).rect(x - 10 * w, 16, 23 * w, 12).fill({ color: AMB, alpha: .28 }); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const u = (1 - f + i) * 36; if (u < 70) g.poly([x + s * u - 3, 10, x + s * u + 3, 10, x + s * u + 3, 34, x + s * u - 3, 34]).fill({ color: CREAM, alpha: 1 - u / 74 }); } g.circle(x, 22, 13 + 4 * hot).stroke({ color: hot > .1 || k.m.onT > 0 ? AMB : CREAM, width: 3.4 + 2 * hot }); if (k.m.onT > 0) g.circle(x, 22, 9).fill({ color: AMB, alpha: k.m.onT / .7 }); },
-  basic: [
-    bit({ name: 'Calcio', T: .32, next: .23, hit: .105, dmg: 3.2, reach: 176, kind: 'light', clip(p, c) { ready(p, c, 1); calcio(p, c.t); }, start: k => toe(k, .1, .06) }),
-    bit({ name: 'Giravolta', T: .4, next: .3, hit: .15, dmg: 3.7, reach: 172, back: 130, kind: 'light', kx: 130, clip(p, c) { ready(p, c, 1); giro(p, c.t); p.yaw = -360 * ease.io3(clamp((c.t - .04) / .26)); }, start: k => toe(k, .2, .06) }),
-    bit({ name: 'Calcio alto', T: .5, next: .43, hit: .16, dmg: 6, reach: 170, h: 280, kind: 'light', kx: 190, ky: -360, stun: .4, stop: .06, swing: ['whoosh', .6, 1], clip(p, c) { ready(p, c, 1); alto(p, c.t); }, start: k => toe(k, .13, .1, 26), fx: k => petals(k.kit, k.a.x + k.dir * 92, k.a.y - 176, 7) }),
-  ],
+  basic: {
+    name: 'Passo base', text: 'Calcio, giravolta che prende anche alle spalle, calcio alto. Sul battere della musica fanno il 40% in più.',
+    icon: g => { Arc(g, -14, 22, 46, -92, -14, 7, SILVER); Arc(g, -14, 22, 35, -84, -22, 3.4, WINE); F(g, [[-34, 34], [-26, 22], [-6, 8], [6, 1], [14, 7], [30, 0], [35, 4], [33, 12], [14, 22], [-4, 22], [-20, 34]]); F(g, [[33, 12], [14, 22], [2, 22], [4, 27], [17, 27], [36, 17]], GOLD); F(g, [[-34, 34], [-26, 22], [-19, 26], [-26, 36]], WINE); },
+    moves: [
+      bit({ name: 'Calcio', T: .32, next: .23, hit: .105, dmg: 4, reach: 182, kind: 'light', clip(p, c) { ready(p, c, 1); calcio(p, c.t); }, start: k => sweep(k, { wait: .065, x: 14, y: -96, r: 154, w: 46, a: [88, -30], tint: hue(k), core: PALE, seed: 5 }) }),
+      bit({ name: 'Giravolta', T: .4, next: .3, hit: .15, dmg: 4, reach: 178, back: 140, kind: 'light', kx: 130, clip(p, c) { ready(p, c, 1); giro(p, c.t); p.yaw = -360 * ease.io3(clamp((c.t - .04) / .26)); }, start(k) { sweep(k, { wait: .06, T: .32, x: 4, y: -84, r: 162, w: 60, a: [-200, -20], flat: .3, layer: 'back', tint: hue(k), core: PALE, seed: 14 }); sweep(k, { wait: .1, T: .32, x: 4, y: -84, r: 162, w: 66, a: [-14, 176], flat: .3, tint: hue(k), core: PALE, seed: 15 }); } }),
+      bit({ name: 'Calcio alto', T: .5, next: .43, hit: .16, dmg: 6, reach: 178, h: 290, kind: 'light', kx: 190, ky: -360, stun: .4, stop: .06, swing: ['whoosh', .6, 1], clip(p, c) { ready(p, c, 1); alto(p, c.t); }, start: k => sweep(k, { wait: .115, T: .32, x: 12, y: -112, r: 172, w: 66, a: [84, -98], tint: hue(k), core: PALE, seed: 11 }), fx: k => petals(k.kit, k.a.x + k.dir * 96, k.a.y - 190, 7) }),
+    ],
+  },
   skills: [
     {
       name: 'Casqué', cd: 6, T: 1.25, cancel: 1.02, grav: .5, aim: 230, safe: [.1, .9], text: 'Afferra il primo bersaglio, un giro di sala, casqué e lancio, anche all’indietro. Chi viene colpito dal volo cambia coppia. Se non c’è nessuno, una piroetta.',

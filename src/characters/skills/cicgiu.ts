@@ -10,7 +10,7 @@ import type { Ctx } from '../clips';
 import { breathe, foot } from '../clips';
 import { hover } from '../moves';
 import type { Pose } from '../../rig/pose';
-import { bit } from './basic';
+import { bit, echo, fling, wake } from './basic';
 import { OUT, SNAP, anim, win } from './anim';
 import { piece } from './art';
 import { A as Arc, CREAM, DIM, F, INK, L } from './icons';
@@ -72,8 +72,15 @@ function dashRect(g: Graphics, x: number, y: number, w: number, h: number, col: 
 const palm1 = anim([[.06, { x: -8, tor: -5, hip: -3, yaw: 26, head: 3 }, OUT], [.115, { x: 16, tor: 9, hip: 5, yaw: -26, head: -3, sx: 1.03 }, SNAP], [.34, { x: null, tor: null, hip: null, yaw: null, head: null, sx: 1 }]]);
 const palm2 = anim([[.06, { x: -6, tor: -5, hip: -3, yaw: -44, head: 3 }, OUT], [.115, { x: 18, tor: 9, hip: 5, yaw: 24, head: -3, sx: 1.03 }, SNAP], [.34, { x: null, tor: null, hip: null, yaw: null, head: null, sx: 1 }]]);
 const push2 = anim([[.13, { x: -16, y: 8, tor: -9, hip: -6, head: 6, yaw: -28, sy: .96, sx: 1.03 }, OUT], [.19, { x: 28, y: 0, tor: 13, hip: 8, head: 2, yaw: 8, sy: 1.02 }, SNAP], [.32, { x: 26 }], [.54, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, sx: 1, sy: 1 }]]);
-/** una mano di luce che arriva dove serve, si appoggia e svanisce */
-function touch(k: Cast, y: number, size: number, far: number, wait = 0) { const A = k.A, d = k.dir, a = k.a, s = piece('cicgiu', 'push', 1); s.visible = false; A.add(s, 'front', (_d, u) => { const t = u - wait; if (t < 0) return; s.visible = true; const q = clamp(t / .07), o = smooth((t - .13) / .13); s.position.set(a.x + d * (lerp(34, far, ease.out3(q)) + 16 * o), a.y + y); const S = size * lerp(.6, 1, ease.out3(q)) / 2; s.scale.set(S * d, S); s.alpha = .95 * (1 - o); return t < .26; }); }
+/** PALMO DI LUCE: si stacca dalla mano che spinge e va da solo. Quelli del Soffio sono più grandi e passano attraverso */
+function light(k: Cast, dy: number, dmg: number, breath: boolean) {
+  const A = k.A, d = k.dir, z = breath ? .98 : .74, make = () => piece('cicgiu', 'push', z), c = new Container(), far = breath ? 360 : 450, v = breath ? 940 : 1080, life = far / v, from = { x: k.a.x + d * 62, y: k.a.y + dy }; c.addChild(make());
+  const ring = (x: number, y: number) => A.paint(.3, 'front', (g, q) => { g.position.set(x, y); enso(g, 20 + 44 * ease.out3(q), 1, 7 * (1 - q) + .6, GOLD, 1 - q, -1.9); });
+  const shot = fling(k, { c, from, far, v, r: breath ? 32 : 25, dmg, kind: 'palm', kx: breath ? 380 : 90, ky: breath ? -60 : 0, stun: breath ? .35 : .14, stop: breath ? .045 : .025, pierce: breath, hit: (x, y) => { ring(x, y); if (breath) circle(k); }, up(q) { const w = lerp(.45, 1, ease.out3(clamp(q.t / .1))); c.scale.set(d * w, w); c.alpha = 1 - smooth((q.t - life * .72) / (life * .28)); } });
+  wake(k, shot, breath ? 26 : 17, GOLD, { core: PALE, life: .13 }); echo(k, shot, () => { const g = make(); g.scale.x *= d; return g; }, { every: .06, life: .2, alpha: .28, first: .02 });
+}
+/** il Soffio che arriva a segno disegna un cerchio, uno per lancio: anche chi non sta mai fermo trova la quiete */
+function circle(k: Cast) { const K = k.kit; if (k.d.calm) return; k.d.calm = true; K.m.calm = Math.min(3, Math.floor(K.m.calm) + 1); K.A.sfx('bell', .16, .8 + .15 * K.m.calm); }
 
 export const CICGIU: KitDef = {
   id: 'cicgiu', verb: 'restituisce', accent: GOLD, line: 'vince su tutto, anche sul foglio di stile', rule: 'Quiete', ruleText: 'Stando fermi, o con il Soffio, si disegnano fino a tre cerchi: l’abilità successiva li spende e colpisce +15% per ciascuno.',
@@ -81,18 +88,20 @@ export const CICGIU: KitDef = {
   step(k, dt) { const still = !k.cast && k.a.grounded && Math.abs(k.a.vx) < 30, was = Math.floor(k.m.calm); if (still) k.m.calm = Math.min(3, k.m.calm + dt / .8); if (Math.floor(k.m.calm) > was) k.A.sfx('bell', .16, .8 + .15 * was); if (!k.cast) k.m.used = 0; },
   cast(k) { k.m.used = Math.floor(k.m.calm); k.m.calm = 0; },
   power: k => 1 + .15 * k.m.used,
-  // il Soffio che arriva a segno disegna un cerchio: anche chi non sta mai fermo trova la quiete
-  landed(k) { const c = k.cast; if (c?.i === 4 && c.s.name === 'Soffio' && !c.d.calm) { c.d.calm = true; k.m.calm = Math.min(3, Math.floor(k.m.calm) + 1); k.A.sfx('bell', .16, .8 + .15 * k.m.calm); } },
   aura(g, k, t) {
     const dt = clamp(t - k.m.at, 0, .05); k.m.at = t; moveHands(k, dt); k.m.show += ((k.cast ? k.m.used : k.m.calm) - k.m.show) * Math.min(1, dt * (k.cast ? 20 : 8)); const a = k.a, v = k.m.show as number, h = a.at('head', [160, 640]); g.position.set(a.view.x + h.x, a.view.y + h.y); if (v < .05) return;
     for (let i = 0; i < 3; i++) { const q = clamp(v - i); if (q > .02) enso(g, 74 + i * 19, q, 6 - i, q >= 1 ? GOLD : 0x8d8450, (q >= 1 ? .85 : .55) * (k.cast ? 1 : .9), -2.2 + i * 1.9 + t * .25 * (i % 2 ? -1 : 1)); }
   },
   meter(g, k) { const v = k.m.show as number; for (let i = 0; i < 3; i++) { const q = clamp(v - i); Arc(g, 24 + i * 50, 22, 15, -70, 250, 3, DIM); if (q > .02) Arc(g, 24 + i * 50, 22, 15, -70, -70 + 320 * q, 6, q >= 1 ? GOLD : 0x8d8450); if (q >= 1) g.circle(24 + i * 50, 22, 4).fill(PALE); } },
-  basic: [
-    bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 3, reach: 182, kind: 'palm', swing: ['whoosh', .28, 1.6], clip(p, c) { base(p, c, 16); palm1(p, c.t); }, start: k => touch(k, -84, 1.15, 118, .06) }),
-    bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 3, reach: 182, kind: 'palm', swing: ['whoosh', .28, 1.8], clip(p, c) { base(p, c, 16); palm2(p, c.t); }, start: k => touch(k, -128, 1.15, 124, .06) }),
-    bit({ name: 'Soffio', T: .54, next: .44, hit: .185, dmg: 6.4, reach: 206, kind: 'palm', kx: 380, ky: -60, stun: .35, stop: .06, swing: ['inhale', .25, 1.7], clip(p, c) { base(p, c, 20); push2(p, c.t); }, start: k => { touch(k, -128, 1.45, 138, .13); touch(k, -78, 1.45, 146, .145); }, fx: k => { const A = k.A, x = k.a.x + k.dir * 120, y = k.a.y - 102; A.paint(.32, 'front', (g, q) => { for (let j = 0; j < 2; j++) g.ellipse(x + k.dir * (20 + (90 + 40 * j) * ease.out3(q)), y, 14 + 12 * q, (52 - 16 * j) * (.6 + .6 * ease.out3(q))).stroke({ color: j ? PALE : GOLD, width: 5 * (1 - q) + .5, alpha: .8 * (1 - q) }); }); } }),
-  ],
+  basic: {
+    name: 'Palmo', far: 450, text: 'Palmi di luce che partono da soli. Il terzo è il Soffio: attraversa i bersagli e disegna un cerchio.',
+    icon: g => { F(g, [[-26, 30], [-29, 6], [-22, -8], [-20, -31], [-13, -36], [-7, -31], [-7, -12], [-1, -3], [5, 4], [4, 13], [-4, 12], [-6, 30]], GOLD); L(g, [[-20, -8], [-12, -7]], 2.6, 0x7a4c1e); for (const [r, w, c] of [[20, 6, CREAM], [31, 4.6, GOLD], [41, 3.4, 0x8d8450]] as const) Arc(g, -8, -4, r, -46, 40, w, c); },
+    moves: [
+      bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 0, reach: 130, step: 60, swing: ['whoosh', .28, 1.6], clip(p, c) { base(p, c, 16); palm1(p, c.t); }, fx: k => light(k, -92, 4, false) }),
+      bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 0, reach: 130, step: 60, swing: ['whoosh', .28, 1.8], clip(p, c) { base(p, c, 16); palm2(p, c.t); }, fx: k => light(k, -124, 4, false) }),
+      bit({ name: 'Soffio', T: .54, next: .44, hit: .185, dmg: 0, reach: 150, step: 60, swing: ['inhale', .25, 1.7], clip(p, c) { base(p, c, 20); push2(p, c.t); }, fx: k => { light(k, -134, 4, true); light(k, -78, 4, true); } }),
+    ],
+  },
   skills: [
     {
       name: 'Quattro once', cd: 6, T: 1.05, cancel: .7, safe: [.03, .56], grav: .25, move: .15, aim: 260, text: 'Per mezzo secondo raccoglie i proiettili nella ruota e li rispedisce raddoppiati. Poi un tocco leggero, un attimo di silenzio, e il bersaglio vola via.',

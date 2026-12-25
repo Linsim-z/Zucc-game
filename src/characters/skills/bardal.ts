@@ -7,7 +7,7 @@ import { TAU, clamp, ease, lerp, smooth } from '../../engine/math';
 import { shapes } from '../../fx/fx';
 import { UI, txt } from '../../ui/ui';
 import { arm, foot } from '../clips';
-import { bit } from './basic';
+import { bit, echo, fling, wake } from './basic';
 import { BACK, IN, OUT, SNAP, anim, ready } from './anim';
 import { piece } from './art';
 import { CREAM, DIM, F, L, O, WINE, star, zed } from './icons';
@@ -18,7 +18,7 @@ import { CREAM, DIM, F, L, O, WINE, star, zed } from './icons';
  */
 const YEL = 0xdbe07a, YL = 0xf6f4d2, GRN = 0x5f6f34, GOLD = 0xffc46b, RK: [number, number] = [851, 306];
 const base = (p: any, c: any, w = 1) => { ready(p, c, w); p.y += 5; p.tor += 5; arm(p, 'F', 34, 74, 146); arm(p, 'N', 30, 92, 96); };
-const SAY = ['quince', 'treinta', 'cuarenta', '¡Juego!'];
+const INKB = 0x17151a, SAY = ['quince', 'treinta', 'cuarenta', '¡Juego!'];
 
 const vibora = anim([
   [.1, { yaw: -13, x: -12, y: 9, tor: -13, hip: -5, head: -14, aN0: 118, aN1: 142, aN2: 146, aF0: 168, aF1: 232, aF2: 262, fFx: 38, fNx: -36 }, OUT],
@@ -95,6 +95,21 @@ const RALLY = 8, beat = (i: number) => .62 + 1.72 * (1 - Math.pow(1 - i / RALLY,
 const dritto = anim([[.075, { yaw: 42, tor: -4, x: -7, aF0: -46, aF1: -18, aF2: 22, aN0: 60, aN1: 100 }, OUT], [.13, { yaw: -10, x: 20, tor: 12, hip: 6, aF0: 90, aF1: 96, aF2: 112, aN0: 8, aN1: 70, fFx: 56, fNr: 30, sx: 1.05 }, SNAP], [.2, { yaw: -32, aF0: 124, aF1: 154, aF2: 184 }, OUT], [.38, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, fFx: null, fNr: null, sx: 1 }]]);
 const rovescio = anim([[.065, { yaw: -38, tor: 2, x: -2, aF0: 124, aF1: 166, aF2: 206, aN0: 50, aN1: 96 }, OUT], [.125, { yaw: 28, x: 24, tor: 13, hip: 6, aF0: 84, aF1: 80, aF2: 76, aN0: -40, aN1: -10, fFx: 58, fNr: 28, sx: 1.05 }, SNAP], [.2, { yaw: 44, aF0: 26, aF1: 4, aF2: -8, aN0: -60 }, OUT], [.4, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, fFx: null, fNr: null, sx: 1 }]]);
 const schiaccia = anim([[.1, { yaw: -13, x: -10, y: 6, tor: -13, hip: -5, head: -14, aN0: 118, aN1: 142, aN2: 146, aF0: 170, aF1: 238, aF2: 268, fFx: 36, fNx: -34 }, OUT], [.165, { yaw: 26, x: 22, y: -14, tor: 15, hip: 6, head: 5, aN0: 34, aN1: 96, aF0: 132, aF1: 112, aF2: 96, sy: 1.08, sx: .96, fNr: 46, fFx: 42 }, SNAP], [.26, { yaw: 48, x: 30, y: 15, tor: 28, aF0: 52, aF1: 40, aF2: 60, sy: .95, sx: 1.04, fNx: -50 }, OUT], [.54, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aN0: null, aN1: null, aN2: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fNr: null, fNx: null, fFx: null }]]);
+/** PALLA DEL PALLEGGIO: parte dalle corde, può rimbalzare una volta; dopo il primo a segno carambola su chi gli sta accanto (metà
+ * danno, e vale un punto anche quello), altrimenti torna indietro saltellando */
+function drive(k: Cast, dmg: number, o: { v: number; w: number; kx: number; ky?: number; stun?: number; stop?: number; g?: number; lift?: number }) {
+  const A = k.A, m = k.pt('hF', RK), last = k.kit.m.pts === 3, look = () => { const b = piece('bardal', 'ball', 1); if (last) b.tint = GOLD; return b; }, c = new Container(), st = new Container(), b = look(); st.addChild(b); c.addChild(st); A.sfx('ball', .55, o.v > 1500 ? .85 : 1.15);
+  const shot = fling(k, {
+    c, from: m, far: 640, v: o.v, r: 18, g: o.g ?? 420, lift: o.lift ?? 80, bounce: 1, dmg, kind: 'ball', kx: o.kx, ky: o.ky, stun: o.stun, stop: o.stop, hit: (x, y, f) => { if (!carom(k, look(), x, y, f, dmg * .5)) rebound(k, look(), x, y, -k.dir * 270, -470); }, miss: q => rebound(k, look(), q.x, q.y, Math.sign(q.vx) * 360, -160),
+    up(q, dt) { b.rotation += 16 * dt; const z = 1 - clamp(q.t / .16); st.scale.set(1.16 + .5 * z, .92 - .24 * z); c.rotation = Math.atan2(q.vy, Math.abs(q.vx)) * Math.sign(q.vx); c.scale.x = Math.sign(q.vx); },
+  });
+  wake(k, shot, o.w, last ? GOLD : YEL, { core: YL, life: .13 }); echo(k, shot, look, { every: .045, life: .13, alpha: .3, first: .02 });
+}
+function carom(k: Cast, b: Container, x: number, y: number, f: Foe, dmg: number) {
+  const A = k.A, o = A.live.filter(o => o !== f && Math.abs(o.x - f.x) < 300 && Math.abs(o.cy - y) < 220).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0]; if (!o) return false; const X = o.x - x, T = clamp(Math.abs(X) / 900, .1, .3), g = 1900;
+  const s = A.shoot({ x, y, vx: X / T, vy: (o.cy - y - .5 * g * T * T) / T, g, r: 18, life: T + .12, mine: true, dmg, c: b, spin: 14, blow: { kind: 'ball', kx: 60, stun: .14, stop: .02, basic: true }, hit: (_s, q) => q === f ? false : void rebound(k, piece('bardal', 'ball', 1), o.x, o.cy, -Math.sign(X) * 220, -430) }); wake(k, s, 12, YEL, { core: YL, life: .1 }); return true;
+}
+function rebound(k: Cast, b: Container, x: number, y: number, vx: number, vy: number) { const A = k.A; let n = 0; A.add(b, 'front', (dt, t) => { vy += 1900 * dt; x += vx * dt; y += vy * dt; const g = A.floor(x, y - vy * dt, y + 16) - 16; if (y > g && vy > 0) { y = g; vy *= -.58; vx *= .72; if (n++ < 2) A.sfx('tock', .3 / n, 1.15, x); } b.position.set(x, y); b.rotation += vx * dt * .05; b.alpha = 1 - smooth((t - .5) / .4); return t < .9; }); }
 const racket = (k: Cast, T: number, wait: number, w = 22) => k.A.smear(() => k.pt('hF', RK), T, { tint: YEL, w, wait });
 
 export const BARDAL: KitDef = {
@@ -102,13 +117,20 @@ export const BARDAL: KitDef = {
   init(k) { k.m.pts = 0; k.m.pt = 0; k.m.vol = 0; k.m.ball = null; k.m.go = null; },
   step(k, dt) { k.m.vol -= dt; if (k.m.pts > 0) { k.m.pt -= dt; if (k.m.pt <= 0) k.m.pts = 0; } if (k.m.ball?.s.dead) k.m.ball = null; },
   power(k, _f, b) { if (b.kind === 'ball' && k.m.pts === 3 && k.cast?.i !== 3) { k.wasCrit = true; return 2; } return 1; },
-  landed(k, f, _n, b) { if (b.kind !== 'ball' || k.cast?.i === 3) return; const i = k.m.pts as number; k.A.word(SAY[i], f.x, f.y - 292, { size: i === 3 ? 72 : 44, color: i === 3 ? GOLD : YEL, ui: i < 3, T: .6 }); k.m.pts = (i + 1) % 4; k.m.pt = 8; if (i === 3) { k.A.sfx('crowd', .6); k.A.shake(.3); k.cut(1, 2); } },
+  landed(k, f, _n, b) { if (b.kind !== 'ball' || k.cast?.i === 3) return; const i = k.m.pts as number; k.m.pts = (i + 1) % 4; k.m.pt = 8;
+    // con l'attacco base il punteggio corre sul tabellone, senza annunci: si sente solo il gioco vinto
+    if (b.basic) { if (i === 3) k.A.word(SAY[3], f.x, f.y - 292, { size: 52, color: GOLD, T: .6 }); return; }
+    k.A.word(SAY[i], f.x, f.y - 292, { size: i === 3 ? 72 : 44, color: i === 3 ? GOLD : YEL, ui: i < 3, T: .6 }); if (i === 3) { k.A.sfx('crowd', .6); k.A.shake(.3); k.cut(1, 2); } },
   meter(g, k, t) { for (let i = 0; i < 4; i++) { const on = k.m.pts > i, x = 20 + i * 48, last = i === 3; g.circle(x, 22, 17).fill(0x17151a).circle(x, 22, 15).fill(on ? YEL : last ? 0x4a3c26 : 0x3a363c); if (on) g.moveTo(x - 11, 14).quadraticCurveTo(x, 22, x - 9, 32).stroke({ color: YL, width: 2.6 }); if (last) { const a = k.m.pts === 3 ? .7 + .3 * Math.sin(t * 10) : .35; g.circle(x, 22, 17).stroke({ color: GOLD, width: 3.4, alpha: a }).star(x, 22, 5, 9, 4).fill({ color: GOLD, alpha: a }); } } },
-  basic: [
-    bit({ name: 'Dritto', T: .38, next: .25, hit: .125, dmg: 3, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); dritto(p, c.t); p.armFz = c.t > .09 ? 1 : 0; }, start: k => racket(k, .12, .075) }),
-    bit({ name: 'Rovescio', T: .4, next: .26, hit: .12, dmg: 4, reach: 186, kind: 'thud', kx: 140, clip(p, c) { base(p, c); rovescio(p, c.t); p.armFz = 1; }, start: k => racket(k, .13, .065) }),
-    bit({ name: 'Schiacciata', T: .54, next: .46, hit: .16, dmg: 6, reach: 180, h: 280, kind: 'ball', kx: 300, ky: 120, stun: .35, stop: .07, swing: ['whoosh', .7, .95], clip(p, c) { base(p, c); schiaccia(p, c.t); p.armFz = c.t < .12 ? -1 : 1; }, start: k => racket(k, .16, .1, 27) }),
-  ],
+  basic: {
+    name: 'Palleggio', far: 640, text: 'Dritto, rovescio e schiacciata. La palla carambola su chi sta accanto, e ogni palla a segno è un punto.',
+    icon: g => { for (const [y, l] of [[-9, 17], [3, 24], [15, 15]]) L(g, [[-39, y], [-39 + l, y]], 4.4, YEL); O(g, 13, 1, 22, 0, INKB); O(g, 13, 1, 19, 0, YEL); g.moveTo(0, -12).quadraticCurveTo(15, -2, 3, 17).stroke({ color: YL, width: 4 }).moveTo(27, -11).quadraticCurveTo(17, 0, 30, 9).stroke({ color: YL, width: 4 }); },
+    moves: [
+      bit({ name: 'Dritto', T: .38, next: .25, hit: .125, dmg: 0, reach: 140, step: 60, clip(p, c) { base(p, c); dritto(p, c.t); p.armFz = c.t > .09 ? 1 : 0; }, start: k => racket(k, .12, .075), fx: k => drive(k, 4, { v: 1250, w: 17, kx: 110 }) }),
+      bit({ name: 'Rovescio', T: .4, next: .26, hit: .12, dmg: 0, reach: 140, step: 60, clip(p, c) { base(p, c); rovescio(p, c.t); p.armFz = 1; }, start: k => racket(k, .13, .065), fx: k => drive(k, 4, { v: 1250, w: 17, kx: 110 }) }),
+      bit({ name: 'Schiacciata', T: .54, next: .46, hit: .16, dmg: 0, reach: 150, step: 60, swing: ['whoosh', .7, .95], clip(p, c) { base(p, c); schiaccia(p, c.t); p.armFz = c.t < .12 ? -1 : 1; }, start: k => racket(k, .16, .1, 27), fx: k => drive(k, 6, { v: 1750, w: 25, kx: 300, ky: 90, stun: .35, stop: .06, g: 200, lift: 20 }) }),
+    ],
+  },
   skills: [
     {
       name: 'Víbora', cd: 5, T: .55, cancel: .32, aim: 700, grav: .25, move: .25, text: 'Palla tagliata che morde e rimbalza da un bersaglio all’altro. Quando torna, ripremi: la volée la rimanda più forte.',

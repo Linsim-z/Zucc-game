@@ -2,6 +2,12 @@
 import { circle, hex, rect } from '../ink.mjs';
 const L = [-.75, -.66], F = (n, w = 700, f = 'Barlow Condensed') => `${w} ${n}px "${f}"`;
 export default {
+  // la pallina: feltro giallo con il pelo che si vede in controluce, cucitura chiara
+  ball: [60, 60, 30, 30, (k, x, y) => {
+    const c = circle(x, y, 17, 22, 1), g = k.g; k.poly(circle(x, y, 19.4, 22, 1), '#17151a'); k.poly(c, '#d3d86c'); k.grad(c, x - 13, y - 14, x + 13, y + 15, [[0, hex('#f8f7c8', .95)], [.42, hex('#d3d86c', 0)], [1, hex('#5f6f34', .95)]]);
+    g.save(); k.path(c); g.clip(); for (let i = 0; i < 70; i++) { const a = k.rnd(0, 6.28), r = k.rnd(2, 17), u = x + Math.cos(a) * r, v = y + Math.sin(a) * r; k.line([[u, v], [u + k.rnd(-3, 3), v + k.rnd(1, 4)]], u + v < x + y ? '#fbfadc' : '#4d5b2a', 1, .4); } g.restore();
+    k.stroke([[x - 14, y - 11], [x - 6, y - 5], [x - 3, y + 4], [x - 6, y + 15]], '#fbfae4', 3.4, 1, .2); k.stroke([[x + 9, y - 15], [x + 6, y - 6], [x + 9, y + 3], [x + 16, y + 6]], '#fbfae4', 3.2, .95, .2); k.rim(c, { dir: L, w: 3.4, color: '#fffef0' });
+  }, 2.4],
   // amaca: il corpo ci finisce dentro; l'origine è a metà della conca
   hammock: [330, 120, 165, 60, (k, x, y) => {
     const top = [], low = []; for (let i = 0; i <= 14; i++) { const t = i / 14, u = x - 140 + 280 * t; top.push([u, y - 26 + 34 * Math.sin(t * Math.PI)]); low.push([u, y - 22 + 72 * Math.sin(t * Math.PI)]); }

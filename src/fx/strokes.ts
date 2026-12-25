@@ -1,5 +1,5 @@
 import { Graphics } from 'pixi.js';
-import { TAU, clamp, lerp, rng } from '../engine/math';
+import { TAU, clamp, lerp, rng, smooth } from '../engine/math';
 
 /** Segni disegnati fotogramma per fotogramma: scie, mezzelune, lampi, impatti. Il nero e la luce dei gesti veloci. */
 export type P2 = { x: number; y: number };
@@ -35,6 +35,49 @@ export function crescent(g: Graphics, r: number, a0: number, a1: number, w: numb
   const head = clamp(q / .35), tail = clamp((q - .22) / .78), s = lerp(a0, a1, tail * tail), e = lerp(a0, a1, 1 - Math.pow(1 - head, 3)); if (Math.abs(e - s) < .02) return;
   const n = 18, ring = (rr: number, k: number, from = 0) => { const p: P2[] = []; for (let i = 0; i <= n; i++) { const t = lerp(from, 1, i / n), a = lerp(s, e, t); p.push({ x: Math.cos(a) * rr * (1 + k * Math.sin(t * Math.PI) * .04), y: Math.sin(a) * rr * flat }); } return p; };
   band(g, ring(r, 1), t => w * Math.sin(Math.pow(t, .7) * Math.PI) * (1 - tail * .7), tint, .7 * (1 - tail * .6)); band(g, ring(r * 1.03, 1, .25), t => w * .42 * Math.sin(Math.pow(t, .75) * Math.PI) * (1 - tail * .8), core, .95 * (1 - tail * .5));
+}
+
+/**
+ * SEGNO DI PENNELLO ASCIUTTO: è il fendente dell'attacco base. Le setole partono unite sulla punta, si aprono nel mezzo e
+ * si sfilacciano verso la coda. Dura pochi fotogrammi: la punta corre, il segno resta intero un istante, poi le setole si
+ * spengono da dentro a fuori. `at(t, off)` dice dove passa la setola: t = 0..1 lungo il gesto, off = 0 (filo) .. 1 (dorso).
+ */
+export interface Brush { w: number; tint: number; core?: number; seed?: number; n?: number }
+const INK = 0x17151a;
+/** larghezza di un segno: fine in coda, piena poco prima della punta */
+const belly = (peak: number, k: number) => (t: number) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(clamp(t), peak))), k);
+/** quanto è avanti la punta e quanto la coda, a q = 0..1 */
+const run = (q: number) => [1 - Math.pow(1 - clamp(q / .3), 3), Math.pow(clamp((q - .26) / .74), 1.5) * .98] as const;
+function bristles(g: Graphics, q: number, o: Brush, prof: (t: number) => number, at: (t: number, off: number) => P2) {
+  const n = o.n ?? 13, R = rng(o.seed ?? 3), [H, S] = run(q), M = 14, core = o.core ?? 0xf3eadc;
+  // ombra d'inchiostro e lavatura velata: tengono insieme le setole finché il segno è fresco
+  const wash = (d: number, a0: number, a1: number, c: number, al: number) => { const s = lerp(S, H, .16), h = lerp(S, H, .97); if (al <= .02 || h - s < .05) return; const a: number[] = [], b: number[] = []; for (let i = 0; i <= M; i++) { const t = lerp(s, h, i / M), w = Math.sin(Math.PI * Math.min(1, .5 + i / M)) , p = at(t, a0), z = at(t, lerp(a0, a1, Math.min(1, i / M * 3) * (.35 + .65 * w))); a.push(p.x + d, p.y + d * 1.6); b.unshift(z.x + d, z.y + d * 1.6); } g.poly([...a, ...b]).fill({ color: c, alpha: al }); };
+  const fresh = 1 - clamp((q - .34) / .3); wash(4, .02, 1, INK, .42 * fresh); wash(0, .1, .9, o.tint, .42 * fresh);
+  for (let i = n - 1; i >= 0; i--) {
+    const u = i / (n - 1), r1 = R(), r2 = R(), r3 = R(), r4 = R(), live = lerp(1.02, .52, Math.pow(u, .8)) - .12 * r1, a = clamp((live - q) / .3); if (a <= 0) continue;
+    const h = H - .1 * r2 * (.3 + u), s = Math.max(S + .2 * r3 * S, (.02 + .34 * r1) * Math.pow(u, .7)); if (h - s < .04) continue; const off = u + (r4 - .5) * .06, p: P2[] = []; for (let j = 0; j <= M; j++) p.push(at(lerp(s, h, j / M), off));
+    const c = u < .24 ? core : u < .5 ? mix(core, o.tint, (u - .24) / .26) : mix(o.tint, INK, (u - .5) * (.4 + .5 * r3)), cover = u < .3 ? 1.55 : .55 + 1.05 * r4;
+    band(g, p, t => o.w * prof(lerp(s, h, t)) / (n - 1) * .5 * cover * smooth(t / .3) * (1 - .8 * smooth((t - .82) / .18)) * a + .7 * a * Math.min(1, t * 6), c, .97);
+  }
+  if (q < .75 && H - S > .1) { const p: P2[] = []; for (let i = 0; i <= M; i++) p.push(at(lerp(S, H, .16 + .82 * i / M), -.03)); band(g, p, t => 2.8 * Math.sin(Math.PI * Math.pow(t, .8)) * (1 - q), 0xfffaf0, .95); }   // il filo: una luce sottile sul bordo che taglia
+  // schizzi che scappano dalla punta
+  for (let i = 0; i < 8; i++) { const t = .42 + .56 * R(), v = R(), z = R(), e = (q - .1 - .08 * v) * 1.7; if (t > H || e <= 0 || e >= 1) continue; const off = -.06 - ease3(e) * (.3 + 1.1 * v), b = at(t, off), f = at(t + .06 + .1 * z, off - .12), d = Math.hypot(f.x - b.x, f.y - b.y) || 1, k = (4 + 9 * z * z) * (1 - e), dx = (f.x - b.x) / d, dy = (f.y - b.y) / d, L = 1.4 + 2 * v; g.poly([b.x - dy * k * .5, b.y + dx * k * .5, b.x + dx * k * L, b.y + dy * k * L, b.x + dy * k * .5, b.y - dx * k * .5, b.x - dx * k * .6, b.y - dy * k * .6]).fill({ color: z > .45 ? core : o.tint, alpha: 1 - e * e }); }
+}
+const ease3 = (t: number) => 1 - Math.pow(1 - t, 3);
+/** fendente ad arco attorno all'origine: r = fin dove taglia, da a0 ad a1 (radianti), schiacciato di `flat` */
+export function brushArc(g: Graphics, r: number, a0: number, a1: number, q: number, o: Brush & { flat?: number }) {
+  if (q <= 0 || q >= 1) return; const f = o.flat ?? 1, prof = belly(1.3, .8), grow = 1 + .06 * q; bristles(g, q, o, prof, (t, off) => { const a = lerp(a0, a1, t), d = (r - off * o.w * prof(t)) * grow; return { x: Math.cos(a) * d, y: Math.sin(a) * d * f }; });
+}
+/** affondo dritto davanti, dall'origine verso +x: linee di velocità che si stringono sulla punta, e l'onda d'urto che la precede */
+export function brushLine(g: Graphics, len: number, q: number, o: Brush & { bend?: number; shock?: number }) {
+  if (q <= 0 || q >= 1) return; const R = rng(o.seed ?? 5), [H, S] = run(q), n = o.n ?? 11, core = o.core ?? 0xf3eadc, prof = belly(2.1, .7), M = 8, at = (t: number, v: number): P2 => ({ x: t * len * (1 + .05 * q), y: v * o.w * .5 * prof(Math.min(1, t)) + (o.bend ?? 0) * Math.sin(Math.PI * t) }), L: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1; L.push([u, R(), R()]); } L.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
+  for (const [dx, k, c, al] of [[4, 1.5, INK, .4], [0, 1, 0, .97]]) for (const [u, r1, r2] of L) {
+    const e = Math.abs(u), a = clamp((lerp(1.02, .5, e) - .1 * r1 - q) / .3); if (a <= 0) continue; const h = Math.min(H, lerp(1, .8, e) + .05 * r2), s = Math.max(S * (1 + .25 * r1), .5 * e * r1 + .3 * r2 * e); if (h - s < .05) continue; const p: P2[] = []; for (let j = 0; j <= M; j++) { const z = at(lerp(s, h, j / M), u + (r2 - .5) * .12); p.push({ x: z.x + dx, y: z.y + dx * 1.6 }); }
+    band(g, p, t => (o.w / n * .5 * (e < .3 ? 1.9 : .6 + 1.1 * r2) * Math.sin(Math.PI * Math.pow(t, 1.7)) + .5) * a * k, c || (e < .34 ? core : e < .62 ? mix(core, o.tint, (e - .34) / .28) : mix(o.tint, INK, .35 * r1)), al * (dx ? a : 1));
+  }
+  // l'onda d'urto: due archetti davanti alla punta, che si allargano
+  const w = o.shock ?? o.w * .9, e = clamp((q - .12) / .7); if (w && e > 0 && e < 1) for (const [m, d] of [[1, 0], [.66, .16]]) { const z = clamp((e - d) / (1 - d)); if (z <= 0 || z >= 1) continue; const x = len * .97 + 38 * ease3(z) - w * .55 * m, r = w * m * (.62 + .5 * ease3(z)), p: P2[] = []; for (let i = 0; i <= 12; i++) { const a = lerp(-1.05, 1.05, i / 12); p.push({ x: x + Math.cos(a) * r, y: Math.sin(a) * r * 1.12 }); } band(g, p, t => w * .17 * m * Math.sin(Math.PI * t) * (1 - z) + .4, INK, .35 * (1 - z)); band(g, p, t => w * .13 * m * Math.sin(Math.PI * t) * (1 - z) + .4, d ? o.tint : core, .97); }
 }
 
 /** stella d'impatto spigolosa, come nelle tavole a fumetti */

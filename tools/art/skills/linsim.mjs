@@ -7,7 +7,34 @@ const half = (h, top) => (k, x, y) => {
   for (const u of [-52, 50]) { const s = rect(x + u - 5, y - h + 3, 10, h - 6); k.poly(s, '#8a5a24'); k.poly(rect(x + u - 5, y - h + 3, 3.4, h - 6), GOLD); } for (const v of [y - h, y - 9]) { const s = [[x - 72, v], [x + 70, v], [x + 70, v + 9], [x - 72, v + 9]]; k.poly(s, '#8a5a24'); k.poly([[x - 72, v], [x + 70, v], [x + 70, v + 3.4], [x - 72, v + 3.4]], '#fff0c0'); }
   const S = [[0, -h * .52, 17], [-28, -h * .7, 7], [27, -h * .32, 8], [-24, -h * .26, 5], [29, -h * .74, 5]]; for (const [u, v, r] of S) { k.poly(star(x + u, y + v, r), GOLD); k.poly(star(x + u - r * .12, y + v - r * .12, r * .55), '#fff0c0'); } k.rim(b, { dir: L, w: 4, color: '#e6a08a' });
 };
+/**
+ * PAGINA STRAPPATA in volo, un disegno per ogni fase del battito (0..1). Il foglio è una fila di strisce: ognuna è inclinata un po'
+ * più della precedente, così si incurva; chi guarda il rovescio vede la carta in ombra, con le righe che traspaiono.
+ */
+const leaf = ph => [128, 132, 64, 66, (k, x, y) => {
+  const R = rng(9), N = 14, W = 66, H = 86, F = ph * Math.PI * 2, a0 = .95 * Math.sin(F), cu = 1.7 * Math.cos(F), X = [0], Z = [0], A = []; for (let i = 0; i < N; i++) { const a = a0 + cu * (i / N - .5); A.push(a); X.push(X[i] + Math.cos(a) * W / N); Z.push(Z[i] + Math.sin(a) * W / N); } const mx = (Math.min(...X) + Math.max(...X)) / 2, mz = (Math.min(...Z) + Math.max(...Z)) / 2;
+  // da foglio (u, v) a disegno: quello che viene avanti scende e si allarga appena; il bordo strappato è a sinistra
+  const at = (u, v) => { const i = Math.min(N - 1, Math.floor(u * N)), f = u * N - i, X0 = X[i] + (X[i + 1] - X[i]) * f - mx, Z0 = Z[i] + (Z[i + 1] - Z[i]) * f - mz, p = 1 + Z0 / 260; return [x + X0 * p - (v - .5) * 7, y + (v - .5) * H * p + Z0 * .34]; };
+  const tear = Array.from({ length: 13 }, (_, i) => [i % 2 ? .015 + R() * .05 : -.02 - R() * .03, i / 12]), T = v => tear[Math.min(12, Math.round(v * 12))][0], out = []; for (const [u, v] of tear) out.push(at(Math.max(0, u), v)); for (let i = 1; i <= N; i++) out.push(at(i / N, 1)); for (let i = N; i >= 1; i--) out.push(at(i / N, i === N ? .13 : 0)); out.splice(out.length - N + 1, 0, at(.86, 0));
+  k.poly(out.map(([a, b]) => [a + 2.5, b + 4]), '#17151a', { alpha: .55, wob: 0 }); k.poly(out, INKC, { wob: 0 }); k.g.save(); k.path(out); k.g.clip();
+  for (let i = 0; i < N; i++) { const front = Math.cos(A[i]) > 0, lit = Math.max(0, Math.min(1, .62 - Math.sin(A[i]) * .55)), c = front ? [lerp(168, 251, lit), lerp(148, 243, lit), lerp(126, 226, lit)] : [lerp(116, 178, lit), lerp(100, 160, lit), lerp(88, 140, lit)], u0 = Math.max(0, i / N - .012), u1 = Math.min(1, (i + 1) / N + .012); k.poly([at(u0, 0), at(u1, 0), at(u1, 1), at(u0, 1)], `rgb(${c.map(Math.round).join(',')})`, { wob: 0 }); }
+  // righe di testo, capolettera e una torre piccola piccola: seguono la curva del foglio
+  const row = (v, u0, u1, w, c, al) => { const p = []; for (let i = 0; i <= 8; i++) p.push(at(lerp(u0, u1, i / 8), v)); k.stroke(p, c, w, al, .3); }, turned = Math.cos(A[N >> 1]) < 0, ink = turned ? '#5f5046' : '#3a3036', al = turned ? .35 : .85;
+  for (const [i, e] of [.86, .9, .55].entries()) row(.13 + i * .085, .36, e, 3, ink, al); for (const [i, e] of [.88, .8, .9, .62].entries()) row(.62 + i * .085, .13, e, 3, ink, al); const cap = [at(.13, .1), at(.29, .1), at(.29, .3), at(.13, .3)]; k.poly(cap, turned ? '#8a6a5e' : '#8d3c3a', { wob: 0, alpha: turned ? .5 : 1 });
+  k.poly([at(.4, .55), at(.42, .42), at(.5, .33), at(.58, .42), at(.6, .55)], ink, { wob: 0, alpha: al }); k.poly([at(.62, .55), at(.64, .47), at(.69, .43), at(.74, .47), at(.76, .55)], ink, { wob: 0, alpha: al * .7 }); row(.555, .13, .9, 2.4, ink, al * .8);
+  k.g.restore(); k.line([...out, out[0]], '#2b2730', 2.2, .9); k.rim(out, { dir: L, w: 3, color: '#fffaf0', alpha: turned ? .55 : 1 });
+}, 2];
+/** IL LIBRO CHE SI CHIUDE DI SCATTO, di profilo come una bocca: costa a sinistra, apertura verso chi ascolta. `a` = quanto è aperto (gradi) */
+const tome = a => [190, 220, 40, 110, (k, x, y) => {
+  const R = rng(4), D = Math.PI / 180, dir = (g, l, n = 0) => [x + Math.cos(g * D) * l - Math.sin(g * D) * n, y + Math.sin(g * D) * l + Math.cos(g * D) * n], n = 11;
+  // le pagine: a mazzetti contro le copertine, qualcuna libera in mezzo
+  for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, g = a * .93 * Math.sign(u) * Math.pow(Math.abs(u), .55), l = 112 - 6 * Math.abs(u) - R() * 7, b = 5 * Math.sin(u * 3) * (a / 40), p = [dir(g, 2, -1.6), dir(g - b * .4, l * .5, -2.6), dir(g - b, l, -2.4), dir(g - b, l, 2.4), dir(g - b * .4, l * .5, 2.6), dir(g, 2, 1.6)]; k.poly(p.map(([q, v]) => [q + 1, v + 2]), '#5f5046', { alpha: .55, wob: 0 }); k.poly(p, i % 2 ? '#f6ecd8' : '#dccdb4', { wob: .3 }); }
+  for (const s of [-1, 1]) { const g = a * s, c = [dir(g, -10, s * 3), dir(g, 126, s * 2), dir(g, 128, s * 13), dir(g, -8, s * 15)]; k.poly(c.map(([q, v]) => [q + 2, v + 5]), '#17151a', { alpha: .6 }); k.poly(c, s < 0 ? '#5d6b45' : '#3c472f'); k.grad(c, x, 0, x + 130, 0, [[0, hex('#1f2618', .75)], [.4, hex('#5d6b45', 0)], [1, hex('#c6cf9a', s < 0 ? .5 : .15)]]); const e = [dir(g, 104, s * 1.5), dir(g, 128, s * 1.5), dir(g, 130, s * 14), dir(g, 116, s * 14)]; k.poly(e, '#d9a85c'); k.rim(e, { dir: L, w: 2.6, color: '#fff0c0' }); k.rim(c, { dir: L, w: 3, color: '#dfe6bd', alpha: s < 0 ? 1 : .5 }); }
+  const sp = [[x - 13, y - 15 - a * .12], [x + 3, y - 17 - a * .16], [x + 3, y + 17 + a * .16], [x - 13, y + 15 + a * .12]]; k.poly(sp, '#2f3826'); for (const v of [-8, 8]) k.poly([[x - 14, y + v - 2], [x + 3, y + v - 2.4], [x + 3, y + v + 2.4], [x - 14, y + v + 2]], '#d9a85c'); k.rim(sp, { dir: L, w: 3, color: '#dfe6bd' });
+}, 2];
 export default {
+  tome0: tome(40), tome1: tome(19), tome2: tome(5),
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => ['leaf' + i, leaf(i / 6)])),
   boxT: [160, 90, 80, 84, half(74, true), 2], boxB: [160, 88, 80, 82, half(74, false), 2],
   // la sega: impugnatura nell'origine, lama verso destra
   saw: [420, 96, 50, 44, (k, x, y) => {

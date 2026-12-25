@@ -7,7 +7,7 @@ import { P2, band, blaze, starburst } from '../../fx/strokes';
 import { UI, txt } from '../../ui/ui';
 import { armAdd, foot } from '../clips';
 import { gulp } from '../moves';
-import { bit } from './basic';
+import { bit, poke, sweep } from './basic';
 import { OUT, SNAP, anim, ready, win } from './anim';
 import { piece } from './art';
 import { stick } from './doubles';
@@ -69,7 +69,6 @@ const NOTE = (g: Graphics, x: number, y: number, a: number) => g.ellipse(x, y, 7
 const botta = anim([[.075, { yaw: -22, tor: -13, hip: -5, head: 6, x: -10, aF0: 142, aF1: 176, aF2: 196, aN0: -30 }, OUT], [.13, { yaw: 18, tor: 18, hip: 8, head: -5, x: 20, y: 6, aF0: 72, aF1: 62, aF2: 50, aN0: -64, sx: 1.04, fFx: 56, fNr: 24 }, SNAP], [.21, { aF0: 52, aF1: 38, tor: 22 }], [.39, { yaw: null, tor: null, hip: null, head: null, x: null, y: null, aF0: null, aF1: null, aF2: null, aN0: null, sx: 1, fFx: null, fNr: null }]]);
 const rovina = anim([[.075, { yaw: 40, tor: 10, hip: 4, x: -2, aF0: -24, aF1: 2, aF2: 10, aN0: 30 }, OUT], [.135, { yaw: -30, tor: 5, hip: 7, head: -6, x: 24, aF0: 102, aF1: 110, aF2: 122, aN0: -56, aN1: -50, sx: 1.04, fFx: 58, fNr: 26 }, SNAP], [.22, { yaw: -46, aF0: 126, aF1: 140, aF2: 156, tor: -4 }], [.41, { yaw: null, tor: null, hip: null, head: null, x: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, sx: 1, fFx: null, fNr: null }]]);
 const testata = anim([[.13, { tor: -23, hip: -11, head: -20, x: -20, y: 5, aF0: -30, aF1: 14, aN0: 44, aN1: 60, fFx: 24, fFy: -24, fFr: -16, fNx: -40 }, OUT], [.2, { tor: 40, hip: 22, head: 24, x: 38, y: 9, aF0: -58, aF1: -40, aN0: -78, aN1: -70, sx: 1.07, sy: .96, fFx: 72, fFy: 0, fFr: 0, fNx: -56, fNr: 44 }, SNAP], [.32, { tor: 32, x: 34 }], [.46, { tor: -12, hip: -6, head: -10, x: 4, aF0: 20, aN0: 26, fFx: 30, fNx: -20, fNr: 0 }, OUT], [.62, { tor: null, hip: null, head: null, x: null, y: null, aF0: null, aF1: null, aN0: null, aN1: null, sx: 1, sy: 1, fFx: null, fFy: null, fFr: null, fNx: null, fNr: null }]]);
-const glassy = (k: Cast, T: number, wait: number) => k.A.smear(() => k.pt('hF', NECK), T, { tint: AMBER, core: PALE, w: 21, wait });
 
 export const BECALE: KitDef = {
   id: 'becale', verb: 'barcolla', accent: AMBER, line: 'le diciotto sono uno stato d’animo', rule: 'Tasso', ruleText: 'Ogni sorso alza il tasso, fino a tre tacche: +15% di danni l’una, e si barcolla di più. Dopo otto secondi scende.',
@@ -80,11 +79,15 @@ export const BECALE: KitDef = {
   step(k, dt) { k.m.sway += (k.m.tasso * .62 - k.m.sway) * Math.min(1, dt * 4); k.m.pop = Math.max(0, k.m.pop - dt * 3); if (k.m.tasso > 0 && k.cast?.i !== 3) { k.m.tassoT -= dt; if (k.m.tassoT <= 0) { k.m.tasso--; k.m.tassoT = 4; } k.m.em -= dt; if (k.m.em <= 0) { k.m.em = .75 / k.m.tasso; const h = k.a.at('head', [740, 580]); k.A.fx.emit({ tex: shapes().bubble, x: k.a.view.x + h.x + k.A.rnd(-34, 34), y: k.a.view.y + h.y, vx: k.A.rnd(-20, 20), vy: -70, drag: .5, life: 1.1, s0: k.A.rnd(.12, .3), s1: .05, tint: AMBER, a0: .8 }); } } },
   power: k => 1 + .15 * (k.cast?.d.L ?? k.m.tasso),
   meter(g, k, t) { const V: number[] = k.m.lv, dt = clamp(t - k.m.at, 0, .05); k.m.at = t; for (let i = 0; i < 3; i++) { V[i] += ((i < k.m.tasso ? (i === k.m.tasso - 1 ? .35 + .65 * clamp(k.m.tassoT / 4) : 1) : 0) - V[i]) * Math.min(1, dt * 9); const x = 24 + i * 50, v = V[i], h = 38 - 27 * v, w = 12 + 5 * v, s = 2.6 * Math.sin(t * 5 + i) * Math.min(1, v * 3); if (v > .03) g.poly([x - 12, 38, x + 12, 38, x + w, h + s, x - w, h - s]).fill(AMBER).poly([x - w, h - s, x + w, h + s, x + w, h + s + 4, x - w, h - s + 4]).fill(PALE); g.moveTo(x - 18, 5).lineTo(x - 13, 41).lineTo(x + 13, 41).lineTo(x + 18, 5).stroke({ color: i < k.m.tasso ? CREAM : DIM, width: 3.2 }); } },
-  basic: [
-    bit({ name: 'Bottigliata', T: .39, next: .25, hit: .125, dmg: 3.6, reach: 168, kind: 'glass', clip(p, c) { ready(p, c, .5); botta(p, c.t); p.armFz = 1; }, start: k => glassy(k, .12, .075) }),
-    bit({ name: 'Rovescione', T: .41, next: .26, hit: .13, dmg: 3.6, reach: 172, kind: 'glass', clip(p, c) { ready(p, c, .5); rovina(p, c.t); p.armFz = 1; }, fx: k => { const n = k.pt('hF', NECK), up = k.dir > 0; bubbles(k.kit, n.x, n.y, 3, 160); k.A.slash(k.a.x + k.dir * 36, k.a.y - 104, 104, up ? 1.2 : Math.PI - 1.2, up ? -.95 : Math.PI + .95, { tint: AMBER, core: PALE, w: 21, T: .22 }); } }),
-    bit({ name: 'Testata', T: .62, next: .47, hit: .195, dmg: 6.4, reach: 156, kind: 'thud', kx: 330, ky: -90, stun: .45, stop: .08, step: 560, swing: ['squeak', .3, .9], clip(p, c) { ready(p, c, .5); testata(p, c.t); }, fx: k => { const h = k.pt('head', MOUTH); k.A.shake(.16); k.A.paint(.4, 'front', (g, q) => { for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + q * 5; g.star(h.x + k.dir * 24 + Math.cos(a) * 42, h.y - 44 + Math.sin(a) * 13, 5, 7 * (1 - q) + 2, 3, a).fill({ color: GOLD, alpha: 1 - q }); } }); } }),
-  ],
+  basic: {
+    name: 'Bottigliata', text: 'Dritto, rovescio e una testata che stordisce. La bottiglia, inspiegabilmente, resta intera.',
+    icon: g => { Arc(g, -8, 10, 38, -118, 18, 7, AMBER); Arc(g, -8, 10, 28, -96, 4, 3.4, DARK); const c = Math.cos(.72), n = Math.sin(.72), P = (u: number, v: number): [number, number] => [-9 + u * c - v * n, 11 + u * n + v * c]; F(g, [P(-6, -34), P(6, -34), P(6, -18), P(13, -5), P(13, 25), P(-13, 25), P(-13, -5), P(-6, -18)], CREAM); F(g, [P(-9, 0), P(9, 0), P(9, 21), P(-9, 21)], AMBER); },
+    moves: [
+      bit({ name: 'Bottigliata', T: .39, next: .25, hit: .125, dmg: 4, reach: 176, kind: 'glass', clip(p, c) { ready(p, c, .5); botta(p, c.t); p.armFz = 1; }, start: k => sweep(k, { wait: .08, x: 16, y: -106, r: 150, w: 58, a: [-122, 64], tint: AMBER, core: PALE, seed: 8 }), fx: k => { const n = neck(k); bubbles(k.kit, n.x, n.y, 3, 170); } }),
+      bit({ name: 'Rovescione', T: .41, next: .26, hit: .13, dmg: 4, reach: 180, kind: 'glass', clip(p, c) { ready(p, c, .5); rovina(p, c.t); p.armFz = 1; }, start: k => sweep(k, { wait: .085, x: 16, y: -106, r: 154, w: 58, a: [80, -96], tint: AMBER, core: PALE, seed: 21 }), fx: k => { const n = neck(k); bubbles(k.kit, n.x, n.y, 3, 170); } }),
+      bit({ name: 'Testata', T: .62, next: .47, hit: .195, dmg: 8, reach: 168, kind: 'thud', kx: 330, ky: -90, stun: .45, stop: .08, step: 380, swing: ['squeak', .3, .9], clip(p, c) { ready(p, c, .5); testata(p, c.t); }, start(k) { sweep(k, { wait: .145, T: .32, x: 48, y: -58, r: 158, w: 66, a: [-158, -12], layer: 'back', tint: AMBER, core: PALE, seed: 6 }); poke(k, { wait: .17, T: .3, x: 172, y: -130, len: 48, w: 5, tint: AMBER, core: PALE, shock: 96, seed: 2 }); }, fx: k => { const h = k.pt('head', MOUTH); k.A.shake(.16); k.A.paint(.45, 'front', (g, q) => { for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + q * 5; g.star(h.x + k.dir * 24 + Math.cos(a) * 46, h.y - 48 + Math.sin(a) * 14, 5, 10 * (1 - q) + 2, 4, a).fill({ color: GOLD, alpha: 1 - q }); } }); } }),
+    ],
+  },
   skills: [
     {
       name: 'Un goccio', cd: 5, T: .95, cancel: .72, grav: .35, text: 'Un sorso rapido: cura 6 e alza il tasso di una tacca. Il singhiozzo che segue spinge via tutto quello che c’è intorno.',

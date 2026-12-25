@@ -1,6 +1,6 @@
 /**
  * UN GIOCATORE AUTOMATICO PER I PIANI. `play` gira dentro alla pagina (aperta con `manual`) e gioca con gli stessi
- * comandi di una persona: va da chi è più vicino, colpisce, usa le abilità quando sono pronte, sale sui mobili e ne scende
+ * comandi di una persona: va da chi è più vicino (chi lancia proiettili resta a distanza), colpisce, usa le abilità quando sono pronte, sale sui mobili e ne scende
  * se serve, beve il caffè, raccoglie le tazze e prende l'ascensore.
  *
  * Non prova a schivare: `dodge` è la parte dei colpi che una persona avrebbe schivato, e che quindi non contano
@@ -8,7 +8,7 @@
  * sta fermo o fa due passi senza motivo (0,45 · 0,25 · 0,1). È una stima, non una previsione.
  */
 export async function play({ room = null, dodge = .6, lost = .25, sec = 240, seed = 3, haste = .35, retry = true, weak = 0, god = false }) {
-  const g = window.__game, s = g.scene, k = s.k, A = s.A, m = s.me, I = g.input, down = {}, CLOSE = 112, F = 1 / 60; let q = seed; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; Math.random = rnd;
+  const g = window.__game, s = g.scene, k = s.k, A = s.A, m = s.me, I = g.input, down = {}, CLOSE = 112, AWAY = k.def.basic.far ? Math.min(310, k.def.basic.far * .62) : 0, F = 1 / 60; let q = seed; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; Math.random = rnd;
   Object.defineProperty(g.audio, 'beatT', { get: () => null }); const key = (b, on) => { if (!!down[b] !== !!on) { down[b] = on; I.simulate(b, !!on); } }, move = d => { key('right', d > 0); key('left', d < 0); };
   let n = 0; const step = async () => { g.tick(F); if (++n % 90 === 0) await new Promise(r => setTimeout(r)); }, tap = async b => { I.simulate(b, true); await step(); I.simulate(b, false); await step(); };
   const hurt = A.hurt.bind(A), out = { rooms: {}, lost: 0, breaks: 0, slip: null, stuck: null }; A.hurt = (...a) => rnd() < dodge ? undefined : hurt(...a);
@@ -23,8 +23,8 @@ export async function play({ room = null, dodge = .6, lost = .25, sec = 240, see
     const foes = A.foes.filter(f => f.alive), T = foes.filter(f => !f.small).sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0] ?? foes.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0], near = T && Math.abs(T.x - m.x) < 900 && (h || Math.abs(T.x - m.x) < 500); think -= F; cool -= F; jumpT -= F;
     if ((mind -= F) <= 0) { mind = .5 + rnd() * .8; doubt = rnd() < lost ? 1 : 0; drift = Math.floor(rnd() * 3) - 1; } if (h && doubt) { move(k.cast ? 0 : drift); await step(); continue; }
     if (T && (h || near)) {
-      const dx = T.x - m.x, a = Math.abs(dx), dir = Math.sign(dx) || 1, up = m.y - T.y, reach = CLOSE + (T.w > 60 ? T.w * .5 : 0); if (!k.cast) { move(a > reach ? dir : a < 34 && up < 40 ? -dir : 0); if (a <= reach && a > 8 && m.facing !== dir) m.look(dir); } else move(0);
-      if (up > 70 && a < 260 && jumpT <= 0 && (m.grounded || m.vy > -80)) { await tap('jump'); jumpT = m.grounded ? .3 : .42; }
+      const dx = T.x - m.x, a = Math.abs(dx), dir = Math.sign(dx) || 1, up = m.y - T.y, reach = AWAY || CLOSE + (T.w > 60 ? T.w * .5 : 0); if (!k.cast) { move(a > reach ? dir : a < (AWAY ? 120 : 34) && up < 40 ? -dir : 0); if (a <= reach && a > 8 && m.facing !== dir) m.look(dir); } else move(0);
+      if (up > (AWAY ? 110 : 70) && a < Math.max(260, reach + 40) && jumpT <= 0 && (m.grounded || m.vy > -80)) { await tap('jump'); jumpT = m.grounded ? .3 : .42; }
       if (up < -70 && a < 240 && jumpT <= 0 && m.grounded && !k.cast && m.y < A.G - 40) { move(0); I.simulate('down', true); for (let i = 0; i < 5; i++) await step(); await tap('jump'); I.simulate('down', false); jumpT = .5; }   // è sotto al mobile: si scende
       if (think <= 0 && (!k.cast || k.cast.i === 4)) { const i = k.def.plan?.(k) ?? -1; if (i >= 0 && (h || near)) { k.press(i); think = haste + rnd() * haste; } } if (cool <= 0 && a < reach + 46 && Math.abs(m.y - 60 - T.cy) < 190) { I.simulate('hit', true); await step(); I.simulate('hit', false); cool = .1; }
     } else {

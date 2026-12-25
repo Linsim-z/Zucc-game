@@ -27,6 +27,7 @@ export interface Blow {
   kx?: number; ky?: number; spin?: number; stun?: number;  // spinta (ky negativa = in aria), stordimento in secondi
   stop?: number; crit?: boolean; at?: P2;                  // fermo immagine, colpo perfetto, punto d'impatto
   raw?: boolean; quiet?: boolean; soft?: boolean; hush?: boolean;   // senza regola del personaggio; senza scena; non sveglia; senza numero
+  /** viene dall'attacco base, anche se il gesto è già finito (un proiettile arriva dopo) */ basic?: boolean;
 }
 const KIND: Record<Kind, { a: number; b: number; sfx: Sfx }> = {
   punch: { a: 0xf3eadc, b: 0xd98a4c, sfx: 'punch' }, cut: { a: 0xffe2ae, b: 0xf39a3c, sfx: 'cut' }, ball: { a: 0xf6f4d2, b: 0xdbe07a, sfx: 'ball' }, voice: { a: 0xf3eadc, b: 0xb3a9a4, sfx: 'thud' }, spark: { a: 0xfff3d6, b: 0xffc46b, sfx: 'zap' },
@@ -110,7 +111,7 @@ export class Arena {
   // ================================================================= colpi
   hit(f: Foe, b: Blow): number {
     if (!f.alive) return 0; const K = KIND[b.kind ?? 'punch'], dir = b.dir ?? (Math.sign(f.x - (b.x ?? this.me.x)) || this.me.facing), pow = b.raw ? 1 : this.kit.power(f, b), fr = f.frail(b), n = Math.max(1, Math.round(b.dmg * pow * fr)), crit = !!b.crit || this.kit.wasCrit, heavy = clamp(n / 42, .1, 1.2);
-    this.kit.wasCrit = false; f.struck(n, dir, b); this.dealt += Math.min(n, 999); this.log.push({ t: this.t, n, f: f.n, i: this.kit.cast?.i ?? -1 });
+    this.kit.wasCrit = false; f.struck(n, dir, b); this.dealt += Math.min(n, 999); this.log.push({ t: this.t, n, f: f.n, i: b.basic ? 4 : this.kit.cast?.i ?? -1 });
     const at = b.at ?? { x: f.cx - dir * 22, y: f.cy + this.rnd(-14, 14) }; if (!b.hush) this.number(n, f.x, f.y - f.h * f.scale - 24, crit, K.b, '', [-.5, .55, 0, -1, 1][f.shownN++ % 5]);
     if (!b.quiet) { this.impact(at.x, at.y, b.kind ?? 'punch', heavy * (crit ? 1.35 : 1), dir); this.freeze(b.stop ?? clamp(.012 + n * .0032, .02, .16)); this.sfx(K.sfx, .55 + heavy * .5, 1.12 - heavy * .24, f.x); if (n >= 18) this.shake(clamp(n / 90, .16, .55)); }
     if (!b.raw) this.kit.landed(f, n, b); return n;

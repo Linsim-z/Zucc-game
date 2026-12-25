@@ -11,7 +11,7 @@ import { NO_CMD } from '../actor';
 import { MOVES } from '../moves';
 import { RIGS } from '../rigs';
 import { ROSTER, hero } from '../roster';
-import { bit } from './basic';
+import { bit, echo, fling } from './basic';
 import { BACK, OUT, SNAP, anim, ready } from './anim';
 import { piece } from './art';
 import { Double, wash } from './doubles';
@@ -154,12 +154,13 @@ function solve(A: Kit['A'], f: Foe) {
 const flick = anim([[.055, { x: -7, tor: -5, hip: -3, head: 4, yaw: -30, aF0: 40, aF1: 166, aF2: 206, aN0: -24 }, OUT], [.105, { x: 14, tor: 12, hip: 6, yaw: 12, aF0: 84, aF1: 88, aF2: 76, aN0: -52, aN1: -26, fFx: 52, fNr: 22 }, SNAP], [.18, { aF0: 90, aF1: 96 }], [.32, { x: null, tor: null, hip: null, head: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, fFx: null, fNr: null }]]);
 const back = anim([[.055, { x: 0, tor: 8, yaw: 26, aF0: 60, aF1: 40, aF2: 20 }, OUT], [.105, { x: 17, tor: 6, hip: 5, head: -4, yaw: -24, aF0: 104, aF1: 122, aF2: 142, aN0: -40, fFx: 50, fNr: 20 }, SNAP], [.18, { aF0: 112, aF1: 134 }], [.33, { x: null, tor: null, hip: null, head: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, fFx: null, fNr: null }]]);
 const close = anim([[.1, { x: -14, y: 9, tor: -6, hip: -4, head: 7, yaw: -34, aF0: -20, aF1: 90, aF2: 130, aN0: 50, aN1: 110, sy: .97 }, OUT], [.155, { x: 27, y: 3, tor: 15, hip: 8, head: -4, yaw: 16, aF0: 92, aF1: 94, aF2: 118, aN0: -60, aN1: -30, sx: 1.06, fFx: 66, fNx: -46, fNr: 32 }, SNAP], [.28, { x: 26 }], [.5, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, sx: 1, sy: 1, fFx: null, fNx: null, fNr: null }]]);
-/** una finestra di ologramma che parte dal palmo e schiaffeggia chi trova; q = apertura, v = verso dell'arco */
-function popup(k: Cast, big: boolean, v: number) {
-  const A = k.A, d = k.dir, w = big ? 116 : 78, h = big ? 84 : 54, T = big ? .34 : .24; A.sfx('holo', big ? .5 : .28, big ? 1 : 1.6); A.paint(T, 'front', (g, q) => {
-    const m = k.pt('hF', PALM), e = ease.out3(clamp(q * 1.7)), al = 1 - smooth((q - .5) / .5), x = m.x + d * lerp(10, big ? 96 : 62, e), y = m.y - 8 + (big ? 0 : v * lerp(-34, 30, e)), s = lerp(.4, 1, ease.outBack(clamp(q * 2.6))); g.position.set(x, y); g.rotation = (big ? 0 : v * d * lerp(-.5, .35, e)); g.scale.set(s * d, s); g.skew.y = big ? -.06 : .1 * v;
-    g.rect(-w / 2, -h / 2, w, h).fill({ color: TEAL, alpha: .3 * al }).stroke({ color: PALE, width: 3, alpha: al }).rect(-w / 2, -h / 2, w, 14).fill({ color: PALE, alpha: .75 * al }); const X = d * (w / 2 - 9); g.moveTo(X - 4, -h / 2 + 3).lineTo(X + 4, -h / 2 + 11).moveTo(X + 4, -h / 2 + 3).lineTo(X - 4, -h / 2 + 11).stroke({ color: 0x23484c, width: 3, alpha: al }); for (let i = 0; i < (big ? 3 : 2); i++) g.rect(-w / 2 + 10, -h / 2 + 24 + i * 13, w * (.72 - .2 * i), 4).fill({ color: PALE, alpha: .6 * al }); if (big) g.rect(d * w * .12 - 18, h / 2 - 20, 36, 13).fill({ color: GOLD, alpha: .95 * al });
-  });
+/** FINESTRA A COMPARSA: parte dal palmo e vola. Dietro lascia le copie ferme di quando il computer si pianta; poi si chiude */
+function toss(k: Cast, big: boolean, dmg: number, tw: number) {
+  const A = k.A, d = k.dir, m = k.pt('hF', PALM), Z = big ? .86 : .8, make = () => piece('capfra', big ? 'winL' : 'win', Z), c = new Container(), s = make(), far = big ? 400 : 540, v = big ? 960 : 1180, life = far / v; s.scale.x *= d; c.addChild(s); A.sfx('holo', big ? .5 : .28, big ? 1 : 1.6); let off = false;
+  const shut = (x: number, y: number) => { if (off) return; off = true; const q0 = make(), sx = q0.scale.x, sy = q0.scale.y; pixels(k.kit, x, y + 30, big ? 12 : 6, PALE, 70); A.add(q0, 'front', (_d, t) => { const q = t / .2; q0.position.set(x, y); q0.scale.set(sx * (q < .5 ? 1 : 1 - ease.in3((q - .5) * 2)), sy * Math.max(.04, 1 - ease.out3(clamp(q * 2)))); q0.alpha = .9; return q < 1; }); };
+  const shot = fling(k, { c, from: { x: m.x + d * 14, y: m.y - 6 }, far, v, r: big ? 50 : 28, dmg, kind: 'holo', kx: big ? 330 : 90, ky: big ? -90 : 0, stun: big ? .35 : .14, stop: big ? .055 : .025, pierce: big, hit: big ? x => pixels(k.kit, x, m.y + 30, 6, PALE, 80) : shut, miss: q => shut(q.x, q.y), up(q) { const z = lerp(.3, 1, ease.outBack(clamp(q.t / .13))); c.scale.set(d * z, z); s.skew.y = tw * .16 * Math.cos(q.t * 9); } });
+  if (shot && big) { const e = shot.d.end; shot.d.end = q => { e?.(q); shut(q.x, q.y); }; }
+  echo(k, shot, make, { every: big ? .05 : .042, life: big ? .34 : .26, alpha: .42 });
 }
 
 export const CAPFRA: KitDef = {
@@ -168,11 +169,15 @@ export const CAPFRA: KitDef = {
   rate: (k, i) => i === 3 ? 1 : 1 + .12 * team(k).filter(a => !a.out).length,
   step(k) { if (k.m.av.length && team(k).some(a => a.c.destroyed)) k.m.av = team(k).filter(a => !a.c.destroyed); },
   meter(g, k, t) { for (let i = 0; i < 2; i++) { const av = team(k).find(a => a.slot === i && !a.out), x = i * 78, col = av?.senior ? GOLD : TEAL; g.poly([x + 2, 3, x + 62, 1, x + 64, 41, x, 43]).fill({ color: av ? 0x2f4a4c : 0x2b2730, alpha: .95 }).stroke({ color: av ? col : DIM, width: av ? 3 : 2, alpha: av ? 1 : .7 }); const c = av ? col : 0x4a434d; g.circle(x + 20, 16, 7.5).fill(c).poly([x + 7, 35, x + 11, 26, x + 29, 26, x + 33, 35]).fill(c); if (av) { const u = clamp(1 - av.t / av.life); g.rect(x + 40, 8, 6, 28).fill({ color: 0x17151a, alpha: .8 }).rect(x + 40, 8 + 28 * (1 - u), 6, 28 * u).fill(u < .25 && Math.sin(t * 12) > 0 ? 0xd0705c : col); if (av.senior) star(g, x + 55, 14, 8, 5, GOLD); } } },
-  basic: [
-    bit({ name: 'Finestra', T: .32, next: .22, hit: .105, dmg: 2.8, reach: 186, kind: 'holo', clip(p, c) { ready(p, c); flick(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => popup(k, false, 1) }),
-    bit({ name: 'Un’altra finestra', T: .33, next: .22, hit: .105, dmg: 2.8, reach: 186, kind: 'holo', clip(p, c) { ready(p, c); back(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => popup(k, false, -1) }),
-    bit({ name: 'Chiudi tutto', T: .5, next: .43, hit: .15, dmg: 4, reach: 214, kind: 'holo', kx: 330, ky: -90, stun: .35, stop: .055, swing: ['whoosh', .5, 1], clip(p, c) { ready(p, c); close(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => popup(k, true, 0) }),
-  ],
+  basic: {
+    name: 'Finestre', far: 540, text: 'Lancia finestre a comparsa, una dopo l’altra. La terza è grande e porta via tutti quelli che trova.',
+    icon: g => { for (const [x, o] of [[-17, .3], [-9, .5]]) g.rect(x - 20, -22, 46, 38).stroke({ color: TEAL, width: 3, alpha: o }); g.rect(-19, -17, 54, 42).fill(0x1d3a3d).stroke({ color: PALE, width: 3.4 }).rect(-19, -17, 54, 11).fill(PALE); L(g, [[24, -15], [31, -8]], 3, 0x8d3c3a); L(g, [[31, -15], [24, -8]], 3, 0x8d3c3a); F(g, [[-3, 0], [7, 18], [-13, 18]], GOLD); L(g, [[13, 4], [29, 4]], 4, PALE); L(g, [[13, 13], [24, 13]], 4, PALE); },
+    moves: [
+      bit({ name: 'Finestra', T: .32, next: .22, hit: .105, dmg: 0, reach: 130, step: 60, clip(p, c) { ready(p, c); flick(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => toss(k, false, 4, 1) }),
+      bit({ name: 'Un’altra finestra', T: .33, next: .22, hit: .105, dmg: 0, reach: 130, step: 60, clip(p, c) { ready(p, c); back(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => toss(k, false, 4, -1) }),
+      bit({ name: 'Chiudi tutto', T: .5, next: .43, hit: .15, dmg: 0, reach: 150, step: 60, swing: ['whoosh', .5, 1], clip(p, c) { ready(p, c); close(p, c.t); p.e0 = 0; p.armFz = 1; }, fx: k => toss(k, true, 7, 0) }),
+    ],
+  },
   skills: [
     {
       name: 'Crea avatar', cd: 8, T: .62, cancel: .36, grav: .5, text: 'Evoca un collega in ologramma: per dieci secondi corre, scatta e colpisce per conto suo. Al massimo due insieme.',

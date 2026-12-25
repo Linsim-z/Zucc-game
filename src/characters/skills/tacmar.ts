@@ -5,7 +5,7 @@ import { Spring, TAU, clamp, ease } from '../../engine/math';
 import { shapes } from '../../fx/fx';
 import { arm, foot } from '../clips';
 import { guard } from '../moves';
-import { bit } from './basic';
+import { bit, poke, sweep } from './basic';
 import { BACK, IN, OUT, SNAP, anim, ready, win } from './anim';
 import { piece } from './art';
 import { A as Arc, CREAM, DIM, F, GOLD, L, O, glove, star, tip } from './icons';
@@ -90,11 +90,15 @@ export const TACMAR: KitDef = {
   step(k, dt) { const on = k.A.near(k.a.x, 290).length > 0; k.m.near = clamp(k.m.near + (on ? dt * 4 : -dt * 1.6)); k.m.counter = Math.max(0, k.m.counter - dt); },
   rate: k => 1 + .3 * k.m.near,
   meter(g, k, t) { const n = k.m.near; for (let i = 0; i < 6; i++) { const on = n * 6 > i, h = 10 + i * 3.4; g.poly([i * 30, 30, i * 30 + 6, 30 - h, i * 30 + 26, 30 - h, i * 30 + 20, 30]).fill({ color: on ? RED : 0x3a343c, alpha: on ? .75 + .25 * Math.sin(t * 9 + i) : 1 }); } if (k.m.counter > 0) glove(g, 200, 18, .8, 1, GOLD); },
-  basic: [
-    bit({ name: 'Jab', T: .27, next: .19, hit: .085, dmg: 4, reach: 152, clip(p, c) { base(p, c, 1.1); jab(p, c.t); }, start: k => k.A.smear(() => k.pt('lF', GF), .08, { tint: RED, w: 16, wait: .045 }) }),
-    bit({ name: 'Diretto', T: .33, next: .22, hit: .1, dmg: 4, reach: 166, swing: ['whoosh', .5, 1.1], clip(p, c) { base(p, c, 1.1); cross(p, c.t); }, start: k => k.A.smear(() => k.pt('lN', GN), .09, { tint: RED, w: 20, wait: .055 }) }),
-    bit({ name: 'Montante corto', T: .48, next: .4, hit: .15, dmg: 6, reach: 160, h: 270, kx: 260, ky: -330, stun: .4, stop: .06, swing: ['whoosh', .65, .9], clip(p, c) { base(p, c, 1.1); short(p, c.t); p.armFz = 1; }, start: k => k.A.smear(() => k.pt('lF', GF), .13, { tint: RED, w: 25, wait: .1 }) }),
-  ],
+  basic: {
+    name: 'Uno-due', text: 'Jab, diretto e montante corto: il terzo pugno solleva da terra chi lo prende.',
+    icon: g => { L(g, [[-39, -10], [-28, -10]], 4, RED); L(g, [[-40, 3], [-27, 3]], 4, RED); glove(g, -1, 0, 1.12, 1); Arc(g, -4, 0, 35, -44, 44, 5, GOLD); Arc(g, -4, 0, 43, -24, 24, 3.4, RED); },
+    moves: [
+      bit({ name: 'Jab', T: .27, next: .19, hit: .085, dmg: 4, reach: 164, clip(p, c) { base(p, c, 1.1); jab(p, c.t); }, start: k => poke(k, { wait: .045, T: .25, x: 46, y: -92, len: 150, w: 46, tint: RED, seed: 5 }) }),
+      bit({ name: 'Diretto', T: .33, next: .22, hit: .1, dmg: 4, reach: 178, swing: ['whoosh', .5, 1.1], clip(p, c) { base(p, c, 1.1); cross(p, c.t); }, start: k => poke(k, { wait: .06, T: .27, x: 44, y: -77, len: 172, w: 58, tint: RED, seed: 12 }) }),
+      bit({ name: 'Montante corto', T: .48, next: .4, hit: .15, dmg: 6, reach: 172, h: 280, kx: 260, ky: -330, stun: .4, stop: .06, swing: ['whoosh', .65, .9], clip(p, c) { base(p, c, 1.1); short(p, c.t); p.armFz = 1; }, start: k => sweep(k, { wait: .105, T: .32, x: 26, y: -118, r: 150, w: 62, a: [74, -84], tint: RED, seed: 3 }) }),
+    ],
+  },
   skills: [
     {
       name: 'Uno-due', cd: 4, T: .8, cancel: .56, aim: 260, grav: .3, text: 'Jab, diretto e gancio, un passo avanti a colpo. Dopo una schivata al pelo il gancio diventa un montante.',

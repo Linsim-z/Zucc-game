@@ -9,7 +9,7 @@ import { shapes } from '../../fx/fx';
 import { GOTH, UI, txt } from '../../ui/ui';
 import { foot } from '../clips';
 import { jit } from '../moves';
-import { bit } from './basic';
+import { bit, fling } from './basic';
 import { BACK, IN, OUT, SNAP, anim, ready, win } from './anim';
 import { piece } from './art';
 import { A as Arc, CREAM, DIM, F, L } from './icons';
@@ -89,8 +89,18 @@ const GAIN = [1, 1.2, 1.4];
 // ================================================================== colpo semplice: ehi, oh, e il megafono in testa
 const ehi = anim([[.05, { x: -8, tor: -10, hip: -4, head: -12, yaw: -14, aN0: -40, aN1: -60, aF0: 18, aF1: 158, aF2: 170, sy: 1.03 }, OUT], [.09, { x: 14, y: 5, tor: 12, hip: 6, head: 9, yaw: 12, aN0: -96, aN1: -132, aN2: -140, aF0: 54, aF1: 158, aF2: 160, sy: .97, sx: 1.05, fFx: 50, fNr: 18 }, SNAP], [.17, { x: 9 }], [.31, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, aN0: null, aN1: null, aN2: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNr: null }]]);
 const mazza = anim([[.1, { x: -12, y: -6, tor: -15, hip: -7, head: -10, yaw: -26, aF0: 148, aF1: 186, aF2: 204, aN0: 40, aN1: 90, sy: 1.06, fFx: 34, fNx: -38 }, OUT], [.16, { x: 26, y: 12, tor: 27, hip: 13, head: 8, yaw: 20, aF0: 72, aF1: 60, aF2: 48, aN0: -50, aN1: -40, sy: .94, sx: 1.05, fFx: 62, fNr: 30 }, SNAP], [.28, { y: 14, aF0: 58 }], [.52, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, aN0: null, aN1: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNx: null, fNr: null }]]);
-/** urlo corto: due onde e una sillaba */
-function yelp(k: Cast, s: string) { const A = k.A, m = mouth(k), d = k.dir, t = txt(s, { font: UI, bold: true, size: 40, color: ROSE, anchor: [.5, .5], shadow: .7 }); A.sfx('shout', .45, 1.35); A.add(t, 'front', (_d, u) => { const q = u / .26; t.position.set(m.x + d * (40 + 130 * ease.out3(q)), m.y - 6); t.scale.set(lerp(.4, 1, ease.out3(q))); t.alpha = 1 - smooth((q - .55) / .45); return q < 1; }); A.paint(.22, 'front', (g, q) => { for (let j = 0; j < 2; j++) { const u = clamp(q * 1.2 - j * .18); if (u > 0 && u < 1) wave(g, m.x - d * 20, m.y, d > 0 ? 0 : Math.PI, 30 + 178 * ease.out3(u), .42, 9 * (1 - u), j ? RED : CRE, .85 * (1 - u), j); } }); }
+/** RICHIAMO: un fumetto a punte che parte dalla bocca e vola dritto, con le onde della voce che gli corrono dietro */
+function call(k: Cast, say: string, dmg: number) {
+  const A = k.A, d = k.dir, m = mouth(k), c = new Container(), t = txt(say, { font: UI, bold: true, size: 41, color: 0x7a2f2c, anchor: [.5, .5] }), far = 470, v = 1080, life = far / v; t.scale.x = d; t.position.set(1, -2); c.addChild(piece('madste', 'shout', .8), t); A.sfx('shout', .45, say === 'ehi!' ? 1.35 : 1.15);
+  const pop = (x: number, y: number) => A.paint(.2, 'front', (g, q) => { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .3, r = 30 + 58 * ease.out3(q), l = 24 * (1 - q); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r * .8).lineTo(x + Math.cos(a) * (r + l), y + Math.sin(a) * (r + l) * .8); } g.stroke({ color: CRE, width: 5 * (1 - q) + .5, alpha: 1 - q, cap: 'round' }); });
+  const shot = fling(k, { c, from: { x: m.x + d * 40, y: m.y + 4 }, far, v, r: 32, dmg, kind: 'voice', kx: 130, hit: pop, up(q) { const z = lerp(.42, 1, ease.outBack(clamp(q.t / .13))) * (1 + .05 * Math.sin(q.t * 46)); c.scale.set(d * z, z); c.alpha = 1 - smooth((q.t - life * .8) / (life * .2)); } });
+  if (!shot) return; const g = new Graphics(); A.add(g, 'back', (_d, u) => { g.clear(); if (shot.dead) return false; const D = Math.hypot(shot.x - m.x, shot.y - m.y), a = Math.atan2(shot.y - m.y, shot.x - m.x), o = 1 - smooth((u - life * .75) / (life * .25)); for (let j = 0; j < 3; j++) { const r = D - 44 - j * 25; if (r > 16) wave(g, m.x, m.y, a, r, Math.min(.5, 46 / r), 9 - j * 2, j % 2 ? CRE : RED, (.95 - .22 * j) * o, j + Math.floor(u * 14)); } return true; });
+}
+/** l'innesco del microfono: dopo la megafonata un fischio va avanti da solo e passa attraverso chi trova */
+function howl(k: Cast, dmg: number, skip: Foe[]) {
+  const A = k.A, d = k.dir, c = new Container(), g = new Graphics(), far = 330, v = 860, life = far / v; c.addChild(g); A.sfx('squeak', .3, .6);
+  fling(k, { c, from: { x: k.a.x + d * 122, y: k.a.y - 104 }, far, v, r: 46, dmg, kind: 'voice', kx: 210, stop: .02, pierce: true, skip, up(q) { const u = q.t / life, r = 54 + 44 * u, o = 1 - smooth((u - .6) / .4); g.clear(); for (let j = 0; j < 4; j++) wave(g, -r - j * 21, 0, 0, r, .86 - j * .1, 13 - j * 2.4, j % 2 ? CRE : RED, (1 - .18 * j) * o, j + Math.floor(q.t * 18)); } });
+}
 
 export const MADSTE: KitDef = {
   id: 'madste', verb: 'sovrasta', accent: RED, line: 'si è sentito anche in cantina', rule: 'Crescendo', ruleText: 'Un’abilità entro quattro secondi dalla precedente alza il volume: +20%, poi +40%.',
@@ -100,11 +110,15 @@ export const MADSTE: KitDef = {
   power(k, _f, b) { let p = GAIN[k.m.vol]; if (k.m.hush > 0 && b.kind !== 'paper') { p *= 1.8; k.wasCrit = true; endHush(k); } return p; },
   aura(g, k, t) { const v = k.m.show as number, a = k.a; if (v < .1) return; for (let i = 0; i < 3; i++) { const q = (t * 1.4 + i / 3) % 1, r = 60 + 90 * q; for (const s of [-1, 1]) wave(g, a.x, a.y - 118, s > 0 ? 0 : Math.PI, r, .5, 3 + 2 * v, v > 1.4 ? RED : 0x9c6a5e, .5 * clamp(v) * (1 - q), i); } },
   meter(g, k, t) { const v = k.m.show as number, n = 16; for (let i = 0; i < n; i++) { const on = (i + 1) / n <= .34 + v * .33, wob = on ? 4 * Math.abs(Math.sin(t * (7 + i * .7) + i)) : 0, h = 8 + i * 1.4 + wob; g.rect(i * 9.6, 40 - h, 6.4, h).fill({ color: on ? i > 12 ? RED : i > 8 ? 0xd98a4c : CREAM : 0x3f3942 }); } const a = -2.4 + 4.8 * (.22 + v * .39); g.circle(186, 24, 17).fill(0x2b2730).circle(186, 24, 17).stroke({ color: DIM, width: 3 }).moveTo(186 + Math.sin(a) * 5, 24 - Math.cos(a) * 5).lineTo(186 + Math.sin(a) * 15, 24 - Math.cos(a) * 15).stroke({ color: v > 1.4 ? RED : CREAM, width: 5, cap: 'round' }); if (k.m.vt > 0) Arc(g, 186, 24, 21, -90, -90 + 360 * clamp(k.m.vt / 4.6), 3, RED); },
-  basic: [
-    bit({ name: 'Ehi!', T: .31, next: .22, hit: .09, dmg: 3, reach: 206, kind: 'voice', kx: 130, step: 160, swing: ['inhale', .12, 2], clip(p, c) { base(p, c); ehi(p, c.t); p.e0 = win(c.t, .07, .24); }, fx: k => yelp(k, 'ehi!') }),
-    bit({ name: 'Oh!', T: .31, next: .22, hit: .09, dmg: 3, reach: 206, kind: 'voice', kx: 130, step: 160, swing: ['inhale', .12, 2.2], clip(p, c) { base(p, c); ehi(p, c.t); p.yaw -= 16 * win(c.t, .05, .26); p.e0 = win(c.t, .07, .24); }, fx: k => yelp(k, 'oh!') }),
-    bit({ name: 'Megafonata', T: .52, next: .45, hit: .155, dmg: 5, reach: 172, kind: 'thud', kx: 280, ky: -120, stun: .4, stop: .07, swing: ['whoosh', .65, .85], clip(p, c) { base(p, c); mazza(p, c.t); p.armFz = 1; }, start: k => k.A.smear(() => k.pt('hF', M1), .12, { tint: RED, w: 27, wait: .1 }), fx: k => { k.A.sfx('squeak', .3, .6); k.A.shake(.14); } }),
-  ],
+  basic: {
+    name: 'Ehi! Oh!', far: 470, text: 'Due richiami che volano dritti a destinazione. Poi una megafonata, con il fischio che va avanti da solo.',
+    icon: g => { const P: [number, number][] = []; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, r = i % 2 ? .78 : 1; P.push([6 + Math.cos(a) * 32 * r, -2 + Math.sin(a) * 27 * r]); } F(g, [[-20, 6], [-41, 14], [-18, 15]]); F(g, P); F(g, [[2, -19], [11, -19], [9, 3], [4, 3]], RED); F(g, [[3, 7], [10, 7], [10, 14], [3, 14]], RED); },
+    moves: [
+      bit({ name: 'Ehi!', T: .31, next: .22, hit: .09, dmg: 0, reach: 140, step: 60, swing: ['inhale', .12, 2], clip(p, c) { base(p, c); ehi(p, c.t); p.e0 = win(c.t, .07, .24); }, fx: k => call(k, 'ehi!', 4) }),
+      bit({ name: 'Oh!', T: .31, next: .22, hit: .09, dmg: 0, reach: 140, step: 60, swing: ['inhale', .12, 2.2], clip(p, c) { base(p, c); ehi(p, c.t); p.yaw -= 16 * win(c.t, .05, .26); p.e0 = win(c.t, .07, .24); }, fx: k => call(k, 'oh!', 4) }),
+      bit({ name: 'Megafonata', T: .52, next: .45, hit: .155, dmg: 7, reach: 178, step: 60, kind: 'thud', kx: 280, ky: -120, stun: .4, stop: .07, swing: ['whoosh', .65, .85], clip(p, c) { base(p, c); mazza(p, c.t); p.armFz = 1; }, start: k => k.A.smear(() => k.pt('hF', M1), .12, { tint: RED, w: 27, wait: .1 }), fx: k => { k.A.shake(.14); howl(k, 6, k.front(178, 235, 36, 24)); } }),
+    ],
+  },
   skills: [
     {
       name: 'Prova, prova', cd: 5, T: .68, cancel: .52, aim: 460, grav: .25, text: 'Tre urli nel megafono: spingono via chi sta davanti e rispediscono indietro i proiettili.',

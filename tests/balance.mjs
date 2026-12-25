@@ -4,7 +4,7 @@
  *
  *   npm run build && npm run balance                 tutti, meno di un minuto
  *   npm run balance -- linsim,tacmar                 solo questi (il «valore» si confronta con chi c'è nella tabella)
- *   npm run balance -- colpo                         il colpo semplice: da solo, e insieme alle abilità
+ *   npm run balance -- colpo                         l'attacco base: da solo, e insieme alle abilità
  *   npm run balance -- lunghi                        scontri di 80 secondi con la super, e trenta secondi sotto tiro
  *   npm run balance -- piano                         le cinque stanze del Piano 1 contro chi si muove davvero: secondi e
  *                                                    Pazienza persa. Con `esordiente` o `esperto` cambia chi gioca, con un
@@ -20,8 +20,8 @@ import { play } from './player.mjs';
 
 /** distanza a cui ciascuno vuole stare dal bersaglio */
 const RANGE = { tacmar: 120, sarluc: 430, bardal: 330, madste: 260, capfra: 300, cicgiu: 170, linsim: 260, becale: 130, benmir: 150, fraiva: 170 };
-/** e quella da cui arriva il colpo semplice di tutti */
-const CLOSE = 112;
+/** e quella da cui usa l'attacco base: chi ha un fendente sta addosso, chi ha un proiettile resta lontano */
+const CLOSE = 112, AWAY = 330, FAR = ['bardal', 'madste', 'capfra', 'cicgiu', 'linsim'];
 const args = process.argv.slice(2), long = args.includes('lunghi'), bash = args.includes('colpo'), floor = args.includes('piano'), named = args.find(a => HEROES.includes(a.split(',')[0]))?.split(',') ?? HEROES, ids = HEROES.filter(h => named.includes(h));
 if (!ids.length) { console.error('Personaggi: ' + HEROES.join(', ')); await close(2); }
 
@@ -56,14 +56,14 @@ if (floor) {
 }
 
 const CASES = bash ? { solo: { n: 1, sec: 20, bash: true, seeds: [2] }, gruppo: { n: 3, sec: 20, bash: true, seeds: [2] }, insieme: { n: 1, sec: 30, bash: true, mix: true, seeds: [2, 7] }, folla: { n: 3, sec: 25, bash: true, mix: true, seeds: [2, 7] } } : long ? { lungo: { n: 3, sec: 80, ult: true, seeds: [2, 7] }, tiro: { n: 3, sec: 30, shoot: true, seeds: [2, 7] } } : { uno: { n: 1, sec: 30, seeds: [2, 7] }, tre: { n: 3, sec: 30, seeds: [2, 7, 11] } };
-const t0 = Date.now(), R = Object.fromEntries(ids.map(id => [id, {}])), jobs = ids.flatMap(id => Object.entries(CASES).flatMap(([c, { seeds, ...o }]) => seeds.map(seed => ({ id, c, o: { ...o, seed, range: o.bash ? CLOSE : RANGE[id] } }))));
+const t0 = Date.now(), R = Object.fromEntries(ids.map(id => [id, {}])), jobs = ids.flatMap(id => Object.entries(CASES).flatMap(([c, { seeds, ...o }]) => seeds.map(seed => ({ id, c, o: { ...o, seed, range: !o.bash ? RANGE[id] : !FAR.includes(id) ? CLOSE : o.mix ? RANGE[id] : AWAY } }))));
 const worker = async () => { for (let j; (j = jobs.shift());) { const page = await fair({ width: 640, height: 360 }, j.o.seed); page.on('pageerror', e => console.log(j.id, 'errore:', e.message)); await page.goto(`${URL0}?scene=prova&id=${j.id}&manual&q=.25`); await page.waitForFunction(() => window.__game?.scene?.k, null, { timeout: 40000 }); (R[j.id][j.c] ??= []).push(await page.evaluate(fight, j.o)); await page.close(); } };
 await Promise.all(Array.from({ length: 4 }, worker));
 
 const mean = (id, c, f) => R[id][c].reduce((a, r) => a + r[f], 0) / R[id][c].length, avg = f => ids.reduce((a, id) => a + f(id), 0) / ids.length, pad = (v, n = 7) => String(v).padStart(n), pc = v => Math.round(v * 100) + '%';
 if (bash) {
   const C = ['solo', 'gruppo', 'insieme', 'folla'], m = Object.fromEntries(C.map(c => [c, avg(id => mean(id, c, 'dps'))])), ctl = id => (mean(id, 'insieme', 'ctl') + mean(id, 'folla', 'ctl')) / 2, mc = avg(ctl), V = id => .5 * mean(id, 'insieme', 'dps') / m.insieme + .5 * mean(id, 'folla', 'dps') / m.folla + .5 * (ctl(id) - mc), mv = avg(V), far = [];
-  console.log(`\n${''.padEnd(12)}${'solo il colpo'.padStart(28)}${'colpo e abilità insieme'.padStart(30)}\n${'personaggio'.padEnd(12)}${pad('uno', 14)}${pad('tre', 14)}${pad('uno')}${pad('tre')}${pad('controllo', 14)}${pad('valore', 9)}`);
+  console.log(`\n${''.padEnd(12)}${'solo attacco base'.padStart(28)}${'attacco base e abilità'.padStart(30)}\n${'personaggio'.padEnd(12)}${pad('uno', 14)}${pad('tre', 14)}${pad('uno')}${pad('tre')}${pad('controllo', 14)}${pad('valore', 9)}`);
   for (const id of ids) { const v = V(id) / mv - 1; console.log(id.toUpperCase().padEnd(12) + ['solo', 'gruppo'].map(c => { const v = mean(id, c, 'dps'), r = v / m[c] - 1; far.push(r); return pad(`${v.toFixed(1)} (${r >= 0 ? '+' : '−'}${pc(Math.abs(r))})`, 14); }).join('') + pad(mean(id, 'insieme', 'dps').toFixed(1)) + pad(mean(id, 'folla', 'dps').toFixed(1)) + pad(`${pc(mean(id, 'insieme', 'ctl'))} / ${pc(mean(id, 'folla', 'ctl'))}`, 14) + pad((v >= 0 ? '+' : '−') + pc(Math.abs(v)), 9)); }
   console.log(`${'media'.padEnd(12)}${pad(m.solo.toFixed(1), 14)}${pad(m.gruppo.toFixed(1), 14)}${pad(m.insieme.toFixed(1))}${pad(m.folla.toFixed(1))}${pad(pc(mc), 14)}`); const sg = v => (v < 0 ? '−' : '+') + pc(Math.abs(v)); console.log(`\nDa solo il colpo sta fra ${sg(Math.min(...far))} e ${sg(Math.max(...far))} dalla media (TACMAR, che è un pugile, sta in cima apposta).\nIl «valore» serve a vedere l'effetto di un ritocco, non a dare voti: contro manichini fermi a grappolo chi colpisce\nlargo sembra molto più forte. Quanto conta davvero lo dice «npm run balance -- piano».`);
 } else if (long) {
