@@ -20,7 +20,7 @@ Ognuno ne ha uno solo, di uno solo di questi due tipi.
 
 | | Nome | Le tre mosse | Danni |
 |---|---|---|---|
-| TACMAR | Pugni chiusi | jab, diretto, montante corto che solleva da terra | 4, 5, 6 |
+| TACMAR | Pugni chiusi | jab, diretto, montante corto che solleva da terra; il passo più lungo di tutti, perché deve stare addosso | 4, 5, 6 |
 | SARLUC | Tratto di penna | due tratti incrociati, una sottolineatura: la portata più lunga | 4, 4, 6 |
 | BECALE | Bottigliata | bottiglia, rovescione, testata: la bottiglia resta intera | 4, 4, 8 |
 | BENMIR | Passo base | calcio, giravolta che prende anche alle spalle, calcio alto; a tempo di musica +40% | 4, 4, 6 |
