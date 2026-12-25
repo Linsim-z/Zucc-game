@@ -65,7 +65,7 @@ class Hub implements Scene {
     const A = this.A, desk = [at('desk', X.desk.x, G), at('deskTop', X.desk.x, DESK)]; mid.addChild(this.lift.c, this.npc, ...desk, A.world); this.life = new Life(d, this.fx, mid);
     const s = (v: { x0: number; x1: number; y0: number }, oneWay = false): Solid => ({ ...v, y1: oneWay ? v.y0 + 24 : G + 300, oneWay }); this.lvl = { left: 96, right: LAY.width - 150, solids: [{ x0: -500, x1: LAY.width + 500, y0: G, y1: G + 400 }, ...LAY.solids.map(v => s(v)), ...LAY.oneway.map(v => s(v, true))] };
     // si può colpire: il misirizzi del lunedì, e gli oggetti che rispondono
-    this.k = new Kit(this.me, A, { ...KITS[o.id], aura: undefined, veil: undefined }); A.join(this.me, this.k, this.lvl); this.monday = A.addFoe(new Dummy(A, VENT, 'still', 5)) as Dummy; this.nudge = new Nudge(this.k); this.dials = new Dials(this.k, true);
+    this.k = new Kit(this.me, A, { ...KITS[o.id], aura: undefined, veil: undefined }); A.join(this.me, this.k, this.lvl); this.monday = A.addFoe(new Dummy(A, VENT, 'still', 5)) as Dummy; this.monday.tie = 70; this.nudge = new Nudge(this.k); this.dials = new Dials(this.k, true);
     things(A, { by: d.by, desk, papers: (x, y, n) => { for (let i = 0; i < n; i++) this.life.leaflet(x + (Math.random() - .5) * 120, y - Math.random() * 60); }, dust: (x, y) => this.fx.dust(x, y, 0, 3, .7), bell: () => this.bell(), leds: () => { this.prayer = 1.2; }, door: () => game.audio.play('ding', .5),
       coffee: free => { for (let i = 0; i < 5; i++) this.steam(1.5); if (free) { game.audio.play('coffee'); this.boost = 12; } } });
     // interazioni

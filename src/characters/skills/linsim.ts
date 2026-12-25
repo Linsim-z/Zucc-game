@@ -145,7 +145,7 @@ const segare = anim([
   [.86, { aF0: -10, aF1: 34, aF2: 62, tor: -8, hip: -4, head: 2, x: -16, y: 4, yaw: 2 }, SNAP], [1, { aF0: 122, aF1: 142, aF2: 150, tor: -9, head: -9, x: -8, y: -4, yaw: -24 }, BACK], [1.1, { tor: -8 }], [1.3, { aF0: null, aF1: null, aF2: null, tor: null, hip: null, head: null, x: null, y: null, yaw: null }],
 ]);
 
-// ================================================================== colpo semplice: due pagine e il libro che si chiude
+// ================================================================== attacco base: due pagine e il libro che si chiude
 const pageA = anim([[.055, { yaw: -26, tor: -6, x: -5, aF0: 70, aF1: 152, aF2: 176 }, OUT], [.1, { yaw: 14, tor: 11, hip: 5, x: 12, aF0: 88, aF1: 82, aF2: 66, fFx: 46, fNr: 18 }, SNAP], [.17, { aF0: 80, aF1: 70 }], [.31, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, fFx: null, fNr: null }]]);
 const pageB = anim([[.055, { yaw: 24, tor: 8, x: 0, aF0: 34, aF1: 50, aF2: 40 }, OUT], [.1, { yaw: -20, tor: 2, hip: 4, x: 14, aF0: 106, aF1: 128, aF2: 150, fFx: 44, fNr: 18 }, SNAP], [.17, { aF0: 114, aF1: 138 }], [.32, { yaw: null, tor: null, hip: null, x: null, aF0: null, aF1: null, aF2: null, fFx: null, fNr: null }]]);
 const shut = anim([[.1, { yaw: -24, tor: -13, head: -8, y: -8, aF0: 156, aF1: 176, aF2: 184, sy: 1.05 }, OUT], [.155, { yaw: 14, tor: 23, hip: 13, head: 11, x: 16, y: 12, aF0: 68, aF1: 54, aF2: 42, sy: .95, fFx: 54, fNr: 28 }, SNAP], [.28, { tor: 20 }], [.5, { yaw: null, tor: null, hip: null, head: null, x: null, y: null, aF0: null, aF1: null, aF2: null, sy: 1, fFx: null, fNr: null }]]);

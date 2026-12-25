@@ -68,7 +68,7 @@ const onFoe = (f: Foe, i: number) => { const r = clamp(f.tilt.x, -88, 88) * DEG,
 /** disegno di quaderno di programmazione: riquadri tratteggiati che si stringono */
 function dashRect(g: Graphics, x: number, y: number, w: number, h: number, col: number, al: number, t: number) { const P: [number, number][] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]; for (let s = 0; s < 4; s++) { const [a, b] = [P[s], P[s + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.floor(d / 24)); for (let i = 0; i < n; i++) { const u = (i + ((t * 2) % 1)) / n, v = Math.min(1, u + .55 / n); if (u < 1) g.moveTo(lerp(a[0], b[0], u), lerp(a[1], b[1], u)).lineTo(lerp(a[0], b[0], v), lerp(a[1], b[1], v)); } } g.stroke({ color: col, width: 3.4, alpha: al }); }
 
-// ================================================================== colpo semplice: palmo, palmo, soffio
+// ================================================================== attacco base: palmo, palmo, soffio
 const palm1 = anim([[.06, { x: -8, tor: -5, hip: -3, yaw: 26, head: 3 }, OUT], [.115, { x: 16, tor: 9, hip: 5, yaw: -26, head: -3, sx: 1.03 }, SNAP], [.34, { x: null, tor: null, hip: null, yaw: null, head: null, sx: 1 }]]);
 const palm2 = anim([[.06, { x: -6, tor: -5, hip: -3, yaw: -44, head: 3 }, OUT], [.115, { x: 18, tor: 9, hip: 5, yaw: 24, head: -3, sx: 1.03 }, SNAP], [.34, { x: null, tor: null, hip: null, yaw: null, head: null, sx: 1 }]]);
 const push2 = anim([[.13, { x: -16, y: 8, tor: -9, hip: -6, head: 6, yaw: -28, sy: .96, sx: 1.03 }, OUT], [.19, { x: 28, y: 0, tor: 13, hip: 8, head: 2, yaw: 8, sy: 1.02 }, SNAP], [.32, { x: 26 }], [.54, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, sx: 1, sy: 1 }]]);

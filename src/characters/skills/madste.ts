@@ -86,7 +86,7 @@ function shatter(k: Cast) {
 }
 const GAIN = [1, 1.2, 1.4];
 
-// ================================================================== colpo semplice: ehi, oh, e il megafono in testa
+// ================================================================== attacco base: ehi, oh, e il megafono in testa
 const ehi = anim([[.05, { x: -8, tor: -10, hip: -4, head: -12, yaw: -14, aN0: -40, aN1: -60, aF0: 18, aF1: 158, aF2: 170, sy: 1.03 }, OUT], [.09, { x: 14, y: 5, tor: 12, hip: 6, head: 9, yaw: 12, aN0: -96, aN1: -132, aN2: -140, aF0: 54, aF1: 158, aF2: 160, sy: .97, sx: 1.05, fFx: 50, fNr: 18 }, SNAP], [.17, { x: 9 }], [.31, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, aN0: null, aN1: null, aN2: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNr: null }]]);
 const mazza = anim([[.1, { x: -12, y: -6, tor: -15, hip: -7, head: -10, yaw: -26, aF0: 148, aF1: 186, aF2: 204, aN0: 40, aN1: 90, sy: 1.06, fFx: 34, fNx: -38 }, OUT], [.16, { x: 26, y: 12, tor: 27, hip: 13, head: 8, yaw: 20, aF0: 72, aF1: 60, aF2: 48, aN0: -50, aN1: -40, sy: .94, sx: 1.05, fFx: 62, fNr: 30 }, SNAP], [.28, { y: 14, aF0: 58 }], [.52, { x: null, y: null, tor: null, hip: null, head: null, yaw: null, aN0: null, aN1: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNx: null, fNr: null }]]);
 /** RICHIAMO: un fumetto a punte che parte dalla bocca e vola dritto, con le onde della voce che gli corrono dietro */

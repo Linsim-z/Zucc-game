@@ -8,7 +8,7 @@ import { Mob } from './mob';
 
 /**
  * TOAST: un tostapane che spara avvisi ancora caldi. Abbassa la leva, ticchetta, e lancia due fette dove stai andando.
- * Le fette si rimandano indietro con il colpo semplice. Sta volentieri in alto; se cade continua da terra, a saltelli.
+ * Le fette si rimandano indietro con l'attacco base. Sta volentieri in alto; se cade continua da terra, a saltelli.
  */
 const K = .37, NEWS = ['Inviato', 'Salvato', 'Letto alle 7:02', 'Nuovo accesso', 'Riavviare ora?', '1 di 1', 'Fatto!', 'Sei ancora lì?'];
 let news = 0;

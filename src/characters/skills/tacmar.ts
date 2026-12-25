@@ -79,7 +79,7 @@ function ring(k: Cast, cx: number, T: number) {
   return { hit(d: number, v: number) { side = d; bend.kick(d * v); } };
 }
 
-// ================================================================== colpo semplice: jab, diretto, montante corto
+// ================================================================== attacco base: jab, diretto, montante corto
 const jab = anim([[.045, { x: -7, tor: -3, yaw: 13, aF0: 18, aF1: 150, aF2: 160 }, OUT], [.085, { x: 17, y: 3, tor: 12, hip: 5, yaw: -6, aF0: 90, aF1: 91, aF2: 92, sx: 1.05, sy: .98, fFx: 52, fNr: 14 }, SNAP], [.14, { x: 16, aF1: 95 }], [.27, { x: null, y: null, tor: null, hip: null, yaw: null, aF0: null, aF1: null, aF2: null, sx: 1, sy: 1, fFx: null, fNr: null }]]);
 const cross = anim([[.05, { x: 0, tor: 1, yaw: -38, aN0: -46, aN1: 104, aN2: 122, aF0: 40, aF1: 156 }, OUT], [.1, { x: 31, y: 7, tor: 21, hip: 9, yaw: 54, aN0: 87, aN1: 89, aN2: 91, sx: 1.09, sy: .965, fNx: -40, fNr: 46 }, SNAP], [.17, { x: 30, aN1: 95 }], [.33, { x: null, y: null, tor: null, hip: null, yaw: null, aN0: null, aN1: null, aN2: null, aF0: null, aF1: null, sx: 1, sy: 1, fNx: null, fNr: null }]]);
 const short = anim([[.1, { x: 2, y: 32, tor: 18, hip: 9, yaw: 56, aF0: -46, aF1: 26, aF2: 38, aN0: 28, aN1: 154, head: 9, sx: 1.04, sy: .94 }, OUT], [.16, { x: 28, y: -5, tor: -7, hip: -2, yaw: -30, aF0: 146, aF1: 158, aF2: 164, aN0: -26, aN1: 40, head: -14, sx: .95, sy: 1.09, fNx: -20, fFx: 24, fNr: 46, fFr: 20 }, SNAP], [.25, { y: -3, aF0: 154 }], [.48, { x: null, y: null, tor: null, hip: null, yaw: null, aF0: null, aF1: null, aF2: null, aN0: null, aN1: null, head: null, sx: 1, sy: 1, fNx: null, fFx: null, fNr: null, fFr: null }]]);

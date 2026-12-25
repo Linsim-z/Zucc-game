@@ -63,7 +63,7 @@ function track(k: Kit, dt: number) {
   const s = a.state === 'dash' ? 'Scatto' : a.state === 'djump' ? 'Doppio salto' : a.state === 'air' && a.vy < 0 ? 'Salto' : a.state === 'run' ? 'Corsa' : ''; if (s && s !== m.last) m.acts.push([k.A.t, s]); m.last = s; while (m.acts.length > 8) m.acts.shift();
 }
 
-// ================================================================== colpo semplice: due tratti e una sottolineatura
+// ================================================================== attacco base: due tratti e una sottolineatura
 const NIB: [number, number] = [566, 288];
 const strokeDn = anim([[.055, { yaw: -32, x: -8, tor: -10, head: 4, aF0: 146, aF1: 172, aF2: 184 }, OUT], [.105, { yaw: 12, x: 20, y: 5, tor: 15, hip: 7, head: -4, aF0: 66, aF1: 58, aF2: 50, sx: 1.04, fFx: 54, fNr: 22 }, SNAP], [.17, { aF0: 50, aF1: 40, aF2: 34 }], [.31, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sx: 1, fFx: null, fNr: null }]]);
 const strokeUp = anim([[.05, { yaw: 24, x: 4, y: 9, tor: 18, aF0: 26, aF1: 20, aF2: 16 }, OUT], [.105, { yaw: -22, x: 24, y: -3, tor: -4, hip: 4, head: -6, aF0: 122, aF1: 142, aF2: 156, sy: 1.03, fFx: 48, fNr: 26 }, SNAP], [.18, { aF0: 134, aF1: 156, aF2: 170 }], [.32, { yaw: null, x: null, y: null, tor: null, hip: null, head: null, aF0: null, aF1: null, aF2: null, sy: 1, fFx: null, fNr: null }]]);

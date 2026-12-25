@@ -14,6 +14,7 @@ const FACE: [State, string][] = [['flat', 'ko'], ['grab', 'hit'], ['hang', 'hit'
 export class Dummy extends Foe {
   private rock = new Container(); private topC = new Container(); private low: Sprite; private top: Sprite; private headC = new Container(); private head: Sprite; private face: Sprite; private cut: Sprite; private cutTop: Sprite; private flag: Sprite;
   private shown = 'calm'; private atk: number; private wind = 0; private low0 = 0; private hop = 0; private sep = new Spring(0, 130, 11);
+  /** fin dove si lascia spingere: oltre, è come se fosse legato al suo posto */ tie = Infinity;
   constructor(A: Arena, home: number, readonly kind: 'still' | 'fight', label = 1, max = 100) {
     super(A, home, max); this.atk = 1.6 + (this.n % 3) * .9;
     this.low = piece('foe', 'low'); const plate = piece('foe', 'plate-' + label); plate.position.set(0, -15.5); this.top = piece('foe', 'top'); this.head = piece('foe', 'head'); this.face = piece('foe', 'face-calm', .92); this.face.position.set(4, -28); this.headC.position.set(0, -134); this.headC.addChild(this.head, this.face);
@@ -30,10 +31,10 @@ export class Dummy extends Foe {
 
   step(dt: number) {
     this.clocks(dt); if (this.ko > 0) { this.ko -= dt; if (this.ko <= 0) { this.revive(); this.tilt.kick(-this.lean * 260); this.squash.kick(3); this.A.sfx('squeak', .8, 1.3); } }
-    if (this.gone) return; this.fly(dt); let to = this.sway(dt); if (this.ko > 0) to = this.lean * 74 * (this.ko > .25 ? 1 : 0); this.fight(dt); if (this.wind > 0) to += -this.aim * 30 * smooth((.62 - this.wind) / .3); this.tilt.step(to, dt);
+    if (this.gone) return; { const d = this.x - this.home; if (Math.abs(d) > this.tie && d * this.vx > 0) this.vx *= Math.exp(-26 * dt); } this.fly(dt); let to = this.sway(dt); if (this.ko > 0) to = this.lean * 74 * (this.ko > .25 ? 1 : 0); this.fight(dt); if (this.wind > 0) to += -this.aim * 30 * smooth((.62 - this.wind) / .3); this.tilt.step(to, dt);
   }
   /** torna piano al suo posto, dondolando a saltelli */
-  protected override free(dt: number) { if (this.grounded && !this.busy && this.hurtT <= 0 && this.wind <= 0 && !this.has('lure')) { const d = this.home - this.x; if (Math.abs(d) > 26) { this.hop += dt; if (this.hop > .62) { this.hop = 0; this.vy = -250; this.grounded = false; this.vx = clamp(d * 1.6, -210, 210); this.tilt.kick(Math.sign(d) * 70); } } } }
+  protected override free(dt: number) { if (this.grounded && !this.busy && this.hurtT <= 0 && this.wind <= 0 && !this.has('lure')) { const d = this.home - this.x; if (Math.abs(d) > 26) { this.hop += dt; if (this.hop > (this.tie < 1e3 ? .3 : .62)) { this.hop = 0; this.vy = -250; this.grounded = false; this.vx = clamp(d * 1.6, -210, 210); this.tilt.kick(Math.sign(d) * 70); } } } }
   /** il suo unico attacco: si tira indietro, scatta e lancia una pallina di carta */
   private fight(dt: number) {
     if (this.kind !== 'fight' || !this.A.foesFight || this.busy || !this.grounded) { if (this.busy) this.wind = 0; this.atk = Math.max(this.atk, .8); return; }
