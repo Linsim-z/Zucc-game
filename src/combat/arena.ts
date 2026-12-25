@@ -110,14 +110,18 @@ export class Arena {
 
   // ================================================================= colpi
   hit(f: Foe, b: Blow): number {
-    if (!f.alive) return 0; const K = KIND[b.kind ?? 'punch'], dir = b.dir ?? (Math.sign(f.x - (b.x ?? this.me.x)) || this.me.facing), pow = b.raw ? 1 : this.kit.power(f, b), fr = f.frail(b), n = Math.max(1, Math.round(b.dmg * pow * fr)), crit = !!b.crit || this.kit.wasCrit, heavy = clamp(n / 42, .1, 1.2);
+    if (!f.alive) return 0; const K = KIND[b.kind ?? 'punch'], dir = b.dir ?? (Math.sign(f.x - (b.x ?? this.me.x)) || this.me.facing);
+    if (f.prop) { const m = this.me, at = b.at ?? { x: clamp(m.x + m.facing * 92, f.x - f.w, f.x + f.w), y: clamp(m.y - 112, f.y - f.h + 10, f.y - 10) }; f.struck(b.dmg, dir, { ...b, at }); this.impact(at.x, at.y, b.kind ?? 'punch', .16, dir); this.freeze(.02); this.sfx(K.sfx, .5, 1.1, at.x); return b.dmg; }
+    const pow = b.raw ? 1 : this.kit.power(f, b), fr = f.frail(b), n = Math.max(1, Math.round(b.dmg * pow * fr)), crit = !!b.crit || this.kit.wasCrit, heavy = clamp(n / 42, .1, 1.2);
     this.kit.wasCrit = false; f.struck(n, dir, b); this.dealt += Math.min(n, 999); this.log.push({ t: this.t, n, f: f.n, i: b.basic ? 4 : this.kit.cast?.i ?? -1 });
     const at = b.at ?? { x: f.cx - dir * 22, y: f.cy + this.rnd(-14, 14) }; if (!b.hush) this.number(n, f.x, f.y - f.h * f.scale - 24, crit, K.b, '', [-.5, .55, 0, -1, 1][f.shownN++ % 5]);
     if (!b.quiet) { this.impact(at.x, at.y, b.kind ?? 'punch', heavy * (crit ? 1.35 : 1), dir); this.freeze(b.stop ?? clamp(.012 + n * .0032, .02, .16)); this.sfx(K.sfx, .55 + heavy * .5, 1.12 - heavy * .24, f.x); if (n >= 18) this.shake(clamp(n / 90, .16, .55)); }
     if (!b.raw) this.kit.landed(f, n, b); return n;
   }
+  /** se c'è qualcuno da colpire, gli oggetti della stanza non contano; se no, risponde soltanto il più vicino al colpo */
+  first(list: Foe[]) { if (!list.some(f => f.prop)) return list; const v = list.filter(f => !f.prop); if (v.length) return v; const x = this.me.x + this.me.facing * 80, d = (f: Foe) => Math.max(0, Math.abs(f.x - x) - f.w); return [list.reduce((a, b) => d(b) < d(a) ? b : a)]; }
   /** colpisce tutti quelli dell'elenco; restituisce quanti */
-  strike(list: Foe[], b: Blow | ((f: Foe) => Blow)) { let n = 0; for (const f of list) if (this.hit(f, typeof b === 'function' ? b(f) : b) > 0) n++; return n; }
+  strike(list: Foe[], b: Blow | ((f: Foe) => Blow)) { let n = 0; for (const f of this.first(list)) if (this.hit(f, typeof b === 'function' ? b(f) : b) > 0) n++; return n; }
 
   /** scena dell'impatto: stella spigolosa, schegge nel verso del colpo, anello */
   impact(x: number, y: number, kind: Kind, pow = .5, dir = 0) {

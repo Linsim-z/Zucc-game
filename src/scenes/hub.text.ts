@@ -19,6 +19,7 @@ export const T = {
       ['Sono qui dal Windows 95. Ho visto cose che voi desktop non potete immaginare.'],
       ['Al primo piano c’è l’open space. Se qualcuno ti fissa con la tazza in mano, non è cattiveria: è martedì.'],
       ['La riunione del primo piano è cominciata lunedì. Non mi risulta sia finita. Non mi risulta quale lunedì.'],
+      ['Se ti prudono le mani c’è lo sfogatoio, accanto alla bacheca. I colleghi no, grazie.'],
       ['Se finisci la Pazienza, siediti un attimo. Qui il tempo non passa: nessuno se ne accorge.'],
     ],
     /** un saluto diverso per ogni personaggio */
@@ -50,7 +51,17 @@ export const T = {
   server: { nome: 'Altare dei server', righe: [["Uptime 99,98%. Per lo 0,02 si accende un cero."], ['Una spia lampeggia. Meglio non chiederle perché.'], ['Hai provato a spegnerlo e riaccenderlo? Lui ha provato con te.']] },
   portone: { nome: 'Portone', righe: [['Chiuso. Fuori piove sulla pianura. Per uscire devono essere le 18:00.'], ['Lo zerbino dice «salve con nome». Meglio obbedire.']] },
 
+  /** che cosa si sente quando si colpisce qualcosa: una battuta per volta, in ordine, poi si ricomincia */
+  colpi: {
+    portone: ['Chiuso.', 'Chiuso anche così.', 'Fuori piove lo stesso.'], timbratrice: ['BIP.', 'BIP. Timbratura energica.', 'BIP. Questa era la pausa.', 'BIP. Straordinario non autorizzato.'],
+    bacheca: ['Un avviso in meno.', 'Non l’aveva letto nessuno.', 'Le puntine reggono.'], portineria: ['Ehi.', 'Prendo nota.', 'Il bancone è in comodato.', 'C’è lo sfogatoio, per quello.'],
+    registro: ['Risulti agli atti.', 'Una pagina in meno. Meglio.', 'Presenza contestata.'], caffe: ['Glu glu.', 'Un altro colpetto.'], offerto: 'Offre la casa.', ignoto: ['Non fa una piega.', 'Non si volta.', 'Pensa ancora al lunedì.'],
+    armadietti: ['Occupato.', 'Un attimo.', 'Occupato anche qui.'], formazione: ['Avanti.', 'È aperto: basta spingere.'], schedari: ['Era in ordine alfabetico.', 'Archiviato.', 'Definitivo. Quasi.'],
+    server: ['Uptime 99,97%.', 'Uptime 99,96%.', 'Uptime 99,95%. Basta così, grazie.', 'Riavvio. Uptime 99,98%.'], ascensore: ['Già chiamato.', 'Insistere non lo fa scendere prima.', 'Premere due volte non serve.'],
+    lunedi: ['Lunedì finito.', 'Di nuovo lunedì.'], assopito: '…eh? Presente.',
+  },
+
   prompt: { portone: 'Prova a uscire', timbratrice: 'Timbra', bacheca: 'Leggi', portineria: 'Parla', caffe: 'Prendi un caffè', armadietti: 'Cambia personaggio', server: 'Accendi un cero', formazione: 'Prova le abilità', registro: 'Sfoglia il registro', ascensore: "Chiama l'ascensore" },
 
-  postit: { titolo: 'Da fare oggi', fatto: 'Tutto fatto. Strano.', voci: { cammina: 'camminare', salta: 'saltare', doppio: 'risaltare, in aria', scatta: 'scattare', scendi: 'scendere dai ripiani', parla: 'parlare in portineria', formazione: 'provare le abilità', registro: 'sfogliare il registro', ascensore: "prendere l'ascensore" } },
+  postit: { titolo: 'Da fare oggi', fatto: 'Tutto fatto. Strano.', voci: { cammina: 'camminare', salta: 'saltare', doppio: 'risaltare, in aria', scatta: 'scattare', attacca: 'attaccare', scendi: 'scendere dai ripiani', parla: 'parlare in portineria', formazione: 'provare le abilità', registro: 'sfogliare il registro', ascensore: "prendere l'ascensore" } },
 };

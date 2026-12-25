@@ -10,7 +10,7 @@ import GEN from './hub.generated.json';
 import LAY from './hub.layout.json';
 import { atrium } from './hub.set';
 
-/** Il monitor di sorveglianza del menu: il personaggio scelto prova i movimenti nell'atrio, poi le abilità in sala formazione (reel.ts). */
+/** Il monitor di sorveglianza del menu: il personaggio scelto prova i movimenti nell'atrio, poi l'attacco base e le abilità in sala formazione (reel.ts). */
 type Reel = import('./reel').Reel; let MOD: Promise<typeof import('./reel')> | null = null;
 /** le abilità pesano più di tutto il menu: si caricano per conto loro, mentre si guarda il titolo */
 export const reels = () => (MOD ??= import('./reel'));
@@ -19,11 +19,12 @@ const script = (h: Hero): Beat[] => [
   [0, { x: 1 }, 'Corsa'], [1.25, { x: 1, jump: true, jumpP: true }, 'Salto'], [1.7, { x: 1 }], [2.15, { x: 1 }, 'Corsa'], [2.7, { x: 1, jump: true, jumpP: true }, 'Salto'], [3.04, { x: 1, jump: true, jumpP: true }, `Doppio salto: ${h.djump}`], [3.5, { x: 1 }],
   [4.25, { x: 1, dashP: true }, `Scatto: ${h.dash}`], [4.75, { x: 1 }, 'Corsa'], [5.3, { x: -1 }, 'Frenata'], [5.6, { x: -1 }, 'Corsa'], [6.15, { x: -1, jump: true, jumpP: true }, 'Salto'], [6.5, { x: -1, dashP: true }, `Scatto in aria: ${h.dash}`], [7, { x: -1 }], [7.3, {}, 'Fermo'], [7.75, { down: true }, 'Giù'], [8.4, {}, 'Fermo'], [8.8, { flair: true }, 'Quando nessuno guarda'], [11.7, {}],
 ];
-const END = 11.9, HALF = 5, X0 = 830, FLOOR = LAY.ground, SW = 504, SH = 252, Z = .5;
+/** che cosa si vede dopo: prima l'attacco base (4), poi le tre abilità e la super */ const NEXT: Record<number, number> = { 4: 0, 0: 1, 1: 2, 2: 3 };
+const END = 11.9, HALF = 4.7, X0 = 830, FLOOR = LAY.ground, SW = 504, SH = 252, Z = .5;
 const lvl = { solids: [{ x0: -1e5, x1: 1e5, y0: FLOOR, y1: FLOOR + 400 }], left: -1e5, right: 1e5 };
 
 export class Demo {
-  /** che cosa si vede: -1 = i movimenti, 0..3 = le abilità e la super */ seg = -1; private reel: Reel | null = null; private box = new Container(); private want = -1; private rest = 0; private asked = false; private stay = 0; private second = false; onSeg: (i: number) => void = () => {};
+  /** che cosa si vede: -1 = i movimenti, 4 = l'attacco base, 0..3 = le abilità e la super */ seg = -1; private reel: Reel | null = null; private box = new Container(); private want = -1; private rest = 0; private asked = false; private stay = 0; private second = false; onSeg: (i: number) => void = () => {};
   readonly c = new Container(); private screen = new Container(); private world = new Container(); private hall: Diorama | null = null; private spot = new Container(); private noise: TilingSprite; private fx = new Fx();
   private actor: Actor | null = null; private hero: Hero | null = null; private beats: Beat[] = []; private i = 0; private t = 0; private acc = 0; private cmd: Cmd = { ...NO_CMD }; private camX = 0; private camY = 0; private snow = 1; private clock = 0;
   private label = txt('', { size: 25, bold: true, color: COL.white, anchor: [0, 1], shadow: .9 }); private cam = txt('CAM 03  ATRIO', { size: 21, color: COL.white, shadow: .9 }); private rec = new Graphics().circle(0, 0, 6).fill(COL.red); private cache = new Map<string, Actor>();
@@ -39,8 +40,8 @@ export class Demo {
   async show(h: Hero) {
     this.hero = h; this.snow = 1; this.reel?.destroy(); this.reel = null; this.asked = false; this.rest = this.stay = 0; this.want = -1; this.set(-1); const tex = await characterTexture(h.id); if (this.dead || this.hero !== h) return; let a = this.cache.get(h.id); if (!a) { a = new Actor(h.id, tex, this.fx); a.autoFlair = false; this.cache.set(h.id, a); } this.actor = a; this.beats = script(h); this.restart();
   }
-  /** abilità da far vedere: se l'ha chiesta chi gioca si sente anche, e si ripete due volte */
-  play(i: number, asked = true) { this.stay = asked ? 1 : 0; this.set(i); this.snow = 1; if (this.reel) { this.want = -1; this.reel.play(i, asked ? .4 : 0); this.label.text = this.reel.skill.name; } else { this.want = i; this.rest = 9; this.label.text = ''; } }
+  /** mossa da far vedere (i numeri sono quelli di `seg`): se l'ha chiesta chi gioca si sente anche, e si ripete due volte */
+  play(i: number, asked = true) { this.stay = asked ? 1 : 0; this.set(i); this.snow = 1; if (this.reel) { this.want = -1; this.reel.play(i, asked ? .4 : 0); this.label.text = (i === 4 ? 'Attacco base: ' : '') + this.reel.skill.name; } else { this.want = i; this.rest = 9; this.label.text = ''; } }
   private set(i: number) { this.seg = i; this.world.visible = i < 0; this.box.visible = i >= 0; this.cam.text = i < 0 ? 'CAM 03  ATRIO' : 'CAM 07  FORMAZIONE'; this.onSeg(i); }
   private async fetch(h: Hero) { this.asked = true; try { const r = await (await reels()).makeReel(h.id); if (this.dead || this.hero !== h || this.reel) return r.destroy(); this.reel = r; this.box.addChild(r.c); if (this.want >= 0) this.play(this.want); } catch (e) { console.warn('Le abilità non si sono caricate', e); if (this.want >= 0) { this.want = -1; this.set(-1); this.restart(); } } }
   /** a che punto è l'abilità che si sta vedendo */ get q() { return this.seg >= 0 && this.reel ? this.reel.q : 0; }
@@ -49,8 +50,8 @@ export class Demo {
   update(dt: number) {
     this.clock += dt; this.rec.visible = this.clock % 1.2 < .75; this.snow = Math.max(0, this.snow - dt * (this.snow > .5 ? 3 : 1.6)); const n = this.loaded ? this.snow : .55; this.noise.alpha = clamp(n * 1.3, 0, 1) + .035; this.noise.tilePosition.set(Math.random() * 256, Math.random() * 256);
     this.rest += dt; if (!this.asked && this.hero && this.rest > .35) this.fetch(this.hero);
-    if (this.seg >= 0) { const r = this.reel; if (!r) { this.snow = 1; return; } r.update(dt, SW, SH); if (r.done) { if (this.stay > 0) { this.stay--; this.snow = .7; r.play(this.seg, .4); } else if (this.seg < 3) this.play(this.seg + 1, false); else { this.set(-1); this.restart(true); } } return; }
-    const a = this.actor; if (!a) return; this.t += dt; if (!this.second && this.t > HALF && this.reel) return this.play(0, false);
+    if (this.seg >= 0) { const r = this.reel; if (!r) { this.snow = 1; return; } r.update(dt, SW, SH); if (r.done) { if (this.stay > 0) { this.stay--; this.snow = .7; r.play(this.seg, .4); } else if (this.seg in NEXT) this.play(NEXT[this.seg], false); else { this.set(-1); this.restart(true); } } return; }
+    const a = this.actor; if (!a) return; this.t += dt; if (!this.second && this.t > HALF && this.reel) return this.play(4, false);
     while (this.i < this.beats.length && this.t >= this.beats[this.i][0]) { const [, c, l] = this.beats[this.i++]; this.cmd = { ...NO_CMD, ...c }; if (c.flair) a.playFlair(); if (l !== undefined) this.label.text = l; }
     this.acc += dt; let first = true; while (this.acc >= 1 / 120) { this.acc -= 1 / 120; a.step(1 / 120, first ? this.cmd : { ...this.cmd, jumpP: false, dashP: false }, lvl); if (first) { this.cmd.jumpP = this.cmd.dashP = false; } first = false; }
     a.animate(dt, 1); this.fx.update(dt); if (this.t > END) this.restart();

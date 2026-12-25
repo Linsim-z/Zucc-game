@@ -70,6 +70,8 @@ export class Kit {
   constructor(readonly a: Actor, readonly A: Arena, readonly def: KitDef) { this.accent = def.accent; A.world.addChildAt(this.aura, 3); A.world.addChildAt(this.front, A.world.children.length - 2); def.init?.(this); def.skills.forEach((s, i) => { this.full[i] = s.cd; }); }
 
   ready(i: number) { return this.cds[i] <= 0; }
+  /** mosse dell'attacco base già concatenate: 0 = si ricomincia dalla prima */
+  get combo() { return this.cast?.i === 4 || this.chainT > 0 ? this.chain : 0; }
   /** 1 = pronta */
   charge(i: number) { return 1 - clamp(this.cds[i] / this.full[i]); }
   cut(i: number, s: number) { this.cds[i] = Math.max(0, this.cds[i] - s); }

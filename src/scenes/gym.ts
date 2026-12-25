@@ -11,6 +11,7 @@ import type { Btn } from '../engine/input';
 import { clamp, damp, ease } from '../engine/math';
 import { HORIZON, Props } from '../fx/diorama';
 import { Dials } from '../ui/dials';
+import { Nudge } from '../ui/nudge';
 import { Pause, PauseHint, Voice } from '../ui/pause';
 import { Shelf } from '../ui/shelf';
 import { COL, tip, txt } from '../ui/ui';
@@ -27,14 +28,14 @@ export async function makeGym(o: GymOpts): Promise<Scene> {
 let visited = false;
 
 class Gym implements Scene {
-  readonly name = 'gym'; readonly kit = true; readonly root = new Container(); private cam = new Container(); private hud = new Container(); readonly A: Arena; readonly me: Actor; readonly k: Kit; private room: Room; private lvl: Level; private dials: Dials; private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => this.pause.toggle(true)); private door = new Container(); private pop = 0; private note = txt('', { size: 28, color: COL.pale, shadow: .9, anchor: [1, 1] });
+  readonly name = 'gym'; readonly kit = true; readonly root = new Container(); private cam = new Container(); private hud = new Container(); readonly A: Arena; readonly me: Actor; readonly k: Kit; private room: Room; private lvl: Level; private dials: Dials; private nudge: Nudge; private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => this.pause.toggle(true)); private door = new Container(); private pop = 0; private note = txt('', { size: 28, color: COL.pale, shadow: .9, anchor: [1, 1] });
   private acc = 0; private jumpP = false; private dashP = false; private W = 1920; private x = 0; private y = 0; private z = 1; private t = 0; private live = false;
 
   constructor(private o: GymOpts, tex: Texture, props: Props) {
     const A = this.A = new Arena(G, [EDGE[0], EDGE[1]]); this.me = new Actor(o.id, tex, A.fx); this.k = new Kit(this.me, A, KITS[o.id]);
     const top = (s: { x0: number; x1: number; y0: number }): Solid => ({ ...s, y1: s.y0 + 24, oneWay: true }); this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: WIDTH + 500, y0: G, y1: G + 300 }, ...LAY.solids.map(top)] };
     A.join(this.me, this.k, this.lvl); LAY.foes.forEach((x, i) => A.addFoe(new Dummy(A, x, i === 1 ? 'fight' : 'still', i + 1))); this.me.setPos(900, G); this.me.onEvent = (e, p) => { const w = this.me.mv.par.weight; if (e === 'step') game.audio.play('step', .55 + w * .6, 0, 1 - w * .3); else if (e === 'land') { this.room.d.gust(this.me.x, 26 * p); game.audio.play('land', .35 + p * .6, 0, 1.15 - w * .45); } else game.audio.play(e as 'jump', .8, 0); };
-    this.room = new Room(this.cam, props, this.k, !visited); this.room.d.plane(1).addChild(A.world); this.door.position.set(LAY.door.x, G - 500); this.door.eventMode = 'static'; this.door.cursor = 'pointer'; this.door.on('pointertap', () => this.leave()); this.cam.addChild(this.door); this.root.addChild(this.cam, A.over, this.hud); this.dials = new Dials(this.k);
+    this.room = new Room(this.cam, props, this.k, !visited); this.room.d.plane(1).addChild(A.world); this.door.position.set(LAY.door.x, G - 500); this.door.eventMode = 'static'; this.door.cursor = 'pointer'; this.door.on('pointertap', () => this.leave()); this.cam.addChild(this.door); this.root.addChild(this.cam, A.over, this.hud); this.dials = new Dials(this.k); this.nudge = new Nudge(this.k);
     const quit = (f: (id: string) => void) => () => { this.pause.toggle(false); this.live = false; f(o.id); }, voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Registro delle Presenze', act: () => { this.pause.toggle(false); this.shelf.open(); } }, { label: () => 'Cambia personaggio', act: quit(o.onSwitch) }, { label: () => "Torna nell'atrio", act: quit(o.onHub) }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
     this.note.eventMode = 'static'; this.note.cursor = 'pointer'; this.note.on('pointertap', () => this.hurry()); this.hud.addChild(this.menu.c, this.dials.c, this.note, this.pause.c); this.device(); game.audio.setRoom('hub'); this.x = this.target();
   }
@@ -47,7 +48,7 @@ class Gym implements Scene {
   /** ricariche veloci, per provare e riprovare la stessa mossa */
   private hurry() { const k = this.k; k.quick = !k.quick; if (k.quick) for (let i = 0; i < 4; i++) k.cds[i] = Math.min(k.cds[i], .3); this.A.sfx('tick'); this.hint(); }
   private hint() { this.note.text = `${game.input.device === 'touch' ? 'Tocca qui' : game.input.device === 'pad' ? 'SELECT' : 'T'}: ricariche ${this.k.quick ? 'veloci' : 'normali'}`; }
-  device() { this.shelf.device(); this.dials.device(); this.room.slides!.device(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.door.removeChildren().forEach(c => c.destroy({ children: true })); this.door.addChild(tip("Torna nell'atrio", game.input.device)); this.hint(); this.place(); }
+  device() { this.shelf.device(); this.dials.device(); this.nudge.device(); this.room.slides!.device(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.door.removeChildren().forEach(c => c.destroy({ children: true })); this.door.addChild(tip("Torna nell'atrio", game.input.device)); this.hint(); this.place(); }
   private place() { const t = game.input.device === 'touch'; this.note.anchor.set(1, t ? 0 : 1); this.note.position.set(this.W - (t ? 200 * game.ui : 40), t ? 40 : VH - 30); this.note.scale.set(game.ui); }
   layout(W: number) { this.W = W; this.shelf.layout(W); this.dials.layout(W); this.room.layout(W); this.pause.layout(W); this.menu.layout(W); this.place(); this.x = this.target(); }
   private target() { const m = this.me, w = this.W; return clamp(m.x + m.facing * 150 + m.vx * .12 - w / 2, 0, WIDTH - w); }
@@ -61,9 +62,9 @@ class Gym implements Scene {
     // telecamera: segue chi si comanda, ma una super può chiederle di guardare altrove
     const c = A.cam; this.z = damp(this.z, c ? c.z : 1, 6, dt); const z = this.z, w = this.W / z, far = Math.max(0, WIDTH - w), tx = c && c.x !== null ? c.x - w / 2 : this.target() + (this.W - w) / 2; this.x = damp(this.x, clamp(tx, 0, far), c ? 7 : 5, dt); this.y = damp(this.y, c && c.y !== null ? c.y : clamp((430 - m.y) * .7, 0, 210), 5, dt);
     const px = Math.round(this.x * 4) / 4, top = this.y + VH * (1 - z); A.view = { x: px, y: -top / z, w, h: VH / z };
-    this.room.update(dt, px + w / 2, (top - HORIZON * (1 - z)) / z, this.W, z, k, A.dealt, m); this.dials.update(dt);
+    this.room.update(dt, px + w / 2, (top - HORIZON * (1 - z)) / z, this.W, z, k, A.dealt, m); this.dials.update(dt); this.nudge.update(dt, this.live && !k.cast);
     const on = this.near; this.pop = clamp(this.pop + dt / .17 * (on ? 1 : -1.4)); this.door.visible = this.pop > 0; this.door.scale.set((on ? ease.outBack(this.pop, 1.6) : this.pop) * game.ui); this.door.alpha = clamp(this.pop * 2); this.door.position.set((LAY.door.x - px) * z, (G - 500) * z + top + Math.sin(this.t * 3) * 3);
   }
   /** per prove e misure */
-  get info() { return { x: Math.round(this.me.x), y: Math.round(this.me.y), state: this.me.state, cast: this.k.cast?.i ?? -1, cds: this.k.cds.map(v => Math.round(v * 100) / 100), hp: this.k.hp, dealt: this.A.dealt, slide: this.room.slides!.index, near: this.near, foes: this.A.foes.map(f => ({ x: Math.round(f.x), y: Math.round(f.y), hp: f.hp, st: [...f.st.keys()], ko: f.ko > 0, gone: f.gone })), shots: this.A.shots.length }; }
+  get info() { return { x: Math.round(this.me.x), y: Math.round(this.me.y), state: this.me.state, cast: this.k.cast?.i ?? -1, cds: this.k.cds.map(v => Math.round(v * 100) / 100), hp: this.k.hp, dealt: this.A.dealt, slide: this.room.slides!.index, near: this.near, nudge: this.nudge.c.visible, foes: this.A.foes.map(f => ({ x: Math.round(f.x), y: Math.round(f.y), hp: f.hp, st: [...f.st.keys()], ko: f.ko > 0, gone: f.gone })), shots: this.A.shots.length }; }
 }

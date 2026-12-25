@@ -18,7 +18,7 @@ export interface Scene {
   /** vero quando si comanda il personaggio: solo allora compaiono i pulsanti a schermo */
   readonly pad?: boolean;
   /** vero dove si usano le abilità: compaiono anche i loro pulsanti */
-  readonly kit?: boolean;
+  readonly kit?: boolean | 'solo';
   snapshot?(): Record<string, unknown>;
 }
 
@@ -39,6 +39,7 @@ class Game {
     const [door, dial] = await Promise.all([loadTexture('./assets/select/door.webp'), loadTexture('./assets/select/dial.webp')]); this.doors = new Doors(door, dial); this.doors.onSlam = () => { this.audio.play('doorsEnd'); this.shake(.35); };
     this.grain = new TilingSprite({ texture: grainTex(), width: 100, height: VH }); this.grain.alpha = .055; this.grain.tileScale.set(1.6); this.vig = new Sprite(vignetteTex()); this.view.addChild(this.stage, this.vig, this.doors.c, this.grain);
     this.input.attach(host); this.input.onGesture = () => this.audio.unlock(); this.input.onDevice = () => this.scene?.device?.();
+    this.input.over = (x, y) => { try { const e = this.app.renderer.events, p = { x: 0, y: 0 }; e.mapPositionToPoint(p as any, x, y); e.rootBoundary.rootTarget = this.app.stage; return !!e.rootBoundary.hitTest(p.x, p.y); } catch { return false; } };
     document.addEventListener('visibilitychange', () => this.audio.hush(document.hidden)); addEventListener('resize', () => this.resize()); this.resize();
     if (!this.manual) requestAnimationFrame(t => { this.last = t; this.loop(t); });
   }
@@ -58,7 +59,7 @@ class Game {
     // se il dispositivo arranca si abbassa la risoluzione, non la fluidità
     if (!this.locked && raw < .25) { this.frames++; this.spent += raw; if (this.frames >= 80) { const f = this.spent / this.frames; this.slow = f > 1 / 44 ? this.slow + 1 : 0; this.frames = this.spent = 0; if (this.slow >= 2 && this.quality > .5) { this.quality *= .82; this.slow = 0; this.resize(); } } }
   };
-  private padOn = false; private touchPad() { const on = this.input.device === 'touch' && !!this.scene?.pad && !this.busy; if (on === this.padOn) return; this.padOn = on; const el = document.getElementById('pad'); el?.classList.toggle('on', on); el?.classList.toggle('kit', !!this.scene?.kit); if (!on) this.input.release(); }
+  private padOn = false; private touchPad() { const on = this.input.device === 'touch' && !!this.scene?.pad && !this.busy; if (on === this.padOn) return; this.padOn = on; const el = document.getElementById('pad'); el?.classList.toggle('on', on); el?.classList.toggle('kit', !!this.scene?.kit); el?.classList.toggle('solo', this.scene?.kit === 'solo'); if (!on) this.input.release(); }
   tick(dt: number) {
     this.T += dt; this.input.poll(dt); if (this.input.hit('mute')) this.toggleMute(); if (this.input.hit('full')) this.fullscreen();
     for (const w of this.waits) w.t -= dt; const due = this.waits.filter(w => w.t <= 0); this.waits = this.waits.filter(w => w.t > 0); due.forEach(w => w.ok());

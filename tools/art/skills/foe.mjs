@@ -51,7 +51,7 @@ const ball = (k, x, y) => { const p = [[x - 15, y - 6], [x - 9, y - 15], [x + 4,
 export default {
   low: [150, 96, 75, 88, low, 2], top: [130, 160, 65, 150, top, 2], head: [90, 84, 45, 72, head, 2],
   ...Object.fromEntries(Object.entries(FACES).map(([n, f]) => ['face-' + n, [70, 70, 35, 35, (k, x, y) => { note(k, x, y, n === 'angry' ? '#d8a878' : n === 'sleep' ? '#a9b3b0' : undefined); f(k, x, y); }, 2]])),
-  'plate-1': [70, 24, 35, 12, plate('SCADENZA'), 2], 'plate-2': [70, 24, 35, 12, plate('PROROGA'), 2], 'plate-3': [70, 24, 35, 12, plate('BOZZA'), 2], 'plate-4': [70, 24, 35, 12, plate('URGENZA'), 2],
+  'plate-1': [70, 24, 35, 12, plate('SCADENZA'), 2], 'plate-2': [70, 24, 35, 12, plate('PROROGA'), 2], 'plate-3': [70, 24, 35, 12, plate('BOZZA'), 2], 'plate-4': [70, 24, 35, 12, plate('URGENZA'), 2], 'plate-5': [70, 24, 35, 12, plate('LUNEDÌ'), 2],
   ball: [44, 44, 22, 22, ball, 2],
   // sezione del taglio: imbottitura di trucioli e monetine
   cut: [120, 40, 60, 20, (k, x, y) => { const e = circle(x, y, 50, 30, .22); k.poly(e, '#b08a5a'); k.brush(e, '#e0bd8a', { n: 40, len: [4, 12], w: [1, 3], ang: 0, jit: 1.5, alpha: .8 }); for (const [a, b] of [[-24, 1], [-4, -3], [12, 3], [28, -1]]) { k.poly(circle(x + a, y + b, 5, 12, .6), '#d9a85c'); k.rim(circle(x + a, y + b, 5, 12, .6), { dir: L, w: 1.5 }); } }, 2],

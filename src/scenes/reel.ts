@@ -13,7 +13,7 @@ import LAY from './gym.layout.json';
 import { Room, loadRoom } from './gym.room';
 
 /**
- * PROVINO: un personaggio recita le sue abilità da solo, su due bersagli. Lo usa il monitor del menu di selezione.
+ * PROVINO: un personaggio recita l'attacco base e le sue abilità da solo, su due bersagli. Lo usa il monitor del menu di selezione.
  * È lo stesso motore della sala formazione, muto e senza tasti: qui sotto c'è il copione di ogni mossa.
  */
 interface Take {
@@ -36,6 +36,8 @@ const TAKES: Record<string, [Take, Take, Take, Take]> = {
   benmir: [{ d: 150, T: 3, auto: 0 }, { d: 300, T: 3, auto: 1 }, { d: 180, T: 4, auto: 2 }, { d: 260, T: 5.6 }],
   fraiva: [{ d: 320, T: 2.8 }, { d: 430, T: 2.8 }, { d: 160, T: 3.4 }, { d: 260, T: 5.8 }],
 };
+/** l'attacco base è lo stesso copione per tutti: tasto tenuto, due giri di tre mosse. Chi ha un proiettile parte da lontano */
+export const BASIC = 4; const jabs = (far?: number): Take => far ? { d: Math.min(far * .72, 390), T: 3.2 } : { d: 128, T: 2.9 };
 const G = LAY.ground, STEP = 1 / 120, EDGE = [420, 2700] as const, FOES = LAY.foes.slice(0, 2);
 export const kitOf = (id: string) => KITS[id];
 
@@ -50,20 +52,21 @@ export class Reel {
     const A = this.A = new Arena(G, [EDGE[0], EDGE[1]]); A.vol = 0; A.foesFight = false; this.me = new Actor(id, tex, A.fx); this.me.autoFlair = false; this.k = new Kit(this.me, A, KITS[id]); this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: 4000, y0: G, y1: G + 300 }] };
     A.join(this.me, this.k, this.lvl); FOES.forEach((x, i) => A.addFoe(new Dummy(A, x, 'still', i + 1))); this.room = new Room(this.cam, props, null); this.room.d.plane(1).addChild(A.world); this.icon.position.set(0, 140); this.icon.scale.set(1.35); this.room.board.addChild(this.icon); this.c.addChild(this.cam, A.over);
   }
-  get skill() { return this.k.def.skills[this.i]; }
+  get skill() { return this.i === BASIC ? this.k.def.basic : this.k.def.skills[this.i]; }
+  private take(i = this.i) { return i === BASIC ? jabs(this.k.def.basic.far) : TAKES[this.id][i]; }
   /** a che punto è la scena, 0..1 */
-  get q() { return clamp(this.t / TAKES[this.id][this.i].T); }
-  get done() { return this.t >= TAKES[this.id][this.i].T; }
+  get q() { return clamp(this.t / this.take().T); }
+  get done() { return this.t >= this.take().T; }
   /** vol = volume dei suoni: zero quando va da solo, poco quando l'ha chiesto chi gioca */
   play(i: number, vol = 0) {
-    this.A.vol = 0; const { k, A, me } = this, s = TAKES[this.id][i]; this.i = i; this.t = this.n = this.acc = 0; this.shot = false; k.stop(true); A.clear(); k.cds.fill(0); k.hp = s.hp ?? 100; k.def.init?.(k); for (const f of A.foes) f.reset(); me.vx = me.vy = 0; me.setPos(FOES[0] - s.d, G); me.face(1); this.icon.clear(); this.skill.icon(this.icon);
+    this.A.vol = 0; const { k, A, me } = this, s = this.take(i); this.i = i; k.hold = false; this.t = this.n = this.acc = 0; this.shot = false; k.stop(true); A.clear(); k.cds.fill(0); k.hp = s.hp ?? 100; k.def.init?.(k); for (const f of A.foes) f.reset(); me.vx = me.vy = 0; me.setPos(FOES[0] - s.d, G); me.face(1); this.icon.clear(); this.skill.icon(this.icon);
     s.set?.(k, t => { for (let u = 0; u < t; u += 1 / 60) this.sim(1 / 60, NO_CMD); k.stop(true); me.setPos(FOES[0] - s.d, G); }); for (const f of A.foes) f.reset(); if (s.auto !== undefined) k.cds.forEach((_, j) => { k.cds[j] = j === i ? 0 : 99; }); this.z = 1; this.x = this.aim(); this.sim(1 / 60, NO_CMD); A.vol = vol;
   }
   private aim() { const f = this.A.near(this.me.x, 900)[0]?.x ?? FOES[0]; return (this.me.x + clamp(f, this.me.x - 420, this.me.x + 420)) / 2 - game.W / 2; }
   private sim(dt: number, cmd: Cmd) { const { A, k, me } = this, s = A.rate(dt); this.acc += s; while (this.acc >= STEP) { this.acc -= STEP; me.step(STEP, k.step(STEP, cmd), this.lvl); A.step(STEP); } me.animate(s, this.acc / STEP); k.animate(dt); A.animate(dt, s); }
   /** w, h = misure del monitor */
   update(dt: number, w: number, h: number) {
-    const s = TAKES[this.id][this.i], { A, k } = this, P = s.press ?? (s.auto === undefined ? [[S0, this.i] as [number, number]] : []); this.t += dt; while (this.n < P.length && this.t >= P[this.n][0]) { const i = P[this.n++][1]; if (!k.def.skills[i].more?.(k)) k.cds[i] = 0; k.press(i); }
+    const s = this.take(), { A, k } = this, P = s.press ?? (s.auto === undefined && this.i !== BASIC ? [[S0, this.i] as [number, number]] : []); this.t += dt; if (this.i === BASIC) k.hold = this.t > S0 && this.t < s.T - .75; while (this.n < P.length && this.t >= P[this.n][0]) { const i = P[this.n++][1]; if (!k.def.skills[i].more?.(k)) k.cds[i] = 0; k.press(i); }
     if (s.auto !== undefined && this.t > S0 && !k.cast && k.def.plan?.(k) === s.auto) k.press(s.auto); if (s.foe !== undefined && !this.shot && this.t >= s.foe) { this.shot = true; const f = A.foes[0]; f.aim = -1; f.tilt.kick(-300); A.lob(f); }
     const v = s.walk && this.t > s.walk[0] && this.t < s.walk[1] ? s.walk[2] : 0; this.sim(dt, v ? { ...NO_CMD, x: v } : NO_CMD);
     // le super si vedono a schermo intero, le abilità da vicino

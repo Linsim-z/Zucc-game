@@ -7,6 +7,7 @@ import LAY from './hub.layout.json';
  * `p` la profondità (1 = dove si cammina), `sway` quanto si muove quando passa qualcuno.
  */
 const X = LAY.props, G = LAY.ground, W = .8, WY = floorY(W);
+/** lo sfogatoio: insegna in alto, misirizzi sotto (hub.ts) */ export const VENT = 846;
 
 /** dentro la Torre: palchi, ponti, ascensori, schedari */
 export const FAR: Put[] = [
@@ -26,7 +27,7 @@ export const WALL: Put[] = [
   ...Array.from({ length: 9 }, (_, i): Put => ({ n: `pier${i % 2}`, x: -750 + i * 800, y: WY, p: W, z: .7995, k: 1 })),
   ...Array.from({ length: 16 }, (_, i): Put => ({ n: 'tube', x: -200 + i * 386, y: 168, p: .83, k: 1, a: .96 })), { n: 'tubeDrop', x: 1352, y: 168, p: .835, k: 1 },
   { n: 'gargoyle', x: 1652, y: 262, p: .84, k: 1, id: 'gargoyle' }, { n: 'gargoyle', x: 4052, y: 262, p: .84, k: .92 },
-  { n: 'banner0', x: 852, y: 330, p: .84, k: 1, sway: .05 }, { n: 'banner1', x: 3252, y: 300, p: .84, k: .96, sway: .05 }, { n: 'banner0', x: 2452, y: 60, p: .84, k: .9, sway: .04 },
+  { n: 'banner1', x: 3252, y: 300, p: .84, k: .96, sway: .05 }, { n: 'banner0', x: 2452, y: 60, p: .84, k: .9, sway: .04 },
   { n: 'monument', x: 2446, p: .87 }, { n: 'shelves', x: 3940, y: G - 366, p: .95, k: 1 },
   // pale d'aerazione negli occhi del muro: le fa girare hub.life.ts
   ...BAYS.map((_, i): Put => ({ n: 'fan', x: -350 + i * 800, y: WY - 742, p: W, z: .7985, k: 1, id: `fan${i}` })),
@@ -34,14 +35,14 @@ export const WALL: Put[] = [
 /** dietro a chi cammina: attese, piante, cappotti */
 export const BEHIND: Put[] = [
   { n: 'radiator', x: 620, p: .84 }, { n: 'radiator', x: 4180, p: .84 },
-  { n: 'coatstand', x: 842, p: .95, sway: .02 }, { n: 'heap0', x: 1296, p: .96 }, { n: 'pot0', x: 1252, p: .97 }, { n: 'ficus0', x: 1252, y: floorY(.97) - 68, p: .97, sway: .07 },
+  { n: 'heap0', x: 1296, p: .96 }, { n: 'pot0', x: 1252, p: .97 }, { n: 'ficus0', x: 1252, y: floorY(.97) - 68, p: .97, sway: .07 },
   { n: 'cooler', x: 540, p: .95 }, { n: 'boxes0', x: 2632, y: G - 304, p: .99, k: .9 }, { n: 'heap1', x: 3052, p: .95 }, { n: 'boxes1', x: 3700, p: .95 }, { n: 'trolley', x: 4226, p: .95 },
   { n: 'bench', x: 4420, p: .94 }, { n: 'pot1', x: 4588, p: .95 }, { n: 'ficus1', x: 4588, y: floorY(.95) - 66, p: .95, sway: .06 }, { n: 'coatstand', x: 5190, p: .93, f: true, sway: .02 },
 ];
 /** sul piano di gioco: qui le misure contano, i ripiani sono in hub.layout.json */
 export const STAGE: Put[] = [
-  { n: 'entrance', x: X.entrance.x }, { n: 'clockin', x: X.clockin.x }, { n: 'board', x: X.board.x }, { n: 'keyrack', x: X.desk.x }, { n: 'registry', x: X.registry.x }, { n: 'coffee', x: X.coffee.x }, { n: 'lockers', x: X.lockers.x }, { n: 'gymDoor', x: X.gym.x },
-  { n: 'cabinetLow', x: 3350 }, { n: 'cabinetTall', x: 3510 }, { n: 'servers', x: 3940 }, { n: 'railing', x: 3940, y: G - 368 }, { n: 'balcony', x: 3940, y: G - 368 }, { n: 'chandelier', x: 3940, y: 330 }, { n: 'dais', x: X.elevator.x }, { n: 'elevBack', x: X.elevator.x, y: G - 46 }, { n: 'endWall', x: 5290, y: G },
+  { n: 'entrance', x: X.entrance.x }, { n: 'clockin', x: X.clockin.x, id: 'clockin' }, { n: 'board', x: X.board.x, id: 'board' }, { n: 'vent', x: VENT, y: -26, sway: .035 }, { n: 'keyrack', x: X.desk.x }, { n: 'registry', x: X.registry.x, id: 'registry' }, { n: 'coffee', x: X.coffee.x, id: 'coffee' }, { n: 'lockers', x: X.lockers.x, id: 'lockers' }, { n: 'gymDoor', x: X.gym.x },
+  { n: 'cabinetLow', x: 3350, id: 'cabinetLow' }, { n: 'cabinetTall', x: 3510, id: 'cabinetTall' }, { n: 'servers', x: 3940 }, { n: 'railing', x: 3940, y: G - 368 }, { n: 'balcony', x: 3940, y: G - 368 }, { n: 'chandelier', x: 3940, y: 330 }, { n: 'dais', x: X.elevator.x }, { n: 'elevBack', x: X.elevator.x, y: G - 46 }, { n: 'endWall', x: 5290, y: G },
 ];
 /** davanti a chi cammina: roba per terra */
 export const NEAR: Put[] = [

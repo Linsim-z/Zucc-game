@@ -7,7 +7,7 @@ const KEYS: Record<string, Btn[]> = {
   ArrowUp: ['up', 'jump'], KeyW: ['up', 'jump'], ArrowDown: ['down'], KeyS: ['down'],
   Space: ['jump', 'ok'], ShiftLeft: ['dash'], ShiftRight: ['dash'], KeyK: ['dash'], KeyX: ['dash'], KeyJ: ['jump'], KeyZ: ['jump'],
   KeyE: ['use', 'ok'], Enter: ['use', 'ok'], NumpadEnter: ['use', 'ok'], Escape: ['back', 'pause'], KeyP: ['pause'], Backspace: ['back'], KeyM: ['mute'], KeyG: ['full'],
-  // colpo semplice: F per chi ha la sinistra su WASD o su Z X C V, H accanto a J K; e il tasto sinistro del mouse
+  // attacco base: F per chi ha la sinistra su WASD o su Z X C V, H accanto a J K; e il tasto sinistro del mouse
   KeyF: ['hit'], KeyH: ['hit'],
   // abilità: numeri (con WASD), U I O (mano destra), C V B (con le frecce)
   Digit1: ['a1'], KeyU: ['a1'], KeyC: ['a1'], Digit2: ['a2'], KeyI: ['a2'], KeyV: ['a2'], Digit3: ['a3'], KeyO: ['a3'], KeyB: ['a3'], Digit4: ['ult'], KeyR: ['ult'], KeyL: ['ult'], KeyN: ['ult'], KeyT: ['opt'],
@@ -23,6 +23,7 @@ export class Input {
   private keys = new Set<string>(); private queue: Btn[] = []; private touch = new Map<number, Btn>(); private padHeld = new Set<Btn>(); private padX = 0;
   private repeatT = 0; private repeatB: Btn | null = null; private script = new Set<Btn>();
   onDevice: (d: Device) => void = () => {}; onGesture: () => void = () => {};
+  /** in quel punto della finestra c'è qualcosa da premere? Allora il clic è per lui, non è un attacco */ over: (x: number, y: number) => boolean = () => false;
 
   attach(host: HTMLElement) {
     addEventListener('keydown', e => {
@@ -31,7 +32,7 @@ export class Input {
     });
     addEventListener('keyup', e => { this.keys.delete(e.code); });
     const drop = () => { this.keys.clear(); this.touch.clear(); this.mouse = false; this.drawTouch(); }; addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
-    addEventListener('pointerdown', e => { this.taps++; window.focus(); this.onGesture(); if (e.pointerType === 'touch') this.setDevice('touch'); else if (this.device === 'touch') this.setDevice('keys'); if (e.pointerType === 'mouse' && e.button === 0) { this.mouse = true; this.queue.push('hit'); } });
+    addEventListener('pointerdown', e => { this.taps++; window.focus(); this.onGesture(); if (e.pointerType === 'touch') this.setDevice('touch'); else if (this.device === 'touch') this.setDevice('keys'); if (e.pointerType === 'mouse' && e.button === 0 && !this.over(e.clientX, e.clientY)) { this.mouse = true; this.queue.push('hit'); } });
     addEventListener('pointerup', e => { this.onGesture(); if (e.pointerType === 'mouse') this.mouse = false; }); host.addEventListener('contextmenu', e => e.preventDefault());
   }
   private setDevice(d: Device) { if (d !== this.device) { this.device = d; this.onDevice(d); } }
@@ -69,8 +70,8 @@ export class Input {
   // ------------------------------------------------------------ comandi a schermo
   private pads: [HTMLButtonElement, Btn][] = [];
   buildTouch(el: HTMLElement) {
-    // dove stanno lo dice index.html: con le abilità (#pad.kit) il colpo prende il posto comodo sotto al pollice
-    const defs: [Btn, string][] = [['left', '◀'], ['right', '▶'], ['down', '▼'], ['jump', 'SALTA'], ['dash', 'SCATTO'], ['use', 'USA'], ['hit', 'COLPO'], ['a1', '1'], ['a2', '2'], ['a3', '3'], ['ult', 'SUPER'], ['pause', 'II']];
+    // dove stanno lo dice index.html: dove si combatte (#pad.kit) l'attacco prende il posto comodo sotto al pollice
+    const defs: [Btn, string][] = [['left', '◀'], ['right', '▶'], ['down', '▼'], ['jump', 'SALTA'], ['dash', 'SCATTO'], ['use', 'USA'], ['hit', 'ATTACCO'], ['a1', '1'], ['a2', '2'], ['a3', '3'], ['ult', 'SUPER'], ['pause', 'II']];
     for (const [b, label] of defs) {
       const n = document.createElement('button'); n.type = 'button'; n.tabIndex = -1; n.textContent = label; n.dataset.b = b; el.append(n); this.pads.push([n, b]);
       n.addEventListener('pointerdown', e => { e.preventDefault(); n.setPointerCapture(e.pointerId); this.setDevice('touch'); this.touch.set(e.pointerId, b); this.queue.push(b); if (b === 'jump') this.queue.push('ok'); if (b === 'use') this.queue.push('ok'); this.drawTouch(); });

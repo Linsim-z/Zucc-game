@@ -49,5 +49,5 @@ export const T = {
   righe: { tempo: 'Tempo trascorso (altrove)', casa: 'Colleghi mandati a casa', posto: 'Cancelleria tornata a posto', presi: 'Colpi presi', schivati: 'Colpi schivati', pause: 'Pause forzate', stanza: 'Arrivo' },
   stanze: ['Posta in partenza', 'Posta in arrivo', 'Da fare', 'Priorità', 'Sala riunioni'],
 
-  postit: { titolo: 'Prima ora', fatto: 'Ecco. Si impara presto.', voci: { colpo: 'colpire, tre di fila', abilita: "usare un'abilità", scatto: 'scattare via da un attacco', super: 'sprecare una super' } },
+  postit: { titolo: 'Prima ora', fatto: 'Ecco. Si impara presto.', voci: { colpo: 'attaccare, tre di fila', abilita: "usare un'abilità", scatto: 'scattare via da un attacco', super: 'sprecare una super' } },
 };

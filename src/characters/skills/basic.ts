@@ -84,11 +84,12 @@ export function wake(k: Cast, s: Shot | null, w: number, tint: number, o: { core
  */
 export function fling(k: Cast, o: Fling): Shot | null {
   const A = k.A, a = k.a, d = k.dir, v = o.v ?? 1250, r = o.r ?? 22, blow: Partial<Blow> = { kind: o.kind, kx: o.kx ?? 90, ky: o.ky ?? 0, stun: o.stun ?? .14, stop: o.stop ?? .025, basic: true }, skip = new Set(o.skip ?? []);
-  const close = A.box(a.x - d * 34, o.from.x + d * 6, o.from.y - 90, o.from.y + 70).filter(f => !skip.has(f)).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x));
-  for (const f of o.pierce ? close : close.slice(0, 1)) { const y = clamp(o.from.y, f.y - f.h * f.scale + 20, f.y - 16); skip.add(f); A.hit(f, { dmg: o.dmg, dir: d, ...blow, at: { x: f.x - d * 16, y } }); o.hit?.(f.x - d * 16, y, f); }
+  // la mira: solo se passare dritti vorrebbe dire mancarlo, e mai più di 26 gradi. Gli oggetti della stanza contano solo se davanti non c'è nessuno
+  const ahead = A.live.filter(f => !skip.has(f) && (f.x - o.from.x) * d > 0 && Math.abs(f.x - o.from.x) < o.far + 60).map(f => { const n = Math.abs(f.x - o.from.x), y = clamp(o.from.y, Math.min(f.y - f.h * f.scale + 26, f.y - 20), f.y - 20); return { f, n, q: Math.atan2(y - o.from.y, n) }; }).filter(f => Math.abs(f.q) < .46).sort((p, q) => p.n - q.n);
+  const near = A.box(a.x - d * 34, o.from.x + d * 6, o.from.y - 90, o.from.y + 70).filter(f => !skip.has(f)), real = [...near, ...ahead.map(v => v.f)].some(f => !f.prop); if (real) for (const f of A.live) if (f.prop) skip.add(f);
+  const close = near.filter(f => !skip.has(f)).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x)), F = ahead.filter(v => !skip.has(v.f));
+  for (const f of o.pierce ? A.first(close) : close.slice(0, 1)) { const x = f.prop ? o.from.x + d * 26 : f.x - d * 16, y = clamp(o.from.y, f.y - f.h * f.scale + 20, f.y - 16); skip.add(f); A.hit(f, { dmg: o.dmg, dir: d, ...blow, at: { x, y } }); o.hit?.(x, y, f); }
   if (close.length && !o.pierce) { o.c.destroy({ children: true }); return null; }
-  // la mira: solo se passare dritti vorrebbe dire mancarlo, e mai più di 26 gradi
-  const F = A.live.filter(f => !skip.has(f) && (f.x - o.from.x) * d > 0 && Math.abs(f.x - o.from.x) < o.far + 60).map(f => { const n = Math.abs(f.x - o.from.x), y = clamp(o.from.y, Math.min(f.y - f.h * f.scale + 26, f.y - 20), f.y - 20); return { n, q: Math.atan2(y - o.from.y, n) }; }).filter(f => Math.abs(f.q) < .46).sort((p, q) => p.n - q.n);
   const ang = (F[0]?.q ?? 0) + (o.tilt ?? 0) * RAD;
   o.c.scale.x *= d; o.c.rotation = ang * d; let landed = false;
   const s: Shot = A.shoot({ x: o.from.x, y: o.from.y, vx: d * v * Math.cos(ang), vy: v * Math.sin(ang) - (o.lift ?? 0), g: o.g, r, life: o.far / v, mine: true, pierce: o.pierce, bounce: o.bounce, spin: o.spin ? o.spin * d : undefined, dmg: o.dmg, c: o.c, blow, up: (q, dt) => { knock(k, q); o.up?.(q, dt); }, hit: (q, f) => { if (skip.has(f)) return false; landed = true; o.hit?.(q.x, q.y, f); }, end: q => { if (!landed) o.miss?.(q); } });

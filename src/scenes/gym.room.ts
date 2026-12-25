@@ -13,7 +13,7 @@ import LAY from './gym.layout.json';
 import { STAGE, chapel } from './gym.set';
 
 /** La SALA FORMAZIONE che si muove: luci, vetrate, coro assopito e lo schermo con le diapositive delle abilità. Che cosa sta dove è in gym.set.ts. */
-const G = LAY.ground, S = LAY.screen, KEYS: Btn[] = ['a1', 'a2', 'a3', 'ult'], STAY = 8;
+const G = LAY.ground, S = LAY.screen, KEYS: Btn[] = ['hit', 'a1', 'a2', 'a3', 'ult'], STAY = 8, PAGES = 6;
 export const loadRoom = () => Props.load('gym', GEN);
 
 export class Room {
@@ -45,7 +45,7 @@ export class Room {
   destroy() { this.d.destroy(); }
 }
 
-/** Diapositive: la copertina (solo la prima volta), la regola del personaggio, le tre abilità e la super. Scorrono da sole; usando un'abilità arriva la sua. */
+/** Diapositive: la copertina (solo la prima volta), la regola del personaggio, l'attacco base, le tre abilità e la super. Scorrono da sole; usando una mossa arriva la sua. */
 class Slides {
   readonly c = new Container(); light = 1; index = 0; private page = new Container(); private cover = new Container(); private inside = new Container(); private title = txt('', { font: GOTH, size: 66, color: COL.white }); private body = txt('', { size: 33, color: COL.cream, wrap: 548, lh: 39 }); private who: Text; private num = txt('', { size: 28, color: COL.fog, anchor: [1, 0] }); private cd = txt('', { size: 31, bold: true, color: COL.gold }); private hits = txt('', { size: 31, bold: true, color: COL.cream, anchor: [1, 0] }); private icon = new Graphics(); private face = new Graphics(); private key = new Container(); private flash = new Graphics().rect(0, 0, S.w, S.h).fill(0xf3e6cf); private t = 0; private hold = 0; private next = -1; private sw = 1; private last: unknown = null; private d0 = 0; private dmg = -1; private pop = 0; private live = 0;
   constructor(private k: Kit, first: boolean) {
@@ -56,14 +56,14 @@ class Slides {
   }
   device() { this.fill(); }
   private fill() {
-    this.cover.visible = this.index < 0; this.inside.visible = !this.cover.visible; const i = Math.max(0, this.index), d = this.k.def, s = i ? d.skills[i - 1] : null; this.title.scale.set(1); this.title.text = s ? s.name : d.rule; this.title.scale.set(Math.min(1, 556 / this.title.width)); this.title.y = 64 + (1 - this.title.scale.y) * 34; this.body.text = s ? s.text : d.ruleText; this.num.text = `${i + 1} / 5`; this.key.removeChildren().forEach(c => c.destroy({ children: true })); this.icon.clear(); this.face.visible = !!s; let w = 0;
-    if (s) { s.icon(this.icon); this.icon.scale.set(1.45); this.icon.position.set(114, 200); if (game.input.device !== 'touch') { const q = keycap(KEYS[i - 1], game.input.device, 42); w = (q as any).w; this.key.addChild(q); } this.cd.style.fill = i === 4 ? this.k.accent : COL.gold; this.cd.text = `${i === 4 ? 'Super, ricarica' : 'Ricarica'} ${s.cd} s`; } else { this.icon.scale.set(.8); this.icon.position.set(26, 186); this.cd.text = 'La sua regola, sempre attiva'; this.cd.style.fill = COL.fog; } this.cd.x = w ? 32 + w + 18 : 32;
+    this.cover.visible = this.index < 0; this.inside.visible = !this.cover.visible; const i = Math.max(0, this.index), d = this.k.def, s = i > 1 ? d.skills[i - 2] : i ? d.basic : null; this.title.scale.set(1); this.title.text = s ? s.name : d.rule; this.title.scale.set(Math.min(1, 556 / this.title.width)); this.title.y = 64 + (1 - this.title.scale.y) * 34; this.body.text = s ? s.text : d.ruleText; this.num.text = `${i + 1} / ${PAGES}`; this.key.removeChildren().forEach(c => c.destroy({ children: true })); this.icon.clear(); this.face.visible = !!s; let w = 0;
+    if (s) { s.icon(this.icon); this.icon.scale.set(1.45); this.icon.position.set(114, 200); if (game.input.device !== 'touch') { const q = keycap(KEYS[i - 1], game.input.device, 42); w = (q as any).w; this.key.addChild(q); } this.cd.style.fill = i === 5 ? this.k.accent : COL.gold; this.cd.text = 'cd' in s ? `${i === 5 ? 'Super, ricarica' : 'Ricarica'} ${s.cd} s` : `Attacco base, ${s.far ? 'da lontano' : 'da vicino'}`; } else { this.icon.scale.set(.8); this.icon.position.set(26, 186); this.cd.text = 'La sua regola, sempre attiva'; this.cd.style.fill = COL.fog; } this.cd.x = w ? 32 + w + 18 : 32;
     this.hits.text = '';
   }
   /** passa a una diapositiva; `used` = l'ha chiamata chi gioca */
   show(i: number, used = false) { if (used) { this.hold = STAY + 3; this.dmg = 0; } if (i === this.index && this.next < 0) { if (used) this.pop = 1; return; } this.next = i; this.sw = 0; if (used) game.audio.play('tock', .5); }
   update(dt: number, k: Kit, dealt: number) {
-    this.t += dt; const c = k.cast; if (c && c !== this.last) { this.show(c.i + 1, true); this.d0 = dealt; this.live = c.T + 4; } this.last = c; this.live -= dt; this.hold -= dt; this.pop = Math.max(0, this.pop - dt * 5); if (this.hold <= 0) { this.hold = STAY; if (this.t > 1) this.show((this.index + 1) % 5); }
+    this.t += dt; const c = k.cast; if (c && c !== this.last) { this.show(c.i === 4 ? 1 : c.i + 2, true); if (c.i !== 4 || k.chain < 2) this.d0 = dealt; this.live = c.T + 4; } this.last = c; this.live -= dt; this.hold -= dt; this.pop = Math.max(0, this.pop - dt * 5); if (this.hold <= 0) { this.hold = STAY; if (this.t > 1) this.show((this.index + 1) % PAGES); }
     if (this.live > 0) { const v = Math.round(dealt - this.d0); if (v !== this.dmg) { this.dmg = v; this.pop = 1; } } const s = this.dmg > 0 && this.index > 0 && this.next < 0 ? `${this.dmg} danni` : ''; if (this.hits.text !== s) this.hits.text = s; this.hits.scale.set(1 + .22 * ease.out3(this.pop));
     // cambio di diapositiva: buio, lampo, immagine che si assesta
     this.sw += dt / .34; const u = clamp(this.sw); if (this.next >= 0 && u >= .3) { this.index = this.next; this.next = -1; const keep = this.dmg; this.fill(); this.dmg = this.live > 0 ? keep : -1; } const e = ease.out3(clamp((u - .3) / .7)); this.page.visible = u < .02 || u >= .3; this.page.y = u < .3 ? 0 : (1 - e) * -26; this.page.alpha = u < .3 ? 1 : .35 + .65 * e; this.flash.alpha = u > .3 ? .3 * (1 - e) * (1 - e) : 0; this.light = damp(this.light, u < .3 ? .25 : 1, 24, dt);

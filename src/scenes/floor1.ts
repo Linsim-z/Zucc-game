@@ -16,6 +16,7 @@ import { Diorama, HORIZON, Props, PropsData, floorY } from '../fx/diorama';
 import { shapes } from '../fx/fx';
 import { BossBar } from '../ui/bossbar';
 import { Dials } from '../ui/dials';
+import { Nudge } from '../ui/nudge';
 import { Pause, PauseHint, Voice } from '../ui/pause';
 import { PostIt, Todo } from '../ui/postit';
 import { Shelf } from '../ui/shelf';
@@ -58,7 +59,7 @@ const PALS: [x: number, room: number, text: number][] = [[7520, 1, 0], [8080, 1,
 class Floor1 implements Scene {
   readonly name = 'floor1'; readonly kit = true; readonly root = new Container(); private cam = new Container(); private hud = new Container(); private tags = new Container(); private veil = new Sprite(Texture.WHITE); private motes = new Motes(1920, 900, 54);
   readonly A: Arena; readonly me: Actor; readonly k: Kit; readonly d: Diorama; private mid: Container; private life: Life; readonly rooms: Rooms; private lvl: Level; private into: Lift; private out: Lift; private pals: { p: Pal; room: number; n: number; text: number }[] = []; private cups: { c: Container; x: number; t: number }[] = [];
-  private dials: Dials; private bossbar: BossBar | null = null; private card = new Card(); private talk = new Talk(); private slip = new Slip(); private spots = new Spots(); private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => { if (this.free) this.pause.toggle(true); }); private todo: PostIt; private arrow = new Graphics(); private arrowT = 0;
+  private dials: Dials; private nudge: Nudge; private bossbar: BossBar | null = null; private card = new Card(); private talk = new Talk(); private slip = new Slip(); private spots = new Spots(); private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => { if (this.free) this.pause.toggle(true); }); private todo: PostIt; private arrow = new Graphics(); private arrowT = 0;
   private acc = 0; private jumpP = false; private dashP = false; private W = 1920; private x = 0; private y = 0; private z = 1; private t = 0; private live = false; private script: (() => Cmd) | null = null; private over = false; private focus: number | null = null; private zoomTo = 1; private lounge = 1; private hudQ = 0; private heat = 0; private tint = [1, 1, 1];
   /** per il cartellino di fine piano */ private clock = 0; private home = 0; private shelved = 0; private counted = new Set<unknown>(); /** com'erano i conti entrando nella stanza: chi riprova riparte da qui */ private tab = [0, 0]; private breaks = 0; private coffee = false; private seen: Record<string, number> = {}; private last = -1;
 
@@ -74,7 +75,7 @@ class Floor1 implements Scene {
     this.cam.addChild(d.back, d.near, this.motes.c, d.front, this.tags); this.tags.addChild(this.spots.c); this.root.addChild(this.cam, A.over, this.veil, this.hud); this.veil.tint = 0x0d0c0f; this.veil.alpha = 0;
     this.interact(); const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ colpo: ['hit'], abilita: ['a1', 'a2', 'a3'], scatto: ['dash'], super: ['ult'] } as Record<string, Btn[]>)[id] })); this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done);
     const quit = (f: (id: string) => void) => () => { this.pause.toggle(false); this.live = false; f(o.id); }, voices: Voice[] = [{ label: () => 'Riprendi', act: () => this.pause.toggle(false) }, { label: () => 'Registro delle Presenze', act: () => { this.pause.toggle(false); this.shelf.open(); } }, { label: () => 'Ricomincia il piano', act: quit(o.onAgain) }, { label: () => "Torna nell'atrio", act: quit(o.onHub) }, { label: () => `Audio: ${game.audio.muted ? 'spento' : 'acceso'}`, act: () => { game.audio.unlock(); game.toggleMute(); } }, { label: () => 'Schermo intero', act: () => game.fullscreen() }]; this.pause = new Pause(voices);
-    this.dials = new Dials(this.k); this.hud.addChild(this.arrow, this.dials.c, this.todo.c, this.menu.c, this.card.c, this.talk.c, this.slip.c, this.pause.c); this.device(); game.audio.setRoom('hub');
+    this.dials = new Dials(this.k); this.nudge = new Nudge(this.k); this.hud.addChild(this.arrow, this.dials.c, this.todo.c, this.menu.c, this.card.c, this.talk.c, this.slip.c, this.pause.c); this.device(); game.audio.setRoom('hub');
     if (o.from !== undefined) { for (let i = 0; i < o.from; i++) this.rooms.skip(i); this.me.setPos(o.from < ROOMS.length ? ROOMS[o.from].l - 260 : LAY.exit - 700, G); this.me.face(1); if (!o.from) this.rooms.wander(); } else { this.rooms.wander(); this.into.stow(this.rider(this.into)); }
     this.x = this.target(); this.y = 0;
   }
@@ -85,7 +86,7 @@ class Floor1 implements Scene {
   private rider(l: Lift): Rider { return { me: this.me, drive: f => { this.script = f; }, over: v => { const m = this.mid, i = m.getChildIndex(this.A.world), j = m.getChildIndex(l.c); m.addChildAt(l.c, v ? i : j > i ? i : j); } }; }
 
   // ------------------------------------------------------------------ interfaccia
-  device() { this.shelf.device(); this.dials.device(); this.spots.device(); this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.todo.top = game.input.device === 'touch' ? 112 * game.ui : 30; }
+  device() { this.shelf.device(); this.dials.device(); this.nudge.device(); this.spots.device(); this.todo.build(); this.pause.build(); this.pause.layout(this.W); this.menu.build(); this.menu.layout(this.W); this.todo.top = game.input.device === 'touch' ? 112 * game.ui : 30; }
   layout(W: number) { this.W = W; this.motes.size(W, 900); this.veil.width = W; this.veil.height = VH; this.talk.layout(W); this.card.c.position.set(W / 2, 360); this.dials.layout(W); this.todo.layout(); this.pause.layout(W); this.menu.layout(W); this.shelf.layout(W); this.slip.layout(W); this.bossbar?.layout(W); this.x = this.target(); this.device(); }
   get pad() { return this.live && !this.script && !this.pause.on && !this.shelf.on && !this.talk.on && !this.slip.on; }
   private get free() { return this.pad && !this.over; }
@@ -159,7 +160,7 @@ class Floor1 implements Scene {
     const h = this.rooms.now; this.heat = damp(this.heat, h && h.state === 'fight' && !this.over ? h.boss ? 1 : .7 : 0, 1.6, dt); game.audio.heat = this.heat; this.life.update(dt, { C, W: w, me: { x: m.x, y: m.y, vx: m.vx }, heat: this.heat }); this.motes.update(dt, px); this.into.update(dt); this.out.update(dt); this.cupsStep(dt);
     for (const o of this.pals) { const on = this.here(o), f = o.p.f.c, s = Math.abs(o.p.x / .98 - C) < w / 2 + 160; if (on && s) o.p.update(dt, m.x, A.fx); f.visible = on && s; }
     this.light(dt); this.spots.update(dt, m, this.free && !k.cast); if (this.spots.near) this.card.hide(); this.card.update(dt); if (this.live) { this.todo.away = this.slip.on || this.last >= 2; this.todo.update(dt); } if (h?.boss && this.bossbar && h.boss.on && !this.bossbar.shown) this.bossbar.show(); if (this.bossbar && h?.boss) this.bossbar.update(dt, h.boss.life); else this.bossbar?.update(dt, [0, 0, 0, 0, 0]);
-    this.dials.update(dt); this.hudQ = damp(this.hudQ, this.live && !this.talk.on && !this.slip.on && !this.over && !this.script ? 1 : 0, 9, dt); this.dials.c.alpha = this.hudQ; this.dials.c.visible = this.hudQ > .01; this.menu.c.visible = this.free; this.pointer(dt);
+    this.nudge.update(dt, this.free && !k.cast); this.dials.update(dt); this.hudQ = damp(this.hudQ, this.live && !this.talk.on && !this.slip.on && !this.over && !this.script ? 1 : 0, 9, dt); this.dials.c.alpha = this.hudQ; this.dials.c.visible = this.hudQ > .01; this.menu.c.visible = this.free; this.pointer(dt);
   }
   /** dopo un colpo si lampeggia finché dura la tregua */
   private blink(_dt: number) { const g = this.A.graceT, b = this.me.body; b.alpha = g > 0 && !this.over ? (game.calm ? .72 : Math.sin(g * 34) > 0 ? .5 : 1) : 1; }

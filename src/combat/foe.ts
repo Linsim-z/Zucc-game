@@ -21,6 +21,7 @@ export abstract class Foe {
   /** mezza larghezza e altezza di quello che i colpi prendono; quanto pesa (2 = si sposta la metà) */
   w = 50; h = 196; mass = 1;
   /** piccolo o già in volo: i colpi lo prendono, ma nessuna abilità lo sceglie come bersaglio */ small = false;
+  /** un oggetto della stanza: risponde ai colpi, ma non c'è un danno da contare e non ferma quello che è diretto a qualcun altro */ prop = false;
   /** una persona (torna a casa) o un oggetto (torna al suo posto): serve al cartellino di fine piano */ person = false;
   /** sta arrivando dal fondo della sala: si vede, ma non è ancora un bersaglio */ coming = false;
   /** inclinazione in gradi, molla che lo rimette in piedi; giro completo quando vola */

@@ -87,7 +87,7 @@ export const SARLUC: KitDef = {
   },
   meter(g, k) { const l = k.m.lock as number; g.moveTo(0, 22).lineTo(208, 22).stroke({ color: 0x4a434d, width: 3 }); for (let i = 0; i <= 16; i++) { const on = i >= 12 && i <= 15; g.rect(i * 13 - 1.2, on ? 8 : i % 4 ? 16 : 11, 2.6, on ? 28 : i % 4 ? 12 : 22).fill({ color: on ? OR : 0x91888a, alpha: on ? .5 + .5 * l : .7 }); } const f = k.A.near(k.a.x, 560, k.a.facing)[0]; if (f) { const x = clamp(Math.abs(f.x - k.a.x) / 560) * 208 * .97; g.poly([x, 20, x - 8, 4, x + 8, 4]).fill(l > .5 ? ORL : 0xe6dacd); } },
   basic: {
-    name: 'Tratto di penna', text: 'Due tratti incrociati, poi una sottolineatura che arriva più lontano di tutti i fendenti.',
+    name: 'Tratto di penna', text: 'Due tratti incrociati, poi una sottolineatura: il fendente più lungo di tutti.',
     icon: g => { F(g, [[-33, -30], [-12, -25], [8, -10], [19, 12], [20, 24], [10, 8], [-6, -9], [-22, -20]], OR); F(g, [[-28, -14], [-10, -7], [6, 8], [15, 25], [3, 14], [-12, 0]], 0x9c5a24); F(g, [[13, 18], [25, 13], [33, 32], [30, 36], [16, 27]]); L(g, [[22, 20], [30, 33]], 2.4, 0x17151a); },
     moves: [
       bit({ name: 'Tratto', T: .31, next: .21, hit: .1, dmg: 4, reach: 180, kind: 'cut', swing: ['zip', .3, 1.7], clip(p, c) { base(p, c); strokeDn(p, c.t); }, start: k => sweep(k, { wait: .06, x: 20, y: -112, r: 152, w: 46, a: [-118, 50], tint: OR, seed: 7 }) }),

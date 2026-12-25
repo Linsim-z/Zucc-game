@@ -6,7 +6,7 @@ import { COL, GOTH, keycap, slab, txt } from './ui';
 
 /** Menu di pausa con l'elenco dei comandi. */
 export interface Voice { label: () => string; act: () => void }
-const HELP: [Btn[], string][] = [[['left', 'right'], 'camminare'], [['jump'], 'saltare; di nuovo in aria per il doppio salto'], [['dash'], 'scattare, anche in aria'], [['down', 'jump'], 'scendere da un ripiano'], [['use'], 'parlare, usare, leggere'], [['hit'], 'colpire; di seguito, tre mosse'], [['a1', 'a2', 'a3'], 'le tre abilità'], [['ult'], 'la super'], [['mute'], 'audio'], [['full'], 'schermo intero']];
+const HELP: [Btn[], string][] = [[['left', 'right'], 'camminare'], [['jump'], 'saltare; di nuovo in aria per il doppio salto'], [['dash'], 'scattare, anche in aria'], [['down', 'jump'], 'scendere da un ripiano'], [['use'], 'parlare, usare, leggere'], [['hit'], 'attacco base: tre mosse, sempre pronte'], [['a1', 'a2', 'a3'], 'le tre abilità'], [['ult'], 'la super'], [['mute'], 'audio'], [['full'], 'schermo intero']];
 export class Pause {
   readonly c = new Container(); on = false; private q = 0; private i = 0; private veil = new Sprite(Texture.WHITE); private box = new Container(); private items: Text[] = []; private mark = new Graphics(); private t = 0; private y = 0; private step = 78; private h = 640;
   constructor(private voices: Voice[]) { /* con sei voci il riquadro si allunga: l'ultima non deve toccare il bordo */ this.h = voices.length > 5 ? 692 : 640; this.step = Math.min(78, (this.h - 302) / Math.max(1, voices.length - 1)); this.veil.tint = 0x0b0a0d; this.veil.eventMode = 'static'; this.c.addChild(this.veil, this.box); this.c.visible = false; this.build(); }

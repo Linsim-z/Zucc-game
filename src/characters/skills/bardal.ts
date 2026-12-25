@@ -123,7 +123,7 @@ export const BARDAL: KitDef = {
     k.A.word(SAY[i], f.x, f.y - 292, { size: i === 3 ? 72 : 44, color: i === 3 ? GOLD : YEL, ui: i < 3, T: .6 }); if (i === 3) { k.A.sfx('crowd', .6); k.A.shake(.3); k.cut(1, 2); } },
   meter(g, k, t) { for (let i = 0; i < 4; i++) { const on = k.m.pts > i, x = 20 + i * 48, last = i === 3; g.circle(x, 22, 17).fill(0x17151a).circle(x, 22, 15).fill(on ? YEL : last ? 0x4a3c26 : 0x3a363c); if (on) g.moveTo(x - 11, 14).quadraticCurveTo(x, 22, x - 9, 32).stroke({ color: YL, width: 2.6 }); if (last) { const a = k.m.pts === 3 ? .7 + .3 * Math.sin(t * 10) : .35; g.circle(x, 22, 17).stroke({ color: GOLD, width: 3.4, alpha: a }).star(x, 22, 5, 9, 4).fill({ color: GOLD, alpha: a }); } } },
   basic: {
-    name: 'Palleggio', far: 640, text: 'Dritto, rovescio e schiacciata. La palla carambola su chi sta accanto, e ogni palla a segno è un punto.',
+    name: 'Palleggio', far: 640, text: 'Dritto, rovescio, schiacciata. La palla carambola su chi sta accanto, e fa sempre punto.',
     icon: g => { for (const [y, l] of [[-9, 17], [3, 24], [15, 15]]) L(g, [[-39, y], [-39 + l, y]], 4.4, YEL); O(g, 13, 1, 22, 0, INKB); O(g, 13, 1, 19, 0, YEL); g.moveTo(0, -12).quadraticCurveTo(15, -2, 3, 17).stroke({ color: YL, width: 4 }).moveTo(27, -11).quadraticCurveTo(17, 0, 30, 9).stroke({ color: YL, width: 4 }); },
     moves: [
       bit({ name: 'Dritto', T: .38, next: .25, hit: .125, dmg: 0, reach: 140, step: 60, clip(p, c) { base(p, c); dritto(p, c.t); p.armFz = c.t > .09 ? 1 : 0; }, start: k => racket(k, .12, .075), fx: k => drive(k, 4, { v: 1250, w: 17, kx: 110 }) }),

@@ -94,7 +94,7 @@ export const CICGIU: KitDef = {
   },
   meter(g, k) { const v = k.m.show as number; for (let i = 0; i < 3; i++) { const q = clamp(v - i); Arc(g, 24 + i * 50, 22, 15, -70, 250, 3, DIM); if (q > .02) Arc(g, 24 + i * 50, 22, 15, -70, -70 + 320 * q, 6, q >= 1 ? GOLD : 0x8d8450); if (q >= 1) g.circle(24 + i * 50, 22, 4).fill(PALE); } },
   basic: {
-    name: 'Palmo', far: 450, text: 'Palmi di luce che partono da soli. Il terzo è il Soffio: attraversa i bersagli e disegna un cerchio.',
+    name: 'Palmo', far: 450, text: 'Palmi di luce che volano. Il terzo è il Soffio: attraversa i bersagli e disegna un cerchio.',
     icon: g => { F(g, [[-26, 30], [-29, 6], [-22, -8], [-20, -31], [-13, -36], [-7, -31], [-7, -12], [-1, -3], [5, 4], [4, 13], [-4, 12], [-6, 30]], GOLD); L(g, [[-20, -8], [-12, -7]], 2.6, 0x7a4c1e); for (const [r, w, c] of [[20, 6, CREAM], [31, 4.6, GOLD], [41, 3.4, 0x8d8450]] as const) Arc(g, -8, -4, r, -46, 40, w, c); },
     moves: [
       bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 0, reach: 130, step: 60, swing: ['whoosh', .28, 1.6], clip(p, c) { base(p, c, 16); palm1(p, c.t); }, fx: k => light(k, -92, 4, false) }),
