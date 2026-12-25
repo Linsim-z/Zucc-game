@@ -11,7 +11,8 @@ Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.
 - **Titolo e menu** in un'unica scena: dalla finestra si vede la Torre, poi la telecamera arretra nella sala dove si sceglie fra i dieci personaggi della tavola originale. Un monitor mostra dal vivo come si muove e combatte ciascuno.
 - **Piano 1, l'open space**: cinque stanze da attraversare, sei creature che si muovono e attaccano, un mini boss, la pausa caffè e l'ascensore in fondo. Tutto in [docs/PIANI.md](docs/PIANI.md).
 - **Atrio della Torre**: portineria, timbratrice, bacheca, macchina del caffè, armadietti per cambiare personaggio, altare dei server, ripiani su cui saltare e l'ascensore.
-- **Quaranta abilità**: tre più una super a testa, ognuna con la sua ricarica e i suoi gesti, più un colpo semplice sempre pronto. Si provano nella **sala formazione**, dietro la porta rossa dell'atrio. Tutto in [docs/ABILITA.md](docs/ABILITA.md).
+- **Un attacco base per ognuno**, sempre pronto: fendenti per chi combatte da vicino, piccoli proiettili per chi combatte da lontano. Si prova appena entrati in atrio, sul misirizzi dello sfogatoio.
+- **Quaranta abilità**: tre più una super a testa, ognuna con la sua ricarica e i suoi gesti. Si provano nella **sala formazione**, dietro la porta rossa dell'atrio. Tutto in [docs/ABILITA.md](docs/ABILITA.md).
 - **Registro delle Presenze**: il bestiario, un libro da sfogliare sul leggio dell'atrio. Ventisei creature fra componenti, cancelleria e colleghi: [docs/BESTIARIO.md](docs/BESTIARIO.md).
 - **Movimenti** diversi per ogni personaggio: attesa, corsa, frenata, salto, doppio salto, scatto, atterraggio, accucciata e un gesto proprio. Chi cambia direzione si gira con il corpo e chi piroetta mostra la schiena.
 - **Un mondo a strati**: ogni ambiente è fatto di fogli disegnati a distanze diverse, con foschia, luci e piccole cose che succedono da sole: [docs/SFONDI.md](docs/SFONDI.md).
@@ -38,7 +39,7 @@ Poi si apre http://localhost:5173.
 |---|---|---|
 | Camminare | ← → oppure A D | levetta o croce |
 | Saltare (due volte per il doppio salto) | Spazio, W o ↑ | A |
-| Colpire (di seguito, tre mosse) | F, H o clic sinistro; si può tenere premuto | X |
+| **Attaccare** (tre mosse di seguito) | F, H o clic sinistro; si può tenere premuto | X |
 | Scattare, anche in aria | Maiusc, K o X | B |
 | Abilità 1, 2, 3 | 1 2 3, oppure U I O, oppure C V B | LB, RB, LT |
 | Super | R o 4, oppure L, oppure N | RT |
@@ -47,7 +48,7 @@ Poi si apre http://localhost:5173.
 | Pausa | Esc o P | Start |
 | Audio, schermo intero | M, G | |
 
-Sul telefono compaiono i pulsanti a schermo. Le abilità si usano nel Piano 1 e nella sala formazione, dove `T` (o Select) rende velocissime le ricariche.
+Sul telefono compaiono i pulsanti a schermo. L'attacco base si usa dappertutto, le abilità nel Piano 1 e nella sala formazione, dove `T` (o Select) rende velocissime le ricariche.
 
 ## Dove si mettono le mani
 

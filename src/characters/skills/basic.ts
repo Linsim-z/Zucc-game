@@ -40,7 +40,7 @@ export function bit(o: Bit): Skill {
   const R = o.reach ?? 160;
   return {
     name: o.name, cd: 0, T: o.T, cancel: o.next, grav: .4, move: .3, blend: .05, text: '', icon() {}, clip: o.clip,
-    start(k) { k.vx = null; const [s, v, p] = o.swing ?? ['whoosh', .4, 1.3]; k.A.sfx(s, v, p); k.d.near = k.A.near(k.a.x, 74, k.dir).length > 0; o.start?.(k); },
+    start(k) { k.vx = null; const [s, v, p] = o.swing ?? ['whoosh', .4, 1.3]; k.A.sfx(s, v, p); /* il passo avanti serve ad arrivare: chi è già davanti a qualcuno, o a un oggetto dell'atrio, resta lì */ k.d.near = k.A.near(k.a.x, 74, k.dir).length > 0 || k.A.live.some(f => f.prop && Math.abs(f.x - k.a.x) < f.w * .8 + 20); o.start?.(k); },
     tick(k, dt) { const a = k.a; k.vx = a.grounded && k.t > o.hit - .06 && k.t < o.hit + .03 && !k.d.near ? k.dir * (o.step ?? 330) : null; /* in caduta si resta a mezz'aria, in salita no */ k.vy = !a.grounded && a.vy > 40 && k.kit.air <= 3 && k.t < o.next ? 40 : null; o.tick?.(k, dt); },
     at: [[o.hit, k => { o.fx?.(k); if (!o.dmg) { parry(k, R); return; } k.A.strike(k.front(R, o.h ?? 235, o.back ?? 36, o.low ?? 24), { dmg: o.dmg, kind: o.kind ?? 'punch', kx: o.kx ?? 110, ky: o.ky ?? 0, stun: o.stun ?? .16, stop: o.stop ?? .03, basic: true }); parry(k, R); }], ...(o.at ?? [])],
   };
@@ -84,8 +84,8 @@ export function wake(k: Cast, s: Shot | null, w: number, tint: number, o: { core
  */
 export function fling(k: Cast, o: Fling): Shot | null {
   const A = k.A, a = k.a, d = k.dir, v = o.v ?? 1250, r = o.r ?? 22, blow: Partial<Blow> = { kind: o.kind, kx: o.kx ?? 90, ky: o.ky ?? 0, stun: o.stun ?? .14, stop: o.stop ?? .025, basic: true }, skip = new Set(o.skip ?? []);
-  // la mira: solo se passare dritti vorrebbe dire mancarlo, e mai più di 26 gradi. Gli oggetti della stanza contano solo se davanti non c'è nessuno
-  const ahead = A.live.filter(f => !skip.has(f) && (f.x - o.from.x) * d > 0 && Math.abs(f.x - o.from.x) < o.far + 60).map(f => { const n = Math.abs(f.x - o.from.x), y = clamp(o.from.y, Math.min(f.y - f.h * f.scale + 26, f.y - 20), f.y - 20); return { f, n, q: Math.atan2(y - o.from.y, n) }; }).filter(f => Math.abs(f.q) < .46).sort((p, q) => p.n - q.n);
+  // la mira: solo se passare dritti vorrebbe dire mancarlo, e mai più di 26 gradi (dall'alto in basso fino a 50, se chi lancia è in aria). Gli oggetti della stanza contano solo se davanti non c'è nessuno
+  const ahead = A.live.filter(f => !skip.has(f) && (f.x - o.from.x) * d > 0 && Math.abs(f.x - o.from.x) < o.far + 60).map(f => { const n = Math.abs(f.x - o.from.x), y = clamp(o.from.y, Math.min(f.y - f.h * f.scale + 26, f.y - 20), f.y - 20); return { f, n, q: Math.atan2(y - o.from.y, n) }; }).filter(f => f.q > -.46 && f.q < (a.grounded ? .46 : .9)).sort((p, q) => p.n - q.n);
   const near = A.box(a.x - d * 34, o.from.x + d * 6, o.from.y - 90, o.from.y + 70).filter(f => !skip.has(f)), real = [...near, ...ahead.map(v => v.f)].some(f => !f.prop); if (real) for (const f of A.live) if (f.prop) skip.add(f);
   const close = near.filter(f => !skip.has(f)).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x)), F = ahead.filter(v => !skip.has(v.f));
   for (const f of o.pierce ? A.first(close) : close.slice(0, 1)) { const x = f.prop ? o.from.x + d * 26 : f.x - d * 16, y = clamp(o.from.y, f.y - f.h * f.scale + 20, f.y - 16); skip.add(f); A.hit(f, { dmg: o.dmg, dir: d, ...blow, at: { x, y } }); o.hit?.(x, y, f); }

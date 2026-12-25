@@ -19,7 +19,7 @@ Chi ha già salutato si ritrova più avanti con una tazza in mano, e ha qualcosa
 
 ## Le regole
 
-**Il colpo semplice** (`F`, `H`, clic sinistro, X sul gamepad, COLPO sul telefono) non ha ricarica. Sono tre mosse di fila, diverse per ognuno, e la terza è la più forte. Rimanda indietro i proiettili. Si interrompe con uno scatto, un salto o un'abilità.
+**L'attacco base** (`F`, `H`, clic sinistro, X sul gamepad, ATTACCO sul telefono) non ha ricarica. Sono tre mosse di fila, e la terza è la più forte: fendenti per chi combatte da vicino, piccoli proiettili per chi combatte da lontano. Rimanda indietro i proiettili. Si interrompe con uno scatto, un salto o un'abilità. I dieci, uno per uno: [ABILITA.md](ABILITA.md#lattacco-base).
 
 **La Pazienza** è la vita: 100 punti. Dopo un colpo preso ci sono 0,8 secondi di tregua.
 
@@ -53,7 +53,7 @@ Nella riunione gli invitati sentono poco i colpi finché tacciono. Interrompere 
 | cambiare battute, insegne, cartellini | `src/scenes/floor1.text.ts` |
 | cambiare quanto ridanno caffè e tazze, o far ripartire da capo chi perde | le costanti in cima a `src/scenes/floor1.ts` (`COFFEE`, `CUP`, `GRACE`, `RETRY`) |
 | cambiare punti, danni e tempi di una creatura | `src/foes/`, un file per creatura |
-| cambiare il colpo semplice di un personaggio | in fondo al suo file in `src/characters/skills/`, voce `basic` |
+| cambiare l'attacco base di un personaggio | in fondo al suo file in `src/characters/skills/`, voce `basic` |
 | cambiare come si aprono e si chiudono le stanze | `src/scenes/rooms.ts` e `gate.ts` |
 
 Un'ondata si scrive così: chi, dove, come arriva, quanti.

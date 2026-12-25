@@ -1,16 +1,44 @@
-# Le abilità
+# Attacco base e abilità
 
-Ogni personaggio ha tre abilità e una super, ciascuna con la sua ricarica, più una regola propria che cambia il modo di usarle. Quaranta mosse, nessuna ripetuta. Fra l'una e l'altra c'è il **colpo semplice**, sempre pronto.
+Ogni personaggio ha un **attacco base** sempre pronto, tre abilità e una super, ciascuna con la sua ricarica, più una regola propria che cambia il modo di usarle. Quaranta abilità e dieci attacchi base, nessuno ripetuto.
 
-Si provano nella **sala formazione**: la porta rossa nell'atrio, oppure `?scene=prova&id=tacmar` in fondo all'indirizzo. Con `T` (Select sul gamepad, un tocco sulla scritta dal telefono) le ricariche diventano velocissime. Nel menu, scegliendo uno dei quattro quadranti, il monitor recita l'abilità dal vivo.
+Si provano nella **sala formazione**: la porta rossa nell'atrio, oppure `?scene=prova&id=tacmar` in fondo all'indirizzo. Con `T` (Select sul gamepad, un tocco sulla scritta dal telefono) le ricariche diventano velocissime. Nel menu, scegliendo uno dei cinque quadranti, il monitor recita la mossa dal vivo.
 
-| | Abilità 1, 2, 3 | Super |
-|---|---|---|
-| Tastiera | `1` `2` `3`, oppure `U` `I` `O`, oppure `C` `V` `B` | `R` o `4`, oppure `L`, oppure `N` |
-| Gamepad | LB, RB, LT | RT |
-| Telefono | i quadranti a schermo | il quadrante grande |
+| | Attacco base | Abilità 1, 2, 3 | Super |
+|---|---|---|---|
+| Tastiera e mouse | `F`, `H` o clic sinistro | `1` `2` `3`, oppure `U` `I` `O`, oppure `C` `V` `B` | `R` o `4`, oppure `L`, oppure `N` |
+| Gamepad | X | LB, RB, LT | RT |
+| Telefono | ATTACCO, il più grande | i quadranti a schermo | il quadrante d'oro |
 
-Il colpo semplice è su `F`, `H` o clic sinistro, X sul gamepad, COLPO sul telefono.
+## L'attacco base
+
+È il modo di fare danno che c'è sempre: niente ricarica. Ripremendo, o tenendo premuto, si concatenano **tre mosse**, e la terza è la più forte. Si interrompe in ogni istante con uno scatto, un salto o un'abilità, e rimanda indietro i proiettili in arrivo. Vale circa tredici danni al secondo per tutti (TACMAR, che è un pugile, qualcosa in più).
+
+Ognuno ne ha uno solo, di uno solo di questi due tipi.
+
+**Da vicino, un fendente**: un segno di pennello largo, che prende tutti quelli che trova.
+
+| | Nome | Le tre mosse | Danni |
+|---|---|---|---|
+| TACMAR | Pugni chiusi | jab, diretto, montante corto che solleva da terra | 4, 5, 6 |
+| SARLUC | Tratto di penna | due tratti incrociati, una sottolineatura: la portata più lunga | 4, 4, 6 |
+| BECALE | Bottigliata | bottiglia, rovescione, testata: la bottiglia resta intera | 4, 4, 8 |
+| BENMIR | Passo base | calcio, giravolta che prende anche alle spalle, calcio alto; a tempo di musica +40% | 4, 4, 6 |
+| FRAIVA | Ganci elettrici | due ganci di corrente e una martellata: lenti e pesanti | 6, 6, 10 |
+
+**Da lontano, un piccolo proiettile**: uno alla volta, un bersaglio alla volta. Si resta al sicuro, e infatti contro un gruppo rende circa la metà.
+
+| | Nome | Cosa vola | Danni | Arriva a |
+|---|---|---|---|---|
+| BARDAL | Palleggio | una palla da tennis che carambola su chi sta accanto; la terza è una schiacciata | 4, 4, 6 | 640 |
+| LINSIM | Pagine | due pagine strappate; poi il libro si chiude di colpo e ne volano via tre | 4, 4, 6 e 3 a pagina | 560 |
+| CAPFRA | Finestre | finestre a comparsa; la terza è grande e attraversa tutti | 4, 4, 7 | 540 |
+| MADSTE | Ehi! Oh! | due richiami a fumetto; poi una megafonata, e il fischio va avanti da solo | 4, 4, 7 e 6 | 470 |
+| CICGIU | Palmo | palmi di luce; il terzo è un soffio doppio che attraversa | 4, 4, 4 e 4 | 450 |
+
+La mira aiuta un poco: chi attacca si volta verso il bersaglio più vicino, e il proiettile si alza o si abbassa quanto basta per non passargli accanto.
+
+**Dove s'impara.** In atrio, appena entrati, c'è lo **sfogatoio**: un misirizzi che si chiama Lunedì, torna sempre in piedi e sta lì per essere colpito. Finché non si è attaccato tre volte, sul bersaglio più vicino galleggia un suggerimento con il tasto. In atrio risponde ai colpi anche quasi tutto il resto: provare con la macchina del caffè. In sala formazione l'attacco base ha la sua diapositiva; durante il gioco è il primo quadrante, con tre tacche che si accendono una per mossa.
 
 ## Le regole comuni
 
@@ -28,8 +56,6 @@ Le tre ricariche normali di un personaggio, sommate, stanno sempre fra 20 e 32 s
 **La super arriva prima a chi si dà da fare.** La sua ricarica scende con il tempo, e ogni danno inflitto toglie 0,03 secondi, al massimo 1,5 per colpo. È la via di mezzo fra i giochi in cui conta solo l'orologio e quelli, come [Overwatch](https://overwatch.fandom.com/wiki/Ultimate_ability) o [Marvel Rivals](https://www.videogamer.com/guides/marvel-rivals-ultimate-charge-faster), dove la super si carica soprattutto facendo danni.
 
 **Niente mana.** In *Have a Nice Death* le armi del mantello non costano mana e hanno solo un [tempo di ricarica](https://haveanicedeath.wiki.gg/wiki/Weapons): qui vale per tutto. Un quadrante che si riempie si capisce al volo.
-
-**Il colpo semplice riempie i vuoti.** Tre mosse che si concatenano ripremendo o tenendo premuto; la terza è la più forte. Vale circa dodici danni al secondo per tutti (TACMAR, che è un pugile, qualcosa in più), rimanda indietro i proiettili e si interrompe in ogni istante. Ognuno ha le sue: la racchetta di BARDAL, le pagine di LINSIM, la spina di FRAIVA.
 
 **In aria si resta un attimo sospesi, ma solo scendendo.** Chi colpisce mentre sale pesa come prima: altrimenti ogni gesto diventerebbe un volo.
 
@@ -236,13 +262,13 @@ Ogni personaggio ha un file in `src/characters/skills/`, per esempio `becale.ts`
 - **Come si muove il corpo** è in `clip`, che riceve la posa e il tempo.
 - **La regola propria** sta prima delle abilità: `power` cambia i danni, `rate` la velocità delle ricariche, `meter` disegna l'indicatore.
 
-Il **colpo semplice** è la voce `basic`, in fondo allo stesso file: tre righe, una per mossa, con danno (`dmg`), durata (`T`) e quanto arriva lontano (`reach`).
+L'**attacco base** è la voce `basic`, in fondo allo stesso file: nome, descrizione, disegno del quadrante (`icon`) e tre righe, una per mossa, con danno (`dmg`), durata (`T`) e quanto arriva lontano (`reach`). La parte comune sta in `basic.ts`: `sweep` e `poke` dipingono un fendente ad arco o dritto, `fling` lancia un proiettile che arriva fino a `far`.
 
 `src/combat/arena.ts` contiene quello che le abilità possono chiedere al mondo: colpire, spingere, fermare il tempo, lanciare oggetti.
 
 ## Da decidere insieme
 
-- Il **colpo semplice** è una proposta, arrivata insieme al primo piano: senza, fra un'abilità e l'altra non c'era niente da premere. Va bene così, o deve contare di più?
+- L'**attacco base**: cinque combattono da vicino e cinque da lontano. La divisione va bene, o qualcuno deve cambiare lato?
 - La vita si chiama **Pazienza**. Il nome piace?
 - La super va bene **ogni minuto abbondante**, o deve essere più rara e più forte?
 - Come **crescono** le abilità salendo di piano: varianti, potenziamenti, scelte alla *Have a Nice Death*?

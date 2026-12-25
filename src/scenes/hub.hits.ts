@@ -40,7 +40,7 @@ export function things(A: Arena, r: Room): Prop[] {
     { x: 3350, w: 78, h: 128, s: [by.cabinetLow], k: .8, say: C.schedari, at: G - 200, hit: () => { S('clink', .6, .6); r.papers(3350, G - 140, 2); } },
     { x: 3510, w: 78, h: 248, s: [by.cabinetTall], k: .6, say: C.schedari, at: G - 320, hit: () => { S('clink', .6, .5); r.papers(3510, G - 260, 2); } },
     { x: 3940, w: 180, h: 300, say: C.server, at: G - 280, hit: () => { S('zap', .3, 1.4); r.leds(); } },
-    { x: X.elevator.x, w: 150, h: 380, y: G - 46, say: C.ascensore, at: G - 420, hit: () => r.door() },
+    { x: X.elevator.x, w: 150, h: 380, y: G - 46, say: C.ascensore, at: G - 462, hit: () => r.door() },
   ];
   const talk = { until: 0 }; return L.map(d => A.addFoe(new Prop(A, d, talk)) as Prop);
 }

@@ -95,7 +95,7 @@ export const CICGIU: KitDef = {
   meter(g, k) { const v = k.m.show as number; for (let i = 0; i < 3; i++) { const q = clamp(v - i); Arc(g, 24 + i * 50, 22, 15, -70, 250, 3, DIM); if (q > .02) Arc(g, 24 + i * 50, 22, 15, -70, -70 + 320 * q, 6, q >= 1 ? GOLD : 0x8d8450); if (q >= 1) g.circle(24 + i * 50, 22, 4).fill(PALE); } },
   basic: {
     name: 'Palmo', far: 450, text: 'Palmi di luce che volano. Il terzo è il Soffio: attraversa i bersagli e disegna un cerchio.',
-    icon: g => { F(g, [[-26, 30], [-29, 6], [-22, -8], [-20, -31], [-13, -36], [-7, -31], [-7, -12], [-1, -3], [5, 4], [4, 13], [-4, 12], [-6, 30]], GOLD); L(g, [[-20, -8], [-12, -7]], 2.6, 0x7a4c1e); for (const [r, w, c] of [[20, 6, CREAM], [31, 4.6, GOLD], [41, 3.4, 0x8d8450]] as const) Arc(g, -8, -4, r, -46, 40, w, c); },
+    icon: g => { F(g, [[-29, 34], [-33, 10], [-31, -4], [-3, -4], [1, 5], [7, -5], [13, -10], [18, -5], [11, 8], [2, 20], [-3, 34]], GOLD); for (const [x, y, a] of [[-29, -25, -3], [-21.5, -34, -1], [-13.5, -33, 1], [-6, -24, 3]] as const) F(g, [[x - 3 + a, y + 2], [x + a, y - 2], [x + 3 + a, y + 2], [x + 3, 0], [x - 3, 0]], GOLD); L(g, [[-26, 10], [-14, 14], [-5, 9]], 2.8, 0x7a4c1e); for (const [r, w, c] of [[31, 5, CREAM], [41, 3.8, GOLD], [50, 3, 0x8d8450]] as const) Arc(g, -12, -2, r, r === 31 ? -58 : -40, r === 31 ? -28 : 34, w, c); },
     moves: [
       bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 0, reach: 130, step: 60, swing: ['whoosh', .28, 1.6], clip(p, c) { base(p, c, 16); palm1(p, c.t); }, fx: k => light(k, -92, 4, false) }),
       bit({ name: 'Palmo', T: .34, next: .24, hit: .115, dmg: 0, reach: 130, step: 60, swing: ['whoosh', .28, 1.8], clip(p, c) { base(p, c, 16); palm2(p, c.t); }, fx: k => light(k, -124, 4, false) }),
