@@ -31,6 +31,8 @@ export function ink(g: Graphics, p: P[], w: number | ((t: number) => number), co
 export function wire(g: Graphics, p: P[], w: number, color: number, lit: number, o: { rim?: number; cap?: boolean; seed?: number } = {}) {
   const r = o.rim ?? 5, cap = (k: number, c: number) => { if (o.cap !== false) g.circle(...p[0], k / 2).circle(...p[p.length - 1], k / 2).fill(c); }; if (r) { ink(g, p, w + r * 2, CREAM, 1, o.seed); cap(w + r * 2, CREAM); } ink(g, p.map(([x, y]) => [x + .8, y + 1.2]), w + 3.4, INK, 1, o.seed); cap(w + 3.4, INK); ink(g, p, w * .62, color, 1, o.seed); ink(g, p.map(([x, y]) => [x - w * .1, y - w * .14]), t => w * .2 * (.6 + .4 * Math.sin(t * 40)), lit, .9, o.seed);
 }
+/** cavo sottile: un tratto continuo, che può ripiegarsi su sé stesso senza impastarsi */
+export function cable(g: Graphics, p: P[], w: number, color: number, lit: number, rim = 1.6) { const go = (dx: number, dy: number) => { g.moveTo(p[0][0] + dx, p[0][1] + dy); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0] + dx, p[i][1] + dy); }, o = { cap: 'round', join: 'round' } as const; if (rim) { go(-rim * .7, -rim); g.stroke({ ...o, width: w + 3, color: CREAM, alpha: .9 }); } go(0, 0); g.stroke({ ...o, width: w + 2.6, color: INK }); go(0, 0); g.stroke({ ...o, width: w * .66, color }); go(-w * .1, -w * .16); g.stroke({ ...o, width: w * .2, color: lit, alpha: .8 }); }
 /** contorno che abbraccia tutti i punti */
 export function hull(p: P[]): P[] { const q = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]), x = (o: P, a: P, b: P) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (l: P[]) => { const h: P[] = []; for (const v of l) { while (h.length > 1 && x(h[h.length - 2], h[h.length - 1], v) <= 0) h.pop(); h.push(v); } h.pop(); return h; }; return [...half(q), ...half(q.reverse())]; }
 
@@ -44,6 +46,23 @@ export class Skin {
   }
   swap(name: string) { this.mesh.texture = foes().tex(name); }
   set(f: (u: number, v: number, o: P) => void) { const { nx, ny, pos, o } = this; for (let j = 0, k = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, k += 2) { f(i / nx, j / ny, o); pos[k] = o[0]; pos[k + 1] = o[1]; } this.mesh.geometry.attributes.aPosition.buffer.update(); }
+}
+
+/** gira un punto attorno a un cardine orizzontale in (cy, cz): positivo = il davanti si alza */
+export const hinge = (p: V3, cy: number, cz: number, r: number) => { const c = Math.cos(r), s = Math.sin(r), y = p.y - cy, z = p.z - cz; p.y = cy + y * c + z * s; p.z = cz + z * c - y * s; };
+/** FOGLIO nello spazio: un disegno su una superficie qualsiasi; `f(u, v, p)` dice dove sta ogni punto */
+export class Plane {
+  readonly k: Skin; private v: V3 = { x: 0, y: 0, z: 0 }; constructor(name: string, nx = 1, ny = 1) { this.k = new Skin(name, nx, ny); } get mesh() { return this.k.mesh; }
+  set(a: number, f: (u: number, v: number, p: V3) => void, X = 0, Y = 0) { const v = this.v; this.k.set((u, t, o) => { f(u, t, v); const [x, y] = see(v.x, v.y, v.z, a); o[0] = X + x; o[1] = Y + y; }); return this; }
+}
+/** CAVO: punti legati fra loro che cadono, si appoggiano e si tendono. Coordinate del mondo */
+export class Rope {
+  readonly p: P[] = []; private o: P[] = []; constructor(readonly n: number, readonly L: number, a: P, b: P) { for (let i = 0; i < n; i++) { const t = i / (n - 1), q: P = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + Math.sin(i * 1.9) * 3]; this.p.push(q); this.o.push([q[0], q[1]]); } }
+  /** i capi legati (null = libero) e il pavimento */
+  step(dt: number, a: P | null, b: P | null, floor: number, g = 1700) {
+    const { p, o, n } = this, l = this.L / (n - 1), f = Math.exp(-2.2 * dt); if (dt <= 0) return; for (let i = 0; i < n; i++) { const x = p[i][0], y = p[i][1], low = y >= floor - 1 ? .8 : 1; p[i][0] += (x - o[i][0]) * f * low; p[i][1] += (y - o[i][1]) * f + g * dt * dt; o[i] = [x, y]; }
+    for (let k = 0; k < 7; k++) { if (a) p[0] = [a[0], a[1]]; if (b) p[n - 1] = [b[0], b[1]]; for (let i = 1; i < n; i++) { const A = p[i - 1], B = p[i], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || .01; if (d <= l) continue; const e = (d - l) / d / 2; A[0] += dx * e; A[1] += dy * e; B[0] -= dx * e; B[1] -= dy * e; } for (const q of p) if (q[1] > floor) q[1] = floor; } if (a) p[0] = [a[0], a[1]]; if (b) p[n - 1] = [b[0], b[1]];
+  }
 }
 
 type Side = 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom';
@@ -74,9 +93,9 @@ export class Lathe {
   /** un punto della superficie: `al` = angolo dal davanti in radianti, v = 0 in cima */
   at(al: number, v: number, out = 0): V3 { const r = this.rad(v); return { x: Math.sin(al) * (this.rx * r + out), y: this.h * (1 - v), z: Math.cos(al) * (this.rz * r + out) }; }
   set(a: number, move?: (p: V3) => void, X = 0, Y = 0) {
-    const { rx, rz } = this, d = Math.atan2(rz * Math.sin(a), rx * Math.cos(a)), all: P[] = [], p: V3 = { x: 0, y: 0, z: 0 }; this.skin.set((u, v, o) => { const al = (u - .5) * Math.PI - d, r = this.rad(v); p.x = Math.sin(al) * rx * r; p.y = this.h * (1 - v); p.z = Math.cos(al) * rz * r; move?.(p); const [x, y] = see(p.x, p.y, p.z, a); o[0] = X + x; o[1] = Y + y; if (u === 0 || u === 1 || v === 0 || v === 1) all.push([o[0], o[1]]); });
+    const { rx, rz } = this, d = Math.atan2(rz * Math.sin(a), rx * Math.cos(a)), E: P[][] = [[], [], [], []], p: V3 = { x: 0, y: 0, z: 0 }; this.skin.set((u, v, o) => { const al = (u - .5) * Math.PI - d, r = this.rad(v); p.x = Math.sin(al) * rx * r; p.y = this.h * (1 - v); p.z = Math.cos(al) * rz * r; move?.(p); const [x, y] = see(p.x, p.y, p.z, a); o[0] = X + x; o[1] = Y + y; const q: P = [o[0], o[1]]; if (u === 0) E[0].push(q); if (v === 1) E[1].push(q); if (u === 1) E[2].unshift(q); if (v === 0) E[3].unshift(q); });
     const uv = this.skin.mesh.geometry.attributes.aUV.buffer.data as Float32Array, { nx, ny } = this.skin; for (let j = 0, k = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, k += 2) uv[k] = ((i / nx - .5) * Math.PI - d) / (2 * Math.PI) + .5; this.skin.mesh.geometry.attributes.aUV.buffer.update();
-    const H = hull(all), w = this.o.lw ?? 5.5; this.rim.clear(); this.line.clear(); if (this.o.rim !== 0) this.rim.poly(H.flatMap(([x, y]) => [x - 3.4, y - 4.6])).fill(CREAM); if (w) ink(this.line, [...H, H[0], H[1]], t => w * (.7 + .5 * Math.sin(t * 9 + 1) ** 2), INK);
+    const H = E.flat(), w = this.o.lw ?? 5.5; this.rim.clear(); this.line.clear(); if (this.o.rim !== 0) this.rim.poly(H.flatMap(([x, y]) => [x - 3.4, y - 4.6])).fill(CREAM); if (w) ink(this.line, [...H, H[0], H[1]], t => w * (.7 + .5 * Math.sin(t * 9 + 1) ** 2), INK);
   }
 }
 
@@ -154,14 +173,14 @@ export class Limb {
 
 /** GAMBE che camminano: il passo si misura su quanto si avanza, quindi il piede a terra non scivola */
 export class Legs {
-  readonly c = new Container(); private l: { m: Limb; x: number; z: number; p: number }[] = []; /** fase del passo */ ph = Math.random(); private amp = 0; private side = 9;
+  readonly c = new Container(); readonly front = new Container(); private l: { m: Limb; x: number; z: number; p: number }[] = []; /** fase del passo */ ph = Math.random(); private amp = 0; private side = 9;
   /** hip = mezza distanza fra le anche; h = quanto è alto il bacino; `four` = quattro zampe, distanti `long` */
-  constructor(private o: { hip: number; h: number; limb?: string; L: number; foot?: number; step?: number; lift?: number; four?: number; shoe?: string }) { const n = o.four ? [[-1, 1, 0], [1, -1, 0], [-1, -1, .5], [1, 1, .5]] : [[-1, 0, 0], [1, 0, .5]]; for (const [s, z, p] of n) { const m = new Limb(o.limb ?? 'k-limb1', o.shoe ?? 'k-shoe', o.L, o.foot ?? 1); this.l.push({ m, x: s * o.hip, z: z * (o.four ?? 0) / 2, p }); this.c.addChild(m.c); } }
+  constructor(private o: { hip: number; h: number; limb?: string; L: number; foot?: number; step?: number; lift?: number; four?: number; shoe?: string; /** le gambe dal lato di chi guarda stanno in `front`, davanti al corpo */ split?: boolean }) { const n = o.four ? [[-1, 1, 0], [1, -1, 0], [-1, -1, .5], [1, 1, .5]] : [[-1, 0, 0], [1, 0, .5]]; for (const [s, z, p] of n) { const m = new Limb(o.limb ?? 'k-limb1', o.shoe ?? 'k-shoe', o.L, o.foot ?? 1); this.l.push({ m, x: s * o.hip, z: z * (o.four ?? 0) / 2, p }); this.c.addChild(m.c); } }
   /** v = velocità in unità del disegno (con segno); a = quanto è girata; `up` = piedi staccati da terra; `fold` 0..1 li raccoglie */
   update(dt: number, v: number, a: number, m: { x?: number; y?: number; up?: number; fold?: number; tap?: number; wide?: number; lean?: number } = {}) {
     const o = this.o, S = o.step ?? 46, sp = Math.abs(v), W = m.wide ?? 1; this.amp = damp(this.amp, clamp(sp / 120) * S, 12, dt); const A = Math.max(6, this.amp); this.ph += v / (2 * A / .6) * Math.sign(Math.sin(a) || 1) * dt * clamp(sp / 20); const sd = Math.sin(a), f = Math.abs(sd) < .3 ? 0 : Math.sign(sd), dir = Math.sign(sd) || 1, X = m.x ?? 0, up = m.up ?? 0, fold = m.fold ?? 0;
     for (const l of this.l) { let p = this.ph + l.p; p -= Math.floor(p); const q = (p - .6) / .4, fx = p < .6 ? lerp(1, -1, p / .6) : lerp(-1, 1, q * q * (3 - 2 * q)), fy = p < .6 ? 0 : Math.sin(Math.PI * q), k = this.amp / S, tap = m.tap ? Math.max(0, Math.sin(m.tap + l.p * 6.283)) * 10 : 0, [hx, hy] = see(l.x, o.h + (m.y ?? 0), l.z, a), [gx, gy] = see(l.x * W, 0, l.z, a); const ax = X + gx + fx * this.amp * sd * 1.4 + (m.lean ?? 0), ay = gy - fy * (o.lift ?? 26) * k - 16 * (o.foot ?? 1) - tap - up - fold * (o.h * .55); l.m.set(X + hx, hy, ax + dir * fold * 10, ay, dir, -.1, fy * k * dir * .35 - (up ? dir * .3 : 0)); const e = l.m.e!, n = (o.shoe ?? 'k-shoe') + (f ? '' : 'F'), z = foes().size(n); e.texture = foes().tex(n); e.anchor.set(z.ax, z.ay); e.scale.set((o.foot ?? 1) / z.s * (f || 1), (o.foot ?? 1) / z.s); }
-    if (this.side !== dir) { this.side = dir; for (const l of [...this.l].sort((p, q) => see(p.x, 0, p.z, a)[2] - see(q.x, 0, q.z, a)[2])) this.c.addChild(l.m.c); }
+    if (this.side !== dir) { this.side = dir; for (const l of [...this.l].sort((p, q) => see(p.x, 0, p.z, a)[2] - see(q.x, 0, q.z, a)[2])) (this.o.split && l.x * dir < 0 ? this.front : this.c).addChild(l.m.c); }
   }
 }
 

@@ -24,7 +24,7 @@ export abstract class Beast extends Mob {
   protected low = 0; protected a = 0; protected dt = 0;
   protected moves: Record<string, Move> = {}; protected atk = ''; protected get m() { return this.moves[this.atk]; }
   /** chi vola: a che altezza sta dal pavimento (null = cammina) */ protected air: number | null = null; protected airX: number | null = null; protected airV = 260; /** in volo libero: va dove lo spinge la sua velocità (un tuffo, una picchiata) */ protected glide = false;
-  protected byes: string[] = []; /** come cammina uscendo */ protected outV = 110;
+  /** quanto più in alto della testa va il punto esclamativo */ protected crest = 0; protected byes: string[] = []; /** come cammina uscendo */ protected outV = 110;
   constructor(A: Arena, home: number, hp: number, o: { w?: number; h?: number; dir?: number; mass?: number; person?: boolean; alfa?: boolean } = {}) { super(A, home, hp); if (o.alfa) { this.alfa = true; this.poise = 17; this.rest = 1.2; this.shadow.tint = 0x2c0a0e; } this.w = o.w ?? 46; this.h = o.h ?? 120; this.dir = this.yaw = o.dir ?? -1; this.mass = o.mass ?? (o.alfa ? 1.9 : 1); this.person = !!o.person; this.rock.addChild(this.c, this.gear); this.body.addChild(this.rock); }
 
   /** ALFA: più grosso, non si lascia interrompere da un colpetto, e la sua barra ha la cornice d'oro */ readonly alfa!: boolean;
@@ -101,7 +101,7 @@ export abstract class Beast extends Mob {
     const v = this.view; v.visible = !this.gone; if (this.gone) return; this.dt = dt; const dp = smooth(this.depth); v.position.set(this.x, this.y - 26 * dp); this.shiver(frozen);
     const flat = this.has('flat') ? 1 : 0, L = (this.low = damp(this.low, flat, flat ? 60 : 9, dt)), sq = clamp(this.squash.step(0, dt), -.35, .35), k = this.scale * (1 - .2 * dp), hang = this.has('hang'), pv = hang ? this.h : this.pivot;
     this.body.scale.set((1 - sq * .6) * lerp(1, 1.4, L) * k, (1 + sq) * lerp(1, .22, L) * k); this.rock.pivot.set(0, -pv); this.rock.position.set(0, -pv); this.rock.rotation = (this.tilt.x * (hang ? 1 : .42) + this.spin) * DEG; this.c.scale.set(this.K); this.a = this.yaw * this.turn * DEG; this.pose(dt);
-    this.c.tint = this.dye; this.cast(this.wide * this.w / 46 * k); this.mist(this.c); const g = this.marks, Y = -(this.h + 34) * this.scale; g.clear(); if (this.mode === 'wind' && !this.quiet) this.warn(g, Y, clamp(this.mt / Math.min(.7, this.m?.wind ?? .7))); else this.signs(g, Y); if (this.hot > 0) this.rushMarks(g, Y);
+    this.c.tint = this.dye; this.cast(this.wide * this.w / 46 * k); this.mist(this.c); const g = this.marks, Y = -(this.h + 34 + this.crest) * this.scale; g.clear(); if (this.mode === 'wind' && !this.quiet) this.warn(g, Y, clamp(this.mt / Math.min(.7, this.m?.wind ?? .7))); else this.signs(g, Y); if (this.hot > 0) this.rushMarks(g, Y);
   }
   /** vero = niente punto esclamativo: il preavviso lo dà da sola */ protected quiet = false;
   protected override get mouthY() { return this.y - (this.h + 10) * this.scale; }
