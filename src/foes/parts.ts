@@ -55,9 +55,40 @@ export class Box {
   swap(s: Side, name: string) { this.f.find(o => o.s === s)?.k.swap(name); }
   /** un punto della faccia `s` (u a destra, v in basso, 0..1) nello spazio */
   at(s: Side, u: number, v: number, o: V3 = { x: 0, y: 0, z: 0 }) { const { w, h, d } = this; switch (s) { case 'front': o.x = (u - .5) * w; o.y = h * (1 - v); o.z = d / 2; break; case 'back': o.x = (.5 - u) * w; o.y = h * (1 - v); o.z = -d / 2; break; case 'right': o.x = w / 2; o.y = h * (1 - v); o.z = d / 2 - u * d; break; case 'left': o.x = -w / 2; o.y = h * (1 - v); o.z = -d / 2 + u * d; break; case 'top': o.x = (u - .5) * w; o.y = h; o.z = -d / 2 + v * d; break; case 'bottom': o.x = (u - .5) * w; o.y = 0; o.z = d / 2 - v * d; } return o; }
+  /** un disegno incollato sulla faccia davanti: x e y dal suo centro, y verso il basso, `out` = quanto sporge */
+  patch(k: Skin, x0: number, y0: number, x1: number, y1: number, a: number, X = 0, Y = 0, out = 1, move?: (p: V3) => void) { const v = this.v; k.mesh.visible = Math.cos(a) > .04; if (k.mesh.visible) k.set((u, t, o) => { v.x = lerp(x0, x1, u); v.y = this.h / 2 - lerp(y0, y1, t); v.z = this.d / 2 + out; move?.(v); const [x, y] = see(v.x, v.y, v.z, a); o[0] = X + x; o[1] = Y + y; }); }
   set(a: number, move?: (p: V3) => void, X = 0, Y = 0) {
     const all: P[] = [], v = this.v; for (const { s, k } of this.f) { const q: P[] = []; k.set((u, t, o) => { this.at(s, u, t, v); move?.(v); const [x, y] = see(v.x, v.y, v.z, a); o[0] = X + x; o[1] = Y + y; if ((u === 0 || u === 1) && (t === 0 || t === 1)) q.push([o[0], o[1]]); all.push([o[0], o[1]]); }); const [A, B, C, D] = [q[0], q[1], q[3], q[2]], ar = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) + (C[0] - A[0]) * (D[1] - A[1]) - (C[1] - A[1]) * (D[0] - A[0]); k.mesh.visible = ar > 1; }
     const r = this.o.rim ?? 5; this.rim.clear(); if (r) this.rim.poly(hull(all).flatMap(([x, y]) => [x - r * .6, y - r * .9])).fill(CREAM);
+  }
+}
+
+/**
+ * TORNITO: un volume tondo (il dorso di un mouse, un manico, una testa) con il suo disegno avvolto attorno. Il disegno è
+ * srotolato: il centro è il davanti, i bordi sono la schiena. Girandolo il disegno scorre sul volume, come su un mappamondo.
+ */
+export class Lathe {
+  readonly c = new Container(); readonly skin: Skin; private rim = new Graphics(); private line = new Graphics();
+  /** `rad(v)` = quanto è largo a ogni altezza (0 in cima, 1 in fondo); rx e rz = mezza larghezza e mezza profondità */
+  constructor(name: string, readonly h: number, readonly rx: number, readonly rz: number, private rad: (v: number) => number, private o: { n?: number; lw?: number; rim?: number; open?: boolean } = {}) { this.skin = new Skin(name, 14, o.n ?? 12); this.c.addChild(this.rim, this.skin.mesh, this.line); }
+  /** un punto della superficie: `al` = angolo dal davanti in radianti, v = 0 in cima */
+  at(al: number, v: number, out = 0): V3 { const r = this.rad(v); return { x: Math.sin(al) * (this.rx * r + out), y: this.h * (1 - v), z: Math.cos(al) * (this.rz * r + out) }; }
+  set(a: number, move?: (p: V3) => void, X = 0, Y = 0) {
+    const { rx, rz } = this, d = Math.atan2(rz * Math.sin(a), rx * Math.cos(a)), all: P[] = [], p: V3 = { x: 0, y: 0, z: 0 }; this.skin.set((u, v, o) => { const al = (u - .5) * Math.PI - d, r = this.rad(v); p.x = Math.sin(al) * rx * r; p.y = this.h * (1 - v); p.z = Math.cos(al) * rz * r; move?.(p); const [x, y] = see(p.x, p.y, p.z, a); o[0] = X + x; o[1] = Y + y; if (u === 0 || u === 1 || v === 0 || v === 1) all.push([o[0], o[1]]); });
+    const uv = this.skin.mesh.geometry.attributes.aUV.buffer.data as Float32Array, { nx, ny } = this.skin; for (let j = 0, k = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, k += 2) uv[k] = ((i / nx - .5) * Math.PI - d) / (2 * Math.PI) + .5; this.skin.mesh.geometry.attributes.aUV.buffer.update();
+    const H = hull(all), w = this.o.lw ?? 5.5; this.rim.clear(); this.line.clear(); if (this.o.rim !== 0) this.rim.poly(H.flatMap(([x, y]) => [x - 3.4, y - 4.6])).fill(CREAM); if (w) ink(this.line, [...H, H[0], H[1]], t => w * (.7 + .5 * Math.sin(t * 9 + 1) ** 2), INK);
+  }
+}
+
+/** COLLO, tentacolo, proboscide: una striscia lunga che segue una curva e si allunga se serve */
+export class Neck {
+  readonly s: Strip; /** direzione in fondo */ a = 0;
+  constructor(name: string, readonly L: number, n = 16) { this.s = new Strip(name, n); }
+  /** quattro punti: partenza, due che tirano la curva, arrivo */
+  set(p0: P, p1: P, p2: P, p3: P) {
+    const N = 22, q: P[] = [], len = [0], at = (t: number): P => { const i = 1 - t, a = i * i * i, b = 3 * i * i * t, c = 3 * i * t * t, d = t * t * t; return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]]; };
+    for (let i = 0; i <= N; i++) { q.push(at(i / N)); if (i) len.push(len[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])); } const T = len[N]; this.a = Math.atan2(p3[1] - q[N - 1][1], p3[0] - q[N - 1][0]);
+    this.s.bend((u, o) => { const w = clamp(u / this.L) * T, e = u < 0 ? u : u > this.L ? u - this.L : 0; let i = 1; while (i < N && len[i] < w) i++; const k = (w - len[i - 1]) / Math.max(.01, len[i] - len[i - 1]), a = q[i - 1], b = q[i], A = q[Math.max(0, i - 2)], B = q[Math.min(N, i + 1)]; o.a = Math.atan2(B[1] - A[1], B[0] - A[0]); o.x = lerp(a[0], b[0], k) + Math.cos(o.a) * e; o.y = lerp(a[1], b[1], k) + Math.sin(o.a) * e; }); return this;
   }
 }
 

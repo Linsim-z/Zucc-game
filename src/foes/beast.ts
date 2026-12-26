@@ -23,9 +23,14 @@ export abstract class Beast extends Mob {
   /** il corpo, in unità del disegno (`K` = quante unità di gioco vale una) */ protected readonly c = new Container(); protected readonly rock = new Container(); protected K = .36; /** gradi fra di fronte e tre quarti */ protected turn = 40; /** il corpo si inclina attorno a questo punto, sopra i piedi */ protected pivot = 60; protected wide = 1;
   protected low = 0; protected a = 0; protected dt = 0;
   protected moves: Record<string, Move> = {}; protected atk = ''; protected get m() { return this.moves[this.atk]; }
-  /** chi vola: a che altezza sta dal pavimento (null = cammina) */ protected air: number | null = null; protected airX: number | null = null; protected airV = 260;
+  /** chi vola: a che altezza sta dal pavimento (null = cammina) */ protected air: number | null = null; protected airX: number | null = null; protected airV = 260; /** in volo libero: va dove lo spinge la sua velocità (un tuffo, una picchiata) */ protected glide = false;
   protected byes: string[] = []; /** come cammina uscendo */ protected outV = 110;
-  constructor(A: Arena, home: number, hp: number, o: { w?: number; h?: number; dir?: number; mass?: number; person?: boolean } = {}) { super(A, home, hp); this.w = o.w ?? 46; this.h = o.h ?? 120; this.dir = this.yaw = o.dir ?? -1; this.mass = o.mass ?? 1; this.person = !!o.person; this.rock.addChild(this.c, this.gear); this.body.addChild(this.rock); }
+  constructor(A: Arena, home: number, hp: number, o: { w?: number; h?: number; dir?: number; mass?: number; person?: boolean; alfa?: boolean } = {}) { super(A, home, hp); if (o.alfa) { this.alfa = true; this.poise = 17; this.rest = 1.2; this.shadow.tint = 0x2c0a0e; } this.w = o.w ?? 46; this.h = o.h ?? 120; this.dir = this.yaw = o.dir ?? -1; this.mass = o.mass ?? (o.alfa ? 1.9 : 1); this.person = !!o.person; this.rock.addChild(this.c, this.gear); this.body.addChild(this.rock); }
+
+  /** ALFA: più grosso, non si lascia interrompere da un colpetto, e la sua barra ha la cornice d'oro */ readonly alfa!: boolean;
+  override bar(g: Graphics) {
+    if (!this.alfa) { super.bar(g); return; } if (this.ko > 0 || this.gone || this.coming || this.hp >= this.max && this.barT <= 0) return; const w = 176, x = this.x - w / 2, y = this.y + 20, q = this.hp / this.max; g.poly([x - 9, y - 6, x + w + 9, y - 7, x + w + 6, y + 16, x - 11, y + 17]).fill({ color: 0x17151a, alpha: .94 }).poly([x - 9, y - 6, x + w + 9, y - 7, x + w + 6, y + 16, x - 11, y + 17]).stroke({ color: 0xc9973c, width: 2.4 }); if (this.lag > this.hp) g.rect(x, y, w * this.lag / this.max, 9).fill(0xf3eadc); if (q > 0) g.rect(x, y, w * q, 9).fill(0xb0503f).rect(x, y, w * q, 3).fill({ color: 0xe6a08a, alpha: .8 }); g.poly([x - 20, y + 4.5, x - 9, y - 7, x + 2, y + 4.5, x - 9, y + 16]).fill(0xc9973c).poly([x - 15, y + 4.5, x - 9, y - 2, x - 3, y + 4.5, x - 9, y + 11]).fill(0x5d3339);
+  }
 
   // ------------------------------------------------------------ canali morbidi
   private qs: Record<string, number> = {}; private sp: Record<string, Spring> = {};
@@ -60,11 +65,13 @@ export abstract class Beast extends Mob {
       default: this.go('idle');
     }
   }
+  /** passa davanti a chi si comanda (per afferrarlo, o per finirgli addosso) e poi torna al suo posto */ protected ahead(on: boolean) { const p = on ? this.A.front : this.A.mid; if (this.view.parent !== p && this.view.parent) p.addChild(this.view); }
   /** cammina verso la preda fino a `stop`, indietreggia se è sotto `min` */
   protected stalk(dt: number, d: number, v: number, stop: number, min = 0) { const a = Math.abs(d), s = Math.sign(d) || 1; this.walk(a > stop ? s * v : a < min ? -s * v * .7 : 0, dt, 6); }
 
   protected override fly(dt: number) {
     if (this.air === null || this.held || this.has('hang') || this.out || this.has('stun') || this.has('flat') || this.has('sleep')) { super.fly(dt); return; }
+    if (this.glide) { const [l, r] = this.A.bounds; this.grounded = false; this.x = clamp(this.x + this.vx * dt, l + this.w, r - this.w); this.y = Math.min(this.A.G, this.y + this.vy * dt); this.free(dt); return; }
     const A = this.A, ty = A.G - this.air + 14 * noise1(this.t * .8, this.n) * 2; this.grounded = false; this.vy = damp(this.vy, clamp((ty - this.y) * 4, -520, 520), 6, dt); if (this.airX !== null) this.vx = damp(this.vx, clamp((this.airX - this.x) * 3, -this.airV, this.airV) * this.pace, 4, dt); else this.vx *= Math.exp(-2.4 * dt);
     this.x += this.vx * dt; this.y = Math.min(A.G - 2, this.y + this.vy * dt); const [l, r] = A.bounds; this.x = clamp(this.x, l + this.w, r - this.w); this.spin = damp(this.spin, Math.round(this.spin / 360) * 360, 8, dt); this.free(dt);
   }
