@@ -25,7 +25,7 @@ export class Stapler extends Beast {
   private pinAt(x: number, T: number) { const s = part('sp-shot', 0, 0, .5); this.A.add(s, 'front', (_, t) => { s.position.set(x, this.A.G - 4 - 8 * (1 - ease.out3(clamp(t * 12)))); s.rotation = Math.PI * 0 + .08; s.alpha = clamp((T - t) * 5); return t < T; }); }
   private fire() {
     const A = this.A, p = this.prey; this.ammo--; this.clack = 1; this.jolt('rec', -9); const [x, y] = this.world(Math.sin(this.a) * 210, -(LEG + 96)), d = Math.hypot(p.x - x, p.y - 104 - y) || 1, v = 780, c = new Container(), s = part('sp-shot', 0, 0, .66); s.rotation = Math.PI / 2; c.addChild(s); A.sfx('snap', .8, 1.25, x); A.sfx('clink', .4, 1.5, x); A.fx.sparks(x, y, 5, 0xffe2ae, .7);
-    A.shoot({ x, y, vx: (p.x - x) / d * v, vy: (p.y - 104 - y) / d * v + A.rnd(-26, 26), g: 120, r: 15, dmg: 6, life: 2, c, from: this, wild: this.has('drunk'), up: q => { c.rotation = Math.atan2(q.vy, q.vx); }, blow: { kind: 'cut', kx: 90 }, end: q => { if (!q.mine && Math.abs(A.me.x - q.x) < 64 && Math.abs(A.me.y - 104 - q.y) < 120) { A.weigh(this, .55); A.later(1.2, () => A.weigh(this)); } else if (q.y > A.G - 26) this.pinAt(q.x, 1.6); } });
+    A.shoot({ x, y, vx: (p.x - x) / d * v, vy: (p.y - 104 - y) / d * v + A.rnd(-26, 26), g: 120, r: 15, dmg: 6, life: 2, c, from: this, wild: this.has('drunk'), up: q => { c.rotation = Math.atan2(q.vy, q.vx); }, blow: { kind: 'cut', kx: 90 }, got: () => { A.weigh(this, .55); A.later(1.2, () => A.weigh(this)); }, end: q => { if (q.y > A.G - 26) this.pinAt(q.x, 1.6); } });
   }
   protected override extra(dt: number) {
     if (this.mode === 'idle' && this.ammo <= 0) { this.go('vuota'); this.say('Punti finiti.', 1.3); this.A.sfx('creak', .8, .6, this.x); }

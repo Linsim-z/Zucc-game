@@ -37,6 +37,7 @@ const KIND: Record<Kind, { a: number; b: number; sfx: Sfx }> = {
 export interface ShotDef {
   x: number; y: number; vx: number; vy: number; r: number; g?: number; life?: number; mine?: boolean; wild?: boolean; dmg: number; c: Container; spin?: number; bounce?: number; pierce?: boolean; free?: boolean;
   blow?: Partial<Blow>; up?(s: Shot, dt: number): void; hit?(s: Shot, f: Foe): boolean | void; end?(s: Shot): void; from?: Foe;
+  /** un proiettile nemico è arrivato davvero a chi si comanda (non schivato, non rimandato) */ got?(s: Shot): void;
 }
 export class Shot { t = 0; dead = false; mine: boolean; bounces = 0; readonly seen = new Set<Foe>(); constructor(readonly d: ShotDef, public x = d.x, public y = d.y, public vx = d.vx, public vy = d.vy, public dmg = d.dmg) { this.mine = !!d.mine; d.c.position.set(x, y); } }
 export class Thing { t = 0; dead = false; constructor(readonly c: Container, readonly up: (dt: number, t: number) => unknown, readonly real: boolean) {} kill() { this.dead = true; } }
@@ -170,7 +171,7 @@ export class Arena {
       if (!d.free) { const fl = this.floor(s.x, s.y - s.vy * dt, s.y + d.r), [l, r] = this.bounds, max = d.bounce ?? 0; let b = false; if (s.y + d.r > fl && s.vy > 0) { s.y = fl - d.r; s.vy *= -.82; b = true; } if (s.x < l + d.r && s.vx < 0 || s.x > r - d.r && s.vx > 0) { s.vx *= -1; b = true; } if (b) { if (s.bounces++ >= max) { s.dead = true; d.end?.(s); this.fx.dust(s.x, s.y + d.r, 0, 2, .5); continue; } this.sfx('tock', .5, 1, s.x); this.fx.dust(s.x, s.y + d.r, 0, 2, .5); } }
       if (s.mine || d.wild) for (const f of this.live) if (f !== d.from || s.mine) { if (s.seen.has(f) || Math.abs(f.x - s.x) > f.w + d.r || s.y - d.r > f.y || s.y + d.r < f.y - f.h * f.scale) continue; s.seen.add(f); if (d.hit?.(s, f) === false) continue; if (s.dmg > 0) this.hit(f, { dmg: s.dmg, dir: Math.sign(s.vx) || 1, at: { x: s.x, y: s.y }, ...d.blow }); if (!d.pierce) { s.dead = true; d.end?.(s); break; } }
       if (s.dead || s.mine) continue; const L = this.lure; if (L && Math.abs(L.x - s.x) < 40 + d.r && s.y > L.y - 220 && s.y < L.y + 10 && s.t > .15) { L.hurt(s); this.popShot(s); continue; }
-      const m = this.me; if (Math.abs(m.x - s.x) < 34 + d.r && s.y > m.y - 214 && s.y < m.y + 6) { if (this.hurt(s.dmg, s.x - s.vx, s)) this.popShot(s); else if (!s.mine && this.kit.eats) this.popShot(s); }
+      const m = this.me; if (Math.abs(m.x - s.x) < 34 + d.r && s.y > m.y - 214 && s.y < m.y + 6) { if (this.hurt(s.dmg, s.x - s.vx, s)) { s.d.got?.(s); this.popShot(s); } else if (!s.mine && this.kit.eats) this.popShot(s); }
     }
     for (const s of this.shots) if (s.dead && !s.d.c.destroyed) s.d.c.destroy({ children: true }); this.shots = this.shots.filter(s => !s.dead);
   }
