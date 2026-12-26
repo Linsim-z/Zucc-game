@@ -2,11 +2,21 @@ import { Mesh, MeshGeometry } from 'pixi.js';
 import { Props, PropsData } from '../fx/diorama';
 import GEN from './art.generated.json';
 
-/** I pezzi disegnati di chi abita i piani (tools/art/build_foes.mjs). Si caricano prima di aprire la scena. */
-let P: Props | null = null;
-export const loadFoes = async () => (P ??= await Props.load('foes', GEN as unknown as PropsData));
-export const foes = () => P!;
-export const freeFoes = () => { P?.free(); P = null; };
+/**
+ * I pezzi disegnati di chi abita i piani (tools/art/build_foes.mjs). Ogni creatura ha i suoi fogli e si caricano solo
+ * quelli che servono: chi li tiene aperti dice come si chiama (`who`), e quando non li tiene più nessuno si liberano.
+ */
+const P = new Props(GEN as unknown as PropsData, [], {}, 'foes'), held = new Map<string, Set<string>>(), group = (f: string) => f.replace(/-\d+\.\w+$/, '');
+export async function holdFoes(who: string, groups: string[]) {
+  const mine = held.get(who) ?? new Set<string>(); held.set(who, mine); for (const g of groups) mine.add(g); await P.more(f => groups.includes(group(f))); sweep();
+}
+/** senza `groups` lascia tutto quello che teneva */
+export function dropFoes(who: string, groups?: string[]) { const mine = held.get(who); if (!mine) return; if (groups) for (const g of groups) mine.delete(g); if (!groups || !mine.size) held.delete(who); sweep(); }
+const sweep = () => { const on = new Set([...held.values()].flatMap(s => [...s])); P.less(f => !on.has(group(f))); };
+/** chi sta al primo piano */
+export const loadFoes = () => holdFoes('piano', ['folk', 'chair', 'desk', 'board', 'table']);
+export const freeFoes = () => dropFoes('piano');
+export const foes = () => P;
 /** un pezzo pronto, appoggiato al suo perno */
 export const part = (n: string, x = 0, y = 0, k = 1) => foes().sprite(n, x, y, k);
 
@@ -34,9 +44,9 @@ export class Strip {
     this.mesh.geometry.attributes.aPosition.buffer.update();
   }
 }
-/** arto di gomma fra due punti: L = quanto è lungo, (ex, ey) = verso dove punta il gomito. Restituisce la direzione del polso */
-export function hose(s: Strip, x0: number, y0: number, x1: number, y1: number, L: number, ex: number, ey: number) {
+/** arto di gomma fra due punti: L = quanto è lungo, (ex, ey) = verso dove punta il gomito, z = quanto è accorciato rispetto al disegno. Restituisce la direzione del polso */
+export function hose(s: Strip, x0: number, y0: number, x1: number, y1: number, L: number, ex: number, ey: number, z = 1) {
   let dx = x1 - x0, dy = y1 - y0; const d = Math.max(1, Math.hypot(dx, dy)), nx = -dy / d, ny = dx / d, h = d < L ? Math.sqrt(L * L - d * d) * .5 : 0, k = Math.max(-1, Math.min(1, (nx * ex + ny * ey) * 2.4)), bx = x0 + dx / 2 + nx * h * 1.5 * k, by = y0 + dy / 2 + ny * h * 1.5 * k; dx = x1 - bx; dy = y1 - by;
-  s.bend((u, o) => { const t = Math.max(0, Math.min(1, u / L)), i = 1 - t, tx = i * (bx - x0) + t * (x1 - bx), ty = i * (by - y0) + t * (y1 - by), l = Math.hypot(tx, ty) || 1, e = u < 0 ? u : u > L ? u - L : 0; o.x = i * i * x0 + 2 * i * t * bx + t * t * x1 + tx / l * e; o.y = i * i * y0 + 2 * i * t * by + t * t * y1 + ty / l * e; o.a = Math.atan2(ty, tx); });
+  s.bend((u, o) => { if (u > 0) u = u < L / z ? u * z : L + u - L / z; const t = Math.max(0, Math.min(1, u / L)), i = 1 - t, tx = i * (bx - x0) + t * (x1 - bx), ty = i * (by - y0) + t * (y1 - by), l = Math.hypot(tx, ty) || 1, e = u < 0 ? u : u > L ? u - L : 0; o.x = i * i * x0 + 2 * i * t * bx + t * t * x1 + tx / l * e; o.y = i * i * y0 + 2 * i * t * by + t * t * y1 + ty / l * e; o.a = Math.atan2(ty, tx); });
   return Math.atan2(dy, dx);
 }

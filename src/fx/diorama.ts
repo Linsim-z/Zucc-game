@@ -20,14 +20,18 @@ export interface PropsData { atlas: string[]; f: Record<string, number[]>; t: Re
 /** ogni nome è un ritaglio di un foglio, con il suo punto d'appoggio e la sua scala */
 export class Props {
   private cut = new Map<string, Texture>();
-  constructor(readonly d: PropsData, private sheets: Texture[], private strips: Record<string, Texture>, private dir = '') {}
+  constructor(readonly d: PropsData, private sheets: (Texture | null)[], private strips: Record<string, Texture>, private dir = '') {}
   static async load(dir: string, d: PropsData) {
     const [a, t] = await Promise.all([Promise.all(d.atlas.map(f => loadTexture(`./assets/${dir}/${f}`, { mip: true }))), Promise.all(Object.keys(d.t).map(async n => [n, await loadTexture(`./assets/${dir}/${n}.webp`, { mip: true, repeat: true })] as const))]);
     return new Props(d, a, Object.fromEntries(t), dir);
   }
+  /** scarica anche questi fogli, se non ci sono già: serve a chi non li vuole tutti insieme */
+  async more(need: (file: string) => boolean) { await Promise.all(this.d.atlas.map(async (f, i) => { if (!this.sheets[i] && need(f)) this.sheets[i] = await loadTexture(`./assets/${this.dir}/${f}`, { mip: true }); })); }
+  /** libera i fogli che non servono più a nessuno */
+  less(drop: (file: string) => boolean) { this.d.atlas.forEach((f, i) => { if (!this.sheets[i] || !drop(f)) return; this.sheets[i] = null; for (const [n, t] of this.cut) if (this.d.f[n][0] === i) { this.cut.delete(n); t.destroy(); } dropTexture(`./assets/${this.dir}/${f}`); }); }
   /** libera la memoria della scheda video quando la scena si chiude: chi torna qui li ricarica mentre le porte sono chiuse */
   free() { for (const f of [...this.d.atlas, ...Object.keys(this.d.t).map(n => n + '.webp')]) dropTexture(`./assets/${this.dir}/${f}`); }
-  tex(n: string) { let t = this.cut.get(n); if (!t) { const f = this.d.f[n]; if (!f) throw new Error(`Manca il pezzo «${n}»`); t = new Texture({ source: this.sheets[f[0]].source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); this.cut.set(n, t); } return t; }
+  tex(n: string) { let t = this.cut.get(n); if (!t) { const f = this.d.f[n]; if (!f) throw new Error(`Manca il pezzo «${n}»`); const S = this.sheets[f[0]]; if (!S) throw new Error(`Il foglio di «${n}» non è ancora caricato`); t = new Texture({ source: S.source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); this.cut.set(n, t); } return t; }
   /** misure in unità di gioco: larghezza, altezza e punto d'appoggio */
   size(n: string) { const [, , , w, h, ax, ay, s] = this.d.f[n]; return { w: w / s, h: h / s, ax: ax / w, ay: ay / h, s }; }
   sprite(n: string, x = 0, y = 0, k = 1) { const z = this.size(n), s = new Sprite(this.tex(n)); s.anchor.set(z.ax, z.ay); s.scale.set(k / z.s); s.position.set(x, y); return s; }

@@ -10,8 +10,8 @@ import { Scene, VH, game } from '../engine/app';
 import { characterTexture } from '../engine/assets';
 import type { Btn } from '../engine/input';
 import { clamp, damp } from '../engine/math';
-import { loadFoes } from '../foes/art';
-import { FOES } from '../foes';
+import { holdFoes } from '../foes/art';
+import { FOES, sheetsOf } from '../foes';
 import { Meeting } from '../foes/meeting';
 
 /**
@@ -35,4 +35,4 @@ class Bench implements Scene {
 }
 await Promise.all(['600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '600 20px "Grenze Gotisch"'].map(f => document.fonts.load(f)));
 await game.init(document.getElementById('game')!, q); (window as unknown as { __game: typeof game }).__game = game; const id = q.get('id') ?? 'tacmar';
-await game.go(async () => { const [tex] = await Promise.all([characterTexture(id), loadFoes(), loadArt('foe'), loadArt(id), ...needs(id).map(n => characterTexture(n))]); const b = new Bench(id, tex); (window as unknown as { bench: Bench }).bench = b; return b; }, 'T', 'Banco');
+await game.go(async () => { const [tex] = await Promise.all([characterTexture(id), holdFoes('banco', sheetsOf((q.get('foes') ?? 'numb').split(','))), loadArt('foe'), loadArt(id), ...needs(id).map(n => characterTexture(n))]); const b = new Bench(id, tex); (window as unknown as { bench: Bench }).bench = b; return b; }, 'T', 'Banco');
