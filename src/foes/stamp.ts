@@ -22,9 +22,9 @@ export class Stamp extends Beast {
   }
   private draw_() { const A = this.A, r = A.rnd(), own = !this.mini; if (r < .16) return 3; if (r < .36 && own && !this.copies && A.live.length < 6) return 2; if (r < .58 && A.live.some(o => o !== this && !o.prop && Math.abs(o.x - this.x) < 520)) return 1; return 0; }
   override frail(b: Blow) { return super.frail(b) * (this.mode === 'incollato' ? 1.55 : 1); }
-  private ground() { this.air = null; this.glide = false; this.vx = 0; this.vy = 0; this.y = Math.min(this.y, this.A.G); this.ahead(false); }
-  protected override fumble() { this.ground(); }
-  protected override gone_(d: number) { this.ground(); super.gone_(d); }
+  private ground() { this.air = null; this.glide = false; this.vx = 0; this.vy = 0; this.y = Math.min(this.y, this.A.G); }
+  protected override fumble() { this.ground(); this.ahead(false); }
+  protected override gone_(d: number) { this.ground(); this.ahead(false); super.gone_(d); }
   /** su, sopra la testa, e giù */
   private fly_(dt: number, t: number) {
     const A = this.A; if (t < .5) { const p = this.prey.x; this.sx = damp(this.sx, p, 6, dt); this.vx = (this.sx - this.x) * 9; this.vy = (A.G - 370 - this.y) * 8; if (t > .1) this.ahead(true); return true; } if (t < .68) { this.vx = 0; this.vy = -60; return true; } if (!this.down) { this.down = true; A.sfx('whoosh', .7, .7, this.x); } this.vy = 2700; this.vx = 0; if (this.y < A.G - 2) return true;
@@ -41,7 +41,7 @@ export class Stamp extends Beast {
     if (this.mode === 'rest' && !this.hitMe && this.down && !this.has('stun')) { this.down = false; this.go('incollato'); return true; } if (this.mode !== 'incollato') return false;
     this.walk(0, dt); if (this.mt > .45 && this.mt - dt <= .45) this.A.sfx('stick', .6, .8, this.x); if (this.mt > 1.5) { this.A.sfx('pop', .8, .7, this.x); this.jolt('sq', 9); this.vy = -340; this.grounded = false; this.go('idle'); this.wait = .5; } return true;
   }
-  protected roam(dt: number, d: number) { if (!this.grounded) return; this.walk(0, dt, 16); this.hopT -= dt; if (this.hopT < 0) { this.hopT = .5; const a = Math.abs(d); this.vx = Math.sign(d) * (a > 240 ? 230 : a < 130 ? -190 : 0); this.vy = -300; this.grounded = false; this.A.sfx('tock', .22, 1.2, this.x); this.jolt('sq', 4); } }
+  protected roam(dt: number, d: number) { if (!this.grounded) return; this.walk(0, dt, 16); this.hopT -= dt; if (this.hopT < 0) { this.hopT = .5; this.ahead(false); const a = Math.abs(d); this.vx = Math.sign(d) * (a > 240 ? 230 : a < 130 ? -190 : 0); this.vy = -300; this.grounded = false; this.A.sfx('tock', .22, 1.2, this.x); this.jolt('sq', 4); } }
 
   protected pose(dt: number) {
     const f = this.feel, a = this.a, t = this.t, w = this.wq, stuck = this.mode === 'incollato', sq = this.s('sq', 0, 300, 13) * .03, cr = this.q('cr', this.mode === 'wind' ? .2 * ease.out2(w) : 0, 12), up = this.air !== null, pull = stuck ? .1 + .16 * Math.abs(Math.sin(t * 9)) * clamp(this.mt * 2) : 0, st = 1 + sq - cr + pull + (up ? (this.down ? .16 : .06) : this.grounded ? .012 * Math.sin(t * 3) : .06), wd = 1 / Math.sqrt(Math.max(.4, st)), tilt = this.q('ti', up && !this.down ? -.12 * this.dir : 0, 12) + this.s('kick', 0, 220, 9) * .01, sway = this.s('sw', clamp(-this.vx / 1500, -.3, .3), 120, 7) + (stuck ? .1 * Math.sin(t * 13) : 0);

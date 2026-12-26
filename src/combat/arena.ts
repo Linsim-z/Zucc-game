@@ -144,7 +144,7 @@ export class Arena {
   /** colpisce chi si comanda, se non è protetto. Durante lo scatto non lo prende nessuno */
   hurt(dmg: number, x: number, s?: Shot, o: { kx?: number; ky?: number } = {}) {
     const m = this.me, k = this.kit; if (k.hp <= 0 || this.graceT > 0) return false; if (m.dashing) { if (this.t - this.slipT > .4) this.dodged++; this.slipT = this.t; return false; }
-    const v = k.guard(dmg, x, s); if (v <= 0) return false; k.hp = Math.max(0, k.hp - v); const d = Math.sign(m.x - x) || 1; if (!m.doing) { m.vx += d * (o.kx ?? 190); if (o.ky) { m.vy = -o.ky; m.grounded = false; } } m.kick(-1.6); m.flinch(d, clamp(v / 14, .5, 1.2)); k.flash = 1; this.taken++; this.graceT = this.grace; this.number(v, m.x, m.y - 236, false, 0xd0705c, '-'); this.sfx('thud', .5, 1.3); this.shake(clamp(v / 50, .2, .45)); if (this.grace) this.freeze(.05); if (k.hp <= 0) k.tired(); return true;
+    const v = k.guard(Math.round(dmg), x, s); if (v <= 0) return false; k.hp = Math.max(0, k.hp - v); const d = Math.sign(m.x - x) || 1; if (!m.doing) { m.vx += d * (o.kx ?? 190); if (o.ky) { m.vy = -o.ky; m.grounded = false; } } m.kick(-1.6); m.flinch(d, clamp(v / 14, .5, 1.2)); k.flash = 1; this.taken++; this.graceT = this.grace; this.number(Math.max(1, Math.round(v)), m.x, m.y - 236, false, 0xd0705c, '-'); this.sfx('thud', .5, 1.3); this.shake(clamp(v / 50, .2, .45)); if (this.grace) this.freeze(.05); if (k.hp <= 0) k.tired(); return true;
   }
   private slipT = -9;
   /** un morso, una testata, un'onda a terra: prende chi si comanda se sta nel riquadro */

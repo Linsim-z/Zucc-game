@@ -14,7 +14,7 @@ export async function holdFoes(who: string, groups: string[]) {
 export function dropFoes(who: string, groups?: string[]) { const mine = held.get(who); if (!mine) return; if (groups) for (const g of groups) mine.delete(g); if (!groups || !mine.size) held.delete(who); sweep(); }
 const sweep = () => { const on = new Set([...held.values()].flatMap(s => [...s])); P.less(f => !on.has(group(f))); };
 /** chi sta al primo piano */
-export const loadFoes = () => holdFoes('piano', ['folk', 'chair', 'desk', 'board', 'table']);
+export const loadFoes = () => holdFoes('piano', ['folk', 'hands', 'chair', 'desk', 'board', 'table']);
 export const freeFoes = () => dropFoes('piano');
 export const foes = () => P;
 /** un pezzo pronto, appoggiato al suo perno */

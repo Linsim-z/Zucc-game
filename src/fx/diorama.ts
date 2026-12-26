@@ -32,6 +32,7 @@ export class Props {
   /** libera la memoria della scheda video quando la scena si chiude: chi torna qui li ricarica mentre le porte sono chiuse */
   free() { for (const f of [...this.d.atlas, ...Object.keys(this.d.t).map(n => n + '.webp')]) dropTexture(`./assets/${this.dir}/${f}`); }
   tex(n: string) { let t = this.cut.get(n); if (!t) { const f = this.d.f[n]; if (!f) throw new Error(`Manca il pezzo «${n}»`); const S = this.sheets[f[0]]; if (!S) throw new Error(`Il foglio di «${n}» non è ancora caricato`); t = new Texture({ source: S.source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); this.cut.set(n, t); } return t; }
+  has(n: string) { return n in this.d.f; }
   /** misure in unità di gioco: larghezza, altezza e punto d'appoggio */
   size(n: string) { const [, , , w, h, ax, ay, s] = this.d.f[n]; return { w: w / s, h: h / s, ax: ax / w, ay: ay / h, s }; }
   sprite(n: string, x = 0, y = 0, k = 1) { const z = this.size(n), s = new Sprite(this.tex(n)); s.anchor.set(z.ax, z.ay); s.scale.set(k / z.s); s.position.set(x, y); return s; }

@@ -6,7 +6,15 @@ import { Lunch } from './lunch';
 import { Captcha } from './captcha';
 import { Cells } from './cells';
 import { Chair } from './chair';
+import { Consultant } from './consultant';
 import { Cursor } from './cursor';
+import { Cv } from './cv';
+import { Headless } from './headless';
+import { Receipts } from './receipts';
+import { Remote } from './remote';
+import { Sisyphus } from './sisyphus';
+import { Twin } from './twins';
+import { Vampire } from './vampire';
 import { Numb } from './numb';
 import { Moth } from './postits';
 import { Progress } from './progress';
@@ -29,7 +37,9 @@ export const FOES: Record<string, (A: Arena, x: number, i?: number) => Foe> = {
   toggle: (A, x) => new Toggle(A, x), radio: (A, x) => new Radio(A, x), progress: (A, x) => new Progress(A, x), stars: (A, x) => new Stars(A, x),
   search: (A, x) => new Search(A, x), badge: (A, x) => new Badge(A, x), cells: (A, x) => new Cells(A, x), cursor: (A, x) => new Cursor(A, x), captcha: (A, x) => new Captcha(A, x), tabs: (A, x) => new Tabs(A, x),
   stapler: (A, x) => new Stapler(A, x), mouse: (A, x) => new Mouse(A, x), lunch: (A, x) => new Lunch(A, x), wetfloor: (A, x) => new WetFloor(A, x), stamp: (A, x) => new Stamp(A, x), vending: (A, x) => new Vending(A, x), turnstile: (A, x) => new Turnstile(A, x),
+  cv: (A, x) => new Cv(A, x), sisyphus: (A, x) => new Sisyphus(A, x), remote: (A, x) => new Remote(A, x), receipts: (A, x) => new Receipts(A, x), headless: (A, x) => new Headless(A, x), consultant: (A, x) => new Consultant(A, x),
+  twins: (A, x) => new Twin(A, x), vampire: (A, x) => new Vampire(A, x),
 };
 /** i fogli da disegno che servono a ciascuno (gruppi di tools/art/build_foes.mjs). Chi non è in elenco usa i pezzi comuni e un gruppo con il suo nome */
-const SHEETS: Record<string, string[]> = { numb: ['folk'], toast: ['desk'], postits: ['desk'], chair: ['chair'], priority: ['desk'], meeting: ['folk', 'chair', 'desk', 'board', 'table'] };
+const SHEETS: Record<string, string[]> = { ...Object.fromEntries(['cv', 'sisyphus', 'remote', 'receipts', 'headless', 'consultant', 'twins', 'vampire'].map(k => [k, ['hands', k]])), numb: ['folk', 'hands'], toast: ['desk'], postits: ['desk'], chair: ['chair'], priority: ['desk'], meeting: ['folk', 'hands', 'chair', 'desk', 'board', 'table'] };
 export const sheetsOf = (ids: string[]) => [...new Set(ids.flatMap(k => SHEETS[k] ?? ['kit', k]))];
