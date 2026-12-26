@@ -111,7 +111,7 @@ export abstract class Foe {
   /** ombra a terra: si stringe e sbiadisce quando è in aria */
   protected cast(k = 1) { this.shadow.position.y = this.A.G - this.y + 2; const h = clamp((this.A.G - this.y) / 420); this.shadow.scale.set((1.35 - .65 * h) * k, .17 - .08 * h); this.shadow.alpha = .8 - .55 * h; }
   /** attacco in arrivo: q = quanto manca, da 0 a 1 */
-  protected warn(g: Graphics, y: number, q: number, x = 0) { const k = ease.outBack(clamp(q * 3)); g.poly([x - 5 * k, y - 34 * k, x + 6 * k, y - 34 * k, x + 3 * k, y - 8 * k, x - 2 * k, y - 8 * k]).fill(0xe0683c).circle(x, y, 4.5 * k).fill(0xe0683c); }
+  protected warn(g: Graphics, y: number, q: number, x = 0) { if (this.A.muteT > 0) return; const k = ease.outBack(clamp(q * 3)); g.poly([x - 5 * k, y - 34 * k, x + 6 * k, y - 34 * k, x + 3 * k, y - 8 * k, x - 2 * k, y - 8 * k]).fill(0xe0683c).circle(x, y, 4.5 * k).fill(0xe0683c); }
   /** segni sopra la testa: stelline, note, bolle, sonno, bersaglio */
   protected signs(g: Graphics, y: number) {
     const T = this.t; if (this.has('stun') || this.has('open')) for (let i = 0; i < 3; i++) { const a = T * 4.4 + i * 2.094, x = Math.cos(a) * 34, z = Math.sin(a), k = 6 + 2.5 * z; g.star(x + Math.sin(this.tilt.x * .0175) * this.h * .76, y + z * 8 + 6, 4, k, k * .42, a).fill({ color: 0xffc46b, alpha: .65 + .35 * z }); }

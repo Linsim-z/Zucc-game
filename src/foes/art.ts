@@ -34,8 +34,8 @@ export class Strip {
     this.mesh = new Mesh({ geometry: new MeshGeometry({ positions: this.pos, uvs: uv, indices: ix }), texture: foes().tex(name) });
   }
   swap(name: string) { this.mesh.texture = foes().tex(name); const z = foes().size(name), L = this.up ? z.h : z.w, C = this.up ? z.w : z.h; this.len = L; this.u0 = -(this.up ? z.ay : z.ax) * L; this.c0 = -(this.up ? z.ax : z.ay) * C; this.c1 = this.c0 + C; }
-  bend(along: (u: number, o: Spot) => void) {
-    const p = this.pos, n = this.n; for (let i = 0; i <= n; i++) { along(this.u0 + this.len * i / n, O); const c = Math.cos(O.a), s = Math.sin(O.a), j = i * 4; if (this.up) { p[j] = O.x + c * this.c0; p[j + 1] = O.y + s * this.c0; p[j + 2] = O.x + c * this.c1; p[j + 3] = O.y + s * this.c1; } else { p[j] = O.x - s * this.c0; p[j + 1] = O.y + c * this.c0; p[j + 2] = O.x - s * this.c1; p[j + 3] = O.y + c * this.c1; } }
+  bend(along: (u: number, o: Spot) => void, floor = 1e9) {
+    const p = this.pos, n = this.n; for (let i = 0; i <= n; i++) { along(this.u0 + this.len * i / n, O); const c = Math.cos(O.a), s = Math.sin(O.a), j = i * 4; if (this.up) { p[j] = O.x + c * this.c0; p[j + 1] = O.y + s * this.c0; p[j + 2] = O.x + c * this.c1; p[j + 3] = O.y + s * this.c1; } else { p[j] = O.x - s * this.c0; p[j + 1] = O.y + c * this.c0; p[j + 2] = O.x - s * this.c1; p[j + 3] = O.y + c * this.c1; } if (p[j + 1] > floor) p[j + 1] = floor; if (p[j + 3] > floor) p[j + 3] = floor; }
     this.mesh.geometry.attributes.aPosition.buffer.update();
   }
   /** stoffa tesa fra due orli: a ogni quota (0 = in basso, 1 = in alto) il centro, quanto è inclinata e quanto si stringe */

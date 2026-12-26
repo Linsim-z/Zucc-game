@@ -92,7 +92,7 @@ export class Arena {
   shake(v: number) { if (this.vol === 1) game.shake(v); }
   /** abbassa la musica fino a k per s secondi */
   duck(k: number, s: number) { if (this.vol === 1) game.audio.duck(k, s); }
-  sfx(n: Sfx, v = 1, p = 1, x = this.me?.x ?? 0) { if (this.vol > 0) game.audio.play(n, v * this.vol, clamp((x - this.view.x - this.view.w / 2) / this.view.w * 1.6, -1, 1), p); }
+  sfx(n: Sfx, v = 1, p = 1, x = this.me?.x ?? 0) { if (this.muteT > 0) { v *= .1; p *= .7; } if (this.vol > 0) game.audio.play(n, v * this.vol, clamp((x - this.view.x - this.view.w / 2) / this.view.w * 1.6, -1, 1), p); }
   /** battute trascorse: quelle della musica se suona, altrimenti le stesse sul tempo di gioco */
   get beatT() { return game.audio.beatT ?? this.t * 92 / 60; }
   rnd(a = -1, b = 1) { return a + this.R() * (b - a); }
@@ -139,7 +139,7 @@ export class Arena {
   private live2: { c: Container; up: (dt: number) => boolean }[] = [];
 
   /** secondi di tregua dopo un colpo subìto (0 = nessuna, come in sala formazione) e quanti ne restano */
-  grace = 0; graceT = 0; /** chi se l'è cavata: conta i colpi presi e quelli schivati per il riepilogo */ taken = 0; dodged = 0;
+  /** stanza senza audio: suoni lontani e niente «!» sopra chi sta per attaccare */ muteT = 0; grace = 0; graceT = 0; /** chi se l'è cavata: conta i colpi presi e quelli schivati per il riepilogo */ taken = 0; dodged = 0;
   /** che cosa succede quando finisce la Pazienza. Se manca, una pausa caffè e si ricomincia: è così in sala formazione */ defeat: (() => void) | null = null;
   /** colpisce chi si comanda, se non è protetto. Durante lo scatto non lo prende nessuno */
   hurt(dmg: number, x: number, s?: Shot, o: { kx?: number; ky?: number } = {}) {
@@ -176,7 +176,7 @@ export class Arena {
   }
 
   // ================================================================= passo fisso e fotogramma
-  step(dt: number) { this.t += dt; this.graceT -= dt; if (this.foeStop > 0) this.foeStop -= dt; else for (const f of [...this.foes]) f.step(dt); if (this.foeStop <= 0) this.stepShots(dt); }
+  step(dt: number) { this.t += dt; this.graceT -= dt; if (this.muteT > 0) this.muteT -= dt; if (this.foeStop > 0) this.foeStop -= dt; else for (const f of [...this.foes]) f.step(dt); if (this.foeStop <= 0) this.stepShots(dt); }
   /** real = secondi veri, dt = secondi di gioco */
   animate(real: number, dt: number) {
     const frozen = this.frozen; for (const f of this.foes) f.draw(frozen ? 0 : this.foeStop > 0 ? 0 : dt, frozen); for (const s of this.shots) { s.d.c.position.set(s.x, s.y); if (s.d.spin) s.d.c.rotation += s.d.spin * dt; }

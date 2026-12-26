@@ -19,13 +19,14 @@ export abstract class Person extends Beast {
   /** un punto del disegno (avanti, in alto = negativo) nel mondo */ protected spot(x: number, y: number): P { return this.world(x * this.f.way, y); }
   /** scrive la posa di quando è padrona di sé */ protected abstract act(p: FolkPose, dt: number): [Mood, number];
   /** quello che ha in più addosso, dopo che il corpo è a posto */ protected wear(_dt: number): void {}
+  /** da dove parte la posa quando non è padrona di sé (chi striscia resta accucciato) */ protected stance(_p: FolkPose) {}
   /** come se ne va: si raddrizza, saluta, cammina */
   protected exit(p: FolkPose, q: number) { const e = smooth((q - .75) * 3); p.lean = q < .75 ? -8 : lerp(-6, 4, e); p.curl = q < .75 ? 24 : 2; p.head = q < .75 ? 14 : lerp(-12, 0, smooth((q - .9) * 2)); p.nx = -84; p.ny = 212; p.fx = 88; p.fy = 210; if (q > .75 && q < 1.5) { p.fx = 50 + 8 * Math.sin(q * 26); p.fy = 20; p.fr = -30; } }
 
   protected pose(dt: number) {
     const f = this.f, t = this.t, F = this.feel, p: FolkPose = { ...REST }, out = this.mode === 'out', hang = this.has('hang'), G = this.gait, br = Math.sin(t * 1.6 + this.n), loc = clamp(this.tilt.x, -60, 60) * f.way, v = out ? (this.depth ? this.outV : 0) : Math.abs(this.vx), mv = clamp(v / 80);
     p.head += br * 1.6 + noise1(t * .5, this.n) * 4; p.hx = noise1(t * .6, this.n + 4) * 4; p.curl += br * 1.2; this.plant = false; const sw = Math.sin(this.ph * 6.283) * mv * G.arms; p.nx += 46 * sw; p.fx -= 46 * sw; p.ny -= 10 * Math.abs(sw); p.fy -= 10 * Math.abs(sw);
-    let mood: Mood = this.look.face ?? 'numb', rate = 14;
+    let mood: Mood = this.look.face ?? 'numb', rate = 14; if (!hang && !out && F !== 'dance') this.stance(p);
     if (hang) { mood = 'ouch'; p.nx = -60; p.fx = 60; p.ny = p.fy = 206; p.ay = -10 + br * 6; p.by = -18 - br * 6; p.ar = p.br = 40; this.plant = true; }
     else if (F === 'ouch' && !out) { mood = 'ouch'; rate = 24; p.lean -= 15; p.head -= 14; p.nx = -138; p.ny = 96; p.fx = 132; p.fy = 84; }
     else if (F === 'dizzy') { mood = 'ouch'; p.head = Math.sin(t * 7) * 16; p.lean = 5 * Math.sin(t * 3.4); p.curl = 14; p.nx = -100 + 14 * Math.sin(t * 5); p.fx = 104 + 14 * Math.sin(t * 5 + 1); p.ny = 180; p.fy = 172; }
