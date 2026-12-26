@@ -8,6 +8,7 @@ import { kit } from './kit/crew.mjs';
 import { groups as ui } from './kit/mob-ui.mjs';
 import { groups as desk } from './kit/mob-desk.mjs';
 import { groups as people } from './kit/mob-folk.mjs';
+import { groups as legends } from './kit/mob-legend.mjs';
 
 /** tre teste (di fronte, a metà, di tre quarti) per ogni espressione, tre busti, una manica e una gamba */
 const TURN = [0, .5, 1], MOODS = ['numb', 'yell', 'ouch', 'doze', 'flat', 'awake'];
@@ -41,6 +42,6 @@ const t0 = Date.now(), out = await build(import.meta.url, 'foes', {
   table: { q: 88, pieces: { 'mt-top': () => R.tableTop(), 'mt-jaw': () => R.tableJaw(), 'mt-fangs': () => R.tableFangs(), 'mt-maw': () => R.tableMaw(), 'mt-tongue': () => R.tableTongue(), 'mt-tongueL': () => R.tableTongue(219, 860, true), 'mt-eye': () => R.tableEye(), 'mt-pupil': () => R.tablePupil(), 'mt-lid': () => R.tableLid(.35), 'mt-shut': () => R.tableLid(1), 'mt-winceL': () => R.tableWince(-1), 'mt-winceR': () => R.tableWince(1), 'mt-leg': () => R.tableLeg(), 'mt-wheel': () => R.tableWheel(), 'mt-ring': () => R.tableRing(), 'mt-waist': () => R.waist(), mic0: () => R.mic(0), mic1: () => R.mic(1), 'mt-phone': () => R.spider(), 'mt-mugG': () => R.mugM('#c9bda9'), 'mt-mugR': () => R.mugM('#a8443a'), 'mt-jug': () => R.jug(), 'mt-minutes': () => R.minutes(), 'mt-cal0': () => R.calendar('OGNI LUN'), 'mt-cal1': () => R.calendar('ANCORA'), 'mt-foryou': () => R.forYou(),
     ...Object.fromEntries(['PARLA', 'PRESENTA', 'NON C’È', 'DORME'].map((t, i) => ['mt-name' + i, () => R.placard(t)])), ...Object.fromEntries(['bla', 'bla bla', 'quindi…', 'in sintesi', 'sinergia'].map((t, i) => ['bla' + i, () => R.balloon(t)])), snore0: () => R.snore(0), snore1: () => R.snore(1), ...Object.fromEntries([0, 1, 2].map(i => ['slab' + i, () => R.slide(i)])) } },
   // le creature montate dal gioco: un gruppo di pezzi comuni, poi uno per ciascuna, che si carica solo quando serve
-  kit: { q: 88, pieces: kit }, ...Object.fromEntries(Object.entries({ ...ui, ...desk, ...people }).map(([k, pieces]) => [k, { q: 86, pieces }])),
+  kit: { q: 88, pieces: kit }, ...Object.fromEntries(Object.entries({ ...ui, ...desk, ...people, ...legends }).map(([k, pieces]) => [k, { q: 86, pieces }])),
 }, {}, old);
 writeFileSync(JSN, JSON.stringify(out)); console.log('nemici', Date.now() - t0, 'ms');

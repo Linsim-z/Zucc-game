@@ -1,4 +1,4 @@
-import { Container, Graphics, Mesh, MeshGeometry, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Matrix, Mesh, MeshGeometry, Sprite, Texture } from 'pixi.js';
 import { clamp, damp, lerp, noise1 } from '../engine/math';
 import { Strip, foes, hose, part } from './art';
 
@@ -198,4 +198,13 @@ export class Arms {
       m.set(X, Y, hx, hy, side * .8 * co - sd * .7, .55, r); if (m.e) m.e.scale.y = Math.abs(m.e.scale.y) * (Math.cos(m.e.rotation) < 0 ? -1 : 1); if (isNear) this.near = [hx, hy]; else this.far = [hx, hy];
     });
   }
+}
+const MX = new Matrix();
+/** un pezzo di cartone spesso: girandosi si vede il taglio, e dietro c'è lo stesso disegno al contrario */
+export class Vox extends Container {
+  private e: Sprite[] = []; private k: number;
+  constructor(name: string, readonly D: number, n = 5, private side_ = 0x6e6670) { super(); for (let i = 0; i <= n; i++) { const s = part(name); if (i < n) s.tint = this.side_; this.e.push(s); this.addChild(s); } this.k = this.e[0].scale.x; }
+  swap(name: string) { const z = foes().size(name); for (const s of this.e) { s.texture = foes().tex(name); s.anchor.set(z.ax, z.ay); } this.k = 1 / z.s; }
+  /** th: 0 = guarda a destra, π = a sinistra; r = quanto è ruotato nel suo piano. L'ultimo strato è sempre quello più vicino a chi guarda */
+  turn(th: number, r: number) { const c0 = Math.cos(th), s = Math.sin(th), sg = c0 < 0 ? -1 : 1, c = sg * Math.max(.07, Math.abs(c0)), cr = Math.cos(r), sr = Math.sin(r), k = this.k, n = this.e.length - 1; this.e.forEach((q, i) => { const z = this.D * (i / n - .5) * sg; MX.set(c * cr * k, (sr - s * TILT * cr) * k, -c * sr * k, (cr + s * TILT * sr) * k, z * s, z * c0 * TILT); q.setFromMatrix(MX); }); }
 }

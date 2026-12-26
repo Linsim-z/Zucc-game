@@ -61,7 +61,7 @@ export class Cast implements Doing {
 }
 
 export class Kit {
-  readonly cds = [0, 0, 0, 0]; readonly full = [1, 1, 1, 1]; cast: Cast | null = null; hp = 100; flash = 0; wasCrit = false; eats = false;
+  readonly cds = [0, 0, 0, 0]; readonly full = [1, 1, 1, 1]; /** abilità sotto lucchetto: per quanti secondi ancora */ readonly locks = [0, 0, 0, 0]; cast: Cast | null = null; hp = 100; flash = 0; wasCrit = false; eats = false;
   /** memoria della regola e delle abilità */
   readonly m: Record<string, any> = {};
   /** attacco base: a che mossa siamo, per quanto si può ancora concatenare, quante in aria; `hold` = tasto tenuto */ chain = 0; private chainT = 0; air = 0; hold = false; bashes = 0;
@@ -69,7 +69,7 @@ export class Kit {
   quick = false; ax = 0; private want = -1; private wantT = 0; private holdDash = 0; private holdJump = 0; safeT = 0; uses = [0, 0, 0, 0]; readyT = [0, 0, 0, 0]; pressT = [0, 0, 0, 0]; readonly accent: number; private aura = new Graphics(); private front = new Graphics();
   constructor(readonly a: Actor, readonly A: Arena, readonly def: KitDef) { this.accent = def.accent; A.world.addChildAt(this.aura, 3); A.world.addChildAt(this.front, A.world.children.length - 2); def.init?.(this); def.skills.forEach((s, i) => { this.full[i] = s.cd; }); }
 
-  ready(i: number) { return this.cds[i] <= 0; }
+  ready(i: number) { return this.cds[i] <= 0 && this.locks[i] <= 0; }
   /** mosse dell'attacco base già concatenate: 0 = si ricomincia dalla prima */
   get combo() { return this.cast?.i === 4 || this.chainT > 0 ? this.chain : 0; }
   /** 1 = pronta */
@@ -101,7 +101,7 @@ export class Kit {
 
   /** un passo di fisica: restituisce i comandi che restano al personaggio */
   step(dt: number, cmd: Cmd): Cmd {
-    const c = this.cast; this.ax = Math.abs(cmd.x) > .2 ? Math.sign(cmd.x) : 0; for (let i = 0; i < 4; i++) { const was = this.cds[i]; if (was > 0) { this.cds[i] = Math.max(0, was - dt * (this.def.rate?.(this, i) ?? 1)); if (this.cds[i] <= 0) { this.readyT[i] = 1; this.A.sfx(i === 3 ? 'readyBig' : 'ready', i === 3 ? .8 : .35); } } }
+    const c = this.cast; this.ax = Math.abs(cmd.x) > .2 ? Math.sign(cmd.x) : 0; for (let i = 0; i < 4; i++) { this.locks[i] = Math.max(0, this.locks[i] - dt); const was = this.cds[i]; if (was > 0) { this.cds[i] = Math.max(0, was - dt * (this.def.rate?.(this, i) ?? 1)); if (this.cds[i] <= 0) { this.readyT[i] = 1; this.A.sfx(i === 3 ? 'readyBig' : 'ready', i === 3 ? .8 : .35); } } }
     this.safeT -= dt; this.flash = Math.max(0, this.flash - dt * 5); this.def.step?.(this, dt); this.wantT -= dt; if (cmd.dashP) { this.holdDash = .16; this.taps++; } if (cmd.jumpP) { this.holdJump = .16; this.taps++; } this.holdDash -= dt; this.holdJump -= dt;
     const free = !c || c.t >= (c.s.cancel ?? c.T * .62), soft = free || c?.i === 4; this.chainT -= dt; if (this.a.grounded) this.air = 0; if (this.hold && this.want < 0) { this.want = 4; this.wantT = .02; }
     if (this.want === 4 && this.wantT > 0) { if (free) { this.want = -1; this.bash(); return { ...cmd, dashP: false, jumpP: false }; } }
