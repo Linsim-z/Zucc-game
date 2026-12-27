@@ -37,7 +37,7 @@ export abstract class Person extends Beast {
     else [mood, rate] = this.act(p, dt);
     p.lean += loc * .5; p.head += clamp(this.neck.step(0, dt), -40, 40) * f.way * .5 - loc * .2;
     if (!this.grounded && this.air === null && !hang && !this.plant) { p.ax = -26; p.ay = -14; p.bx = 30; p.by = -40; p.ar = 24; p.br = 34; }
-    f.mood = this.face_(mood); f.yaw = this.yaw; f.set(p); if (v > 8 && this.grounded && (out || !this.busy) && !this.plant) { const amp = G.amp * (.5 + .5 * mv); this.ph += v * (out || Math.sign(this.vx || this.dir) === this.dir ? 1 : -1) * dt / (f.stride(amp) * this.K * this.scale); f.walk(this.ph, amp, G.lift, G.drag); f.pose.hy += 6 * Math.abs(Math.sin(this.ph * 6.283)) * mv; f.pose.lean += 2 * Math.sin(this.ph * 6.283) * mv; }
+    f.mood = this.face_(mood); f.yaw = this.yaw; f.set(p); if (v > 8 && this.grounded && (out || !this.busy) && !this.plant) { const amp = G.amp * (.5 + .5 * mv); this.ph += v * (out || Math.sign(this.vx || this.dir) === this.dir ? 1 : -1) * dt / (Math.max(24, f.stride(amp)) * this.K * this.scale); f.walk(this.ph, amp, G.lift, G.drag); f.pose.hy += 6 * Math.abs(Math.sin(this.ph * 6.283)) * mv; f.pose.lean += 2 * Math.sin(this.ph * 6.283) * mv; }
     f.cut += ((this.has('split') ? 1 : 0) - f.cut) * (1 - Math.exp(-12 * dt)); f.update(dt, rate); this.wear(dt);
   }
 }
