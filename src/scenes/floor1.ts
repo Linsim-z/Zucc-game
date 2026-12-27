@@ -9,7 +9,7 @@ import { Scene, VH, game } from '../engine/app';
 import { characterTexture } from '../engine/assets';
 import type { Btn } from '../engine/input';
 import { clamp, damp, ease, lerp, smooth } from '../engine/math';
-import { freeFoes, loadFoes, part } from '../foes/art';
+import { freeFoes, holdFoes, loadFoes, part } from '../foes/art';
 import { Pal } from '../foes/pal';
 import { Motes } from '../fx/ambient';
 import { Diorama, HORIZON, Props, PropsData, floorY } from '../fx/diorama';
@@ -43,9 +43,15 @@ const RETRY: 'room' | 'floor' = 'room';
 /** Pazienza che ridanno la macchina del caffè e la tazza lasciata da chi va a casa; secondi di tregua dopo un colpo */
 const COFFEE = 60, CUP = 18, GRACE = .8;
 
-export interface FloorOpts { id: string; onHub: (id: string) => void; onAgain: (id: string) => void; /** comincia davanti a questa stanza (prove) */ from?: number }
+export interface FloorOpts { id: string; onHub: (id: string) => void; onAgain: (id: string) => void; /** comincia davanti a questa stanza (prove) */ from?: number; /** creature del Registro da aggiungere in fondo a quella stanza (prove) */ guests?: string[] }
+/** chi abita già qui; gli altri nomi che si leggono nelle stanze vengono dal catalogo, con i loro disegni */
+const LOCALS = ['numb', 'toast', 'postits', 'chair', 'priority'];
+type Cast = Rooms['cast'];
+async function others(o: FloorOpts): Promise<Cast> {
+  const ids = [...new Set([...ROOMS.flatMap(r => (r.waves ?? []).flat().map(s => s[0])), ...(o.guests ?? [])])].filter(k => !LOCALS.includes(k)); if (!ids.length) return {}; const { FOES, sheetsOf } = await import('../foes'); o.guests = o.guests?.filter(k => FOES[k]); await holdFoes('piano', sheetsOf(ids.filter(k => FOES[k]))); return FOES;
+}
 export async function makeFloor1(o: FloorOpts): Promise<Scene> {
-  const [tex, props] = await Promise.all([characterTexture(o.id), Props.load('openspace', GEN as unknown as PropsData), loadFoes(), loadArt('foe'), loadArt(o.id), ...needs(o.id).map(n => characterTexture(n))]); return new Floor1(o, tex, props);
+  const [tex, props, cast] = await Promise.all([characterTexture(o.id), Props.load('openspace', GEN as unknown as PropsData), loadFoes().then(() => others(o)), loadArt('foe'), loadArt(o.id), ...needs(o.id).map(n => characterTexture(n))]); return new Floor1(o, tex, props, cast);
 }
 
 const done = new Set<string>(); try { for (const k of (localStorage.getItem('up.todo1') ?? '').split(',')) if (k) done.add(k); } catch { /* memoria non disponibile */ }
@@ -63,14 +69,15 @@ class Floor1 implements Scene {
   private acc = 0; private jumpP = false; private dashP = false; private W = 1920; private x = 0; private y = 0; private z = 1; private t = 0; private live = false; private script: (() => Cmd) | null = null; private over = false; private focus: number | null = null; private zoomTo = 1; private lounge = 1; private hudQ = 0; private heat = 0; private tint = [1, 1, 1];
   /** per il cartellino di fine piano */ private clock = 0; private home = 0; private shelved = 0; private counted = new Set<unknown>(); /** com'erano i conti entrando nella stanza: chi riprova riparte da qui */ private tab = [0, 0]; private breaks = 0; private coffee = false; private seen: Record<string, number> = {}; private last = -1;
 
-  constructor(private o: FloorOpts, tex: Texture, props: Props) {
+  constructor(private o: FloorOpts, tex: Texture, props: Props, cast: Cast) {
     const d = this.d = openspace(props), mid = this.mid = d.plane(1), A = this.A = new Arena(G, [...EDGE]); A.grace = GRACE; A.defeat = () => this.lose(); A.onLeave = f => this.count(f); this.life = new Life(d, A.fx, mid);
     this.me = new Actor(o.id, tex, A.fx); this.k = new Kit(this.me, A, KITS[o.id]);
     this.lvl = { left: EDGE[0], right: EDGE[1], solids: [{ x0: -500, x1: WIDTH + 500, y0: G, y1: G + 300 }, ...LAY.desks.map(([x]) => shelfTop(x, 176, G - STEPS.desk)), ...LAY.cabs.map(([x]) => shelfTop(x, 150, G - STEPS.cabs)), ...LAY.racks.map(x => shelfTop(x, 160, G - STEPS.rack))] }; A.join(this.me, this.k, this.lvl);
     // ascensori: da uno si arriva, dall'altro si riparte
     const lift = (x: number) => { mid.addChild(props.sprite('elevBack', x, G)); const l = new Lift(props, GEN.arch, x, G, 1, 7); mid.addChild(l.c); return l; }; this.into = lift(LAY.start); this.out = lift(LAY.exit); mid.addChild(A.world);
     for (const [x, room, text] of PALS) { const i = this.pals.length, p = new Pal(LOOK[i], MUG[i], x * .98, floorY(.98), i); d.plane(.98).addChild(p.f.c); p.f.c.visible = false; this.pals.push({ p, room, n: 0, text }); }
-    this.rooms = new Rooms(A, d, ROOMS, EDGE, LAY.loose as unknown as Spawn[], { x: LAY.kanban, p: .86, y: 350 }); this.rooms.onShut = h => this.shut(h); this.rooms.onFree = h => this.freed(h); this.rooms.onWave = () => A.sfx('tick', .5, .7);
+    const at = o.from ?? 0, rooms = !o.guests?.length ? ROOMS : ROOMS.map((r, i): RoomDef => i !== at || !r.waves ? r : { ...r, waves: [...r.waves, o.guests!.map((k, j): Spawn => [k, (r.l + r.r) / 2 + 260 + j * 260, 'mist'])] });
+    this.rooms = new Rooms(A, d, rooms, EDGE, LAY.loose as unknown as Spawn[], { x: LAY.kanban, p: .86, y: 350 }); this.rooms.cast = cast; this.rooms.onShut = h => this.shut(h); this.rooms.onFree = h => this.freed(h); this.rooms.onWave = () => A.sfx('tick', .5, .7);
     this.me.setPos(LAY.start, G); this.me.onEvent = (e, p) => this.sound(e, p);
     this.cam.addChild(d.back, d.near, this.motes.c, d.front, this.tags); this.tags.addChild(this.spots.c); this.root.addChild(this.cam, A.over, this.veil, this.hud); this.veil.tint = 0x0d0c0f; this.veil.alpha = 0;
     this.interact(); const list = (Object.entries(T.postit.voci) as [string, string][]).map(([id, label]): Todo => ({ id, label, keys: ({ colpo: ['hit'], abilita: ['a1', 'a2', 'a3'], scatto: ['dash'], super: ['ult'] } as Record<string, Btn[]>)[id] })); this.todo = new PostIt(T.postit.titolo, T.postit.fatto, list, done);

@@ -29,6 +29,7 @@ export class Hall {
 
 export class Rooms {
   readonly halls: Hall[]; /** la stanza chiusa in cui si è adesso */ now: Hall | null = null; private count = 0; private stray: Foe[] = []; private run = 0; private against = 0;
+  /** chi altro sa arrivare, oltre a chi abita il Piano 1: il catalogo di foes/index.ts, che si scarica solo se una stanza lo chiede */ cast: Record<string, (A: Arena, x: number, i?: number) => Foe> = {};
   onShut: (h: Hall) => void = () => {}; onFree: (h: Hall) => void = () => {}; onWave: (h: Hall) => void = () => {};
   /** `edge`: i confini del piano; `board`: la lavagna da cui si staccano i post-it (x nel mondo, vicinanza, altezza dei foglietti) */
   constructor(private A: Arena, private d: Diorama, defs: RoomDef[], private edge: [number, number], private loose: Spawn[] = [], private board?: { x: number; p: number; y: number }) { this.halls = defs.map((r, i) => new Hall(i, r, new Gate(d, r.l, A.G, A.fx), new Gate(d, r.r, A.G, A.fx))); }
@@ -41,7 +42,8 @@ export class Rooms {
     if (who === 'numb') return come(new Numb(A, x, { look: i, doze: how === 'doze' })); if (who === 'chair') return come(new Chair(A, x)); if (who === 'priority') return come(new Alert(A, x));
     if (who === 'toast') return [add(new Toast(A, x, { y: how === 'drop' ? -90 : undefined }))];
     if (who === 'postits') { const b = this.board, d = this.d; return Array.from({ length: n }, (_, j) => { const bx = b ? b.x - 480 + (j * 137 % 240) : x + j * 60, by = b ? b.y + (j * 89 % 210) : A.G - 330 - (j % 3) * 60, f = add(new Moth(A, b ? d.worldX(bx, b.p) : bx, by, i + j, .7 + j * .32)); if (b) f.pin = () => d.worldX(bx, b.p); return f; }); }
-    throw new Error(`Non so chi sia «${who}»`);
+    const make = this.cast[who]; if (!make) throw new Error(`Non so chi sia «${who}»`);
+    return Array.from({ length: n }, (_, j) => { const f = add(make(A, x + (j - (n - 1) / 2) * 150, i + j)); if (how === 'drop') { f.y = -90; f.grounded = false; } else if (how === 'mist' && f instanceof Mob) f.arrive(x < A.me.x ? 1 : -1); return f; });
   }
   /** riempie una stanza con chi c'è già quando si arriva */
   private fill(h: Hall) { if (h.full) return; h.full = true; h.wave = 0; h.due = !h.d.boss; h.crew = []; if (h.d.boss) { h.boss = new Meeting(this.A, h.mid); h.boss.join(); h.crew = [h.boss, ...h.boss.guests]; } else for (const s of h.d.waves![0]) if (s[2] === 'doze') h.crew.push(...this.spawn(s)); }
@@ -64,6 +66,8 @@ export class Rooms {
     // chi va a sbattere contro il cancello chiuso lo fa ondeggiare
     const m = this.A.me, side = m.x < h.d.l + 16 ? -1 : m.x > h.d.r - 16 ? 1 : 0; if (side && side !== this.against && this.run * side > 260) (side < 0 ? h.a : h.b).bump(this.run); this.against = side; this.run = m.vx;
     h.t += dt; if (h.due) { if (h.t > h.pause) { h.due = false; for (const s of h.d.waves![h.wave]) if (!(h.wave === 0 && s[2] === 'doze')) h.crew.push(...this.spawn(s)); this.onWave(h); } return; }
+    // chi è comparso nel frattempo (una copia, una finestrella, una gemella) conta come gli altri
+    for (const f of this.A.foes) if (!f.prop && f.ko <= 0 && f.x > h.d.l && f.x < h.d.r && !h.crew.includes(f)) h.crew.push(f);
     if (h.left) { h.t = 0; return; } if (h.t < .5) return;   // un attimo per riprendere fiato
     if (!h.d.boss && h.wave < h.d.waves!.length - 1) { h.wave++; h.due = true; h.t = 0; h.pause = .35; } else this.free(h);
   }

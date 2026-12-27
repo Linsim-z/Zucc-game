@@ -66,12 +66,18 @@ Un'ondata si scrive così: chi, dove, come arriva, quanti.
 
 ## Una creatura nuova
 
-1. Se non c'è ancora nel Registro si comincia da lì: [BESTIARIO.md](BESTIARIO.md).
-2. I **pezzi** da animare si disegnano in `tools/art/kit/` e si aggiungono a `tools/art/build_foes.mjs`; `npm run art:foes` li prepara.
-3. Il **comportamento** è una classe in `src/foes/` che estende `Mob`. Servono tre funzioni: `think` (cosa fa quando è padrona di sé), `leave` (come se ne va), `draw`. La più corta da copiare è `alert.ts`.
-4. Si aggiunge all'elenco in `src/foes/index.ts` e a `spawn` in `src/scenes/rooms.ts`.
+Le trenta del Registro con la pagina viva sono già pronte: per metterle in una stanza basta scriverne il nome in `waves`, per esempio `["vending", 12400, "mist"]`. Per provarle senza toccare niente: `?scene=piano1&id=tacmar&room=1&foe=vending,mouse`.
 
-`Mob` e `Foe` sanno già cadere, volare via, dormire, ballare, restare appesi: le quaranta abilità funzionano su chiunque li estenda. Con `npm run dev` attivo, `http://localhost:5173/dev/foes.html?id=tacmar&foes=numb,chair` apre un banco di prova vuoto con chi si vuole.
+Per farne una da zero:
+
+1. Se non c'è ancora nel Registro si comincia da lì: [BESTIARIO.md](BESTIARIO.md).
+2. I **pezzi** da animare si disegnano in `tools/art/kit/mob-*.mjs` e si aggiungono a `tools/art/build_foes.mjs`; `node tools/art/build_foes.mjs <nome>` li prepara.
+3. Il **comportamento** è una classe in `src/foes/` che estende `Beast` (`beast.ts`), oppure `Person` (`person.ts`) se ha un corpo da collega. Servono tre cose: `moves` (le mosse: a che distanza, quanto preavviso, quanto dura, quanto resta scoperta), `roam` (come si sposta quando non attacca), `pose` (dove vanno i pezzi). La più corta da copiare è `stamp.ts`; per chi vola `badge.ts`, per un collega `cv.ts`.
+4. Si aggiunge all'elenco in `src/foes/index.ts`, con i fogli da disegno che usa.
+
+`Beast` pensa al resto: il giro carica, colpisce, riprende fiato; il segnale rosso; l'inclinazione e lo schiacciamento; l'uscita di scena. Con `{ alfa: true }` diventa un alfa. `parts.ts` ha i pezzi vivi comuni (occhi che seguono, bocche, zampe, corde, molle) e `hold.ts` la presa da cui ci si libera premendo tasti.
+
+`Mob` e `Foe`, che stanno sotto, sanno già cadere, volare via, dormire, ballare, restare appesi: le quaranta abilità funzionano su chiunque li estenda. Con `npm run dev` attivo, `http://localhost:5173/dev/foes.html?id=tacmar&foes=stamp,mouse` apre un banco di prova vuoto con chi si vuole.
 
 ## È troppo facile o troppo difficile?
 
@@ -87,9 +93,9 @@ Secondi di combattimento e Pazienza persa, media dei dieci personaggi:
 
 | Chi gioca | Posta in partenza | Posta in arrivo | Da fare | Priorità | Sala riunioni | In tutto |
 |---|---|---|---|---|---|---|
-| esordiente | 25 s, −2 | 33 s, −6 | 22 s, −9 | 29 s, −27 | 49 s, −62 | 2:39, −106 |
-| medio | 18 s, 0 | 22 s, −7 | 19 s, −7 | 24 s, −16 | 37 s, −28 | 2:00, −59 |
-| esperto | 16 s, 0 | 20 s, −8 | 18 s, 0 | 22 s, −7 | 34 s, −26 | 1:50, −41 |
+| esordiente | 25 s, −6 | 29 s, −3 | 23 s, −12 | 26 s, −22 | 41 s, −55 | 2:24, −98 |
+| medio | 17 s, 0 | 21 s, −3 | 18 s, −3 | 22 s, −13 | 31 s, −26 | 1:49, −44 |
+| esperto | 15 s, 0 | 20 s, −8 | 18 s, −1 | 22 s, −3 | 32 s, −14 | 1:47, −26 |
 
 Si parte da 100, il caffè ne ridà 60 e ogni stanza liberata 18: chi comincia arriva in fondo, ma il caffè gli serve.
 
@@ -97,16 +103,16 @@ Personaggio per personaggio, media di tre partite di chi ha capito come si gioca
 
 | | Tempo nelle stanze | Rispetto alla media | Pazienza persa |
 |---|---|---|---|
-| TACMAR | 2:07 | +6% | 70 |
-| SARLUC | 2:07 | +5% | 54 |
-| BARDAL | 2:08 | +6% | 61 |
-| MADSTE | 1:49 | −9% | 49 |
-| CAPFRA | 1:57 | −3% | 72 |
-| CICGIU | 2:01 | 0% | 97 |
-| LINSIM | 1:57 | −3% | 45 |
-| BECALE | 2:04 | +3% | 48 |
-| BENMIR | 1:52 | −7% | 41 |
-| FRAIVA | 2:02 | +1% | 49 |
+| TACMAR | 2:02 | +8% | 56 |
+| SARLUC | 1:56 | +2% | 61 |
+| BARDAL | 1:59 | +6% | 39 |
+| MADSTE | 1:43 | −9% | 50 |
+| CAPFRA | 1:45 | −7% | 15 |
+| CICGIU | 1:45 | −7% | 66 |
+| LINSIM | 1:50 | −3% | 37 |
+| BECALE | 1:52 | −1% | 45 |
+| BENMIR | 1:58 | +5% | 67 |
+| FRAIVA | 2:00 | +6% | 51 |
 
 Una partita sola oscilla parecchio: prima di toccare i numeri conviene guardarne almeno tre.
 

@@ -4,7 +4,7 @@ import { progress } from './engine/assets';
 import { hero } from './characters/roster';
 import { makeSelect } from './scenes/select';
 
-/** Avvio. Parametri utili in sviluppo: ?scene=hub&id=tacmar  ?scene=prova&id=tacmar&foe=stamp (sfida una creatura del Registro)  ?scene=piano1&id=tacmar&room=2 (davanti alla terza stanza)  ?skip  ?q=1 (qualità fissa)  ?manual (test) */
+/** Avvio. Parametri utili in sviluppo: ?scene=hub&id=tacmar  ?scene=prova&id=tacmar&foe=stamp (sfida una creatura del Registro)  ?scene=piano1&id=tacmar&room=2 (davanti alla terza stanza; con &foe=stamp,mouse ci arrivano anche loro)  ?skip  ?q=1 (qualità fissa)  ?manual (test) */
 const params = new URLSearchParams(location.search), boot = document.getElementById('boot')!, bar = boot.querySelector('i')!;
 const keep = (id: string) => { try { localStorage.setItem('up.id', id); } catch { /* memoria non disponibile */ } }, kept = () => { try { return localStorage.getItem('up.id') ?? undefined; } catch { return undefined; } };
 
@@ -13,7 +13,7 @@ const toHub = (id: string) => { keep(id); return game.go(async () => { const { m
 const gym = async (id: string, foe?: string) => { const { makeGym } = await import('./scenes/gym'); return makeGym({ id, foe, onSwitch: toSelect, onHub: toHub, onGym: toGym }); };
 const toGym = (id: string, foe?: string) => { keep(id); return game.go(() => gym(id, foe), 'F', 'Sala formazione'); };
 
-const floor = async (id: string, from?: number) => { const { makeFloor1 } = await import('./scenes/floor1'); return makeFloor1({ id, onHub: toHub, onAgain: toFloor, from }); };
+const floor = async (id: string, from?: number, guests?: string[]) => { const { makeFloor1 } = await import('./scenes/floor1'); return makeFloor1({ id, onHub: toHub, onAgain: toFloor, from, guests }); };
 const toFloor = (id: string) => { keep(id); return game.go(() => floor(id), '1', 'Open space'); };
 
 async function start(saved?: { scene?: string; id?: string; foe?: string }) {
@@ -23,7 +23,7 @@ async function start(saved?: { scene?: string; id?: string; foe?: string }) {
   await game.init(document.getElementById('game')!, params); game.input.buildTouch(document.getElementById('pad')!);
   const id = hero(params.get('id') ?? saved?.id ?? kept() ?? 'linsim').id, sc = params.get('scene') ?? saved?.scene;
   if (sc === 'hub') { const { makeHub } = await import('./scenes/hub'); game.mount(await makeHub({ id, onSwitch: toSelect, onGym: toGym, onFloor: toFloor })); }
-  else if (sc === 'floor1' || sc === 'piano1') game.mount(await floor(id, params.has('room') ? Number(params.get('room')) : undefined));
+  else if (sc === 'floor1' || sc === 'piano1') game.mount(await floor(id, params.has('room') ? Number(params.get('room')) : undefined, params.get('foe')?.split(',')));
   else if (sc === 'gym' || sc === 'prova') game.mount(await gym(id, params.get('foe') ?? saved?.foe)); else game.mount(await makeSelect({ title: !params.has('skip') && sc !== 'select', id, onPick: toHub }));
   game.scene!.ready?.(); boot.classList.add('off'); setTimeout(() => boot.remove(), 700); if (self === top) game.app.canvas.focus();
 }

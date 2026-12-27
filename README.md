@@ -13,7 +13,7 @@ Parodia amatoriale del team HRIF. Non è un prodotto ufficiale Zucchetti.
 - **Atrio della Torre**: portineria, timbratrice, bacheca, macchina del caffè, armadietti per cambiare personaggio, altare dei server, ripiani su cui saltare e l'ascensore.
 - **Un attacco base per ognuno**, sempre pronto: fendenti per chi combatte da vicino, piccoli proiettili per chi combatte da lontano. Si prova appena entrati in atrio, sul misirizzi dello sfogatoio.
 - **Quaranta abilità**: tre più una super a testa, ognuna con la sua ricarica e i suoi gesti. Si provano nella **sala formazione**, dietro la porta rossa dell'atrio. Tutto in [docs/ABILITA.md](docs/ABILITA.md).
-- **Registro delle Presenze**: il bestiario, un libro da sfogliare sul leggio dell'atrio. Ventisei creature fra componenti, cancelleria e colleghi: [docs/BESTIARIO.md](docs/BESTIARIO.md).
+- **Registro delle Presenze**: il bestiario, un libro da sfogliare sul leggio dell'atrio. Cinquantasei creature fra componenti, cancelleria, colleghi e leggende d'ufficio; trenta vivono sulla loro pagina, e con «Affronta» si prova a combatterle in sala formazione. Dieci sono nemici alfa. Tutto in [docs/BESTIARIO.md](docs/BESTIARIO.md).
 - **Movimenti** diversi per ogni personaggio: attesa, corsa, frenata, salto, doppio salto, scatto, atterraggio, accucciata e un gesto proprio. Chi cambia direzione si gira con il corpo e chi piroetta mostra la schiena.
 - **Un mondo a strati**: ogni ambiente è fatto di fogli disegnati a distanze diverse, con foschia, luci e piccole cose che succedono da sole: [docs/SFONDI.md](docs/SFONDI.md).
 
@@ -78,10 +78,12 @@ Per lavorarci in due, ognuno con il proprio Claude: [docs/COLLABORARE.md](docs/C
 | `npm run balance` | misura quanto rendono le abilità di ciascuno e dice se qualcuno è fuori scala |
 | `npm run balance -- piano` | fa attraversare il Piano 1 a tutti e dieci: secondi e Pazienza persa in ogni stanza |
 | `npm run art:hub`, `art:gym`, `art:openspace`, `art:foes`, `art:select`, `art:bestiary` | ridisegna atrio, sala formazione, Piano 1, nemici, titolo e menu, Registro |
+| `npm run balance -- creature` | mette le trenta creature nuove davanti a tre personaggi, una alla volta: quanto durano e quanto fanno male |
+| `npm run bestiario` | crea il PDF del Registro delle Presenze, da leggere senza aprire il gioco |
 | `npm run art:pieces hub coffee` | esporta un pezzo in PNG, per ritoccarlo a mano |
 | `npm run art:characters` | ricrea i personaggi animabili dalla tavola (serve Python con `opencv-python` e `numpy`) |
 
-Con `npm run dev` attivo, http://localhost:5173/dev/viewer.html mostra ogni animazione da sola, anche al rallentatore. `http://localhost:5173/?scene=hub&id=tacmar` entra subito in atrio con il personaggio scelto, `?scene=prova&id=tacmar` in sala formazione, `?scene=piano1&id=tacmar` nel Piano 1 (con `&room=2` davanti alla terza stanza). http://localhost:5173/dev/foes.html?foes=numb,chair è un banco di prova per i nemici.
+Con `npm run dev` attivo, http://localhost:5173/dev/viewer.html mostra ogni animazione da sola, anche al rallentatore. `http://localhost:5173/?scene=hub&id=tacmar` entra subito in atrio con il personaggio scelto, `?scene=prova&id=tacmar` in sala formazione (con `&foe=stamp` contro una creatura del Registro), `?scene=piano1&id=tacmar` nel Piano 1 (con `&room=2` davanti alla terza stanza, con `&foe=stamp,mouse` ci arrivano anche loro). http://localhost:5173/dev/foes.html?foes=numb,chair è un banco di prova per i nemici.
 
 ## Crediti
 

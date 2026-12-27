@@ -44,7 +44,7 @@ L'elenco completo, con le misure: `npm run art:pieces hub elenco`.
 
 **Titolo e menu**: `sky`, `moon`, `tower`, `treeA`, `treeB`, `pillarL`, `pillarR`, `arch`, `rail` (la balaustra), `dais` (il piedistallo), `punch` (il marcatempo), `niche` e `nicheOn`, `tv`, `door`, `dial`.
 
-**Registro**: ogni creatura ha il nome dell'`id` in `src/ui/registry.text.ts` (`card`, `printer`, `numb`…). Per aggiungerne una nuova basta l'immagine: [BESTIARIO.md](BESTIARIO.md).
+**Registro**: ogni creatura ha il nome dell'`id` in `src/ui/registry.text.ts` (`card`, `printer`, `numb`…). Per aggiungerne una nuova basta l'immagine: [BESTIARIO.md](BESTIARIO.md). Delle trenta con la pagina viva si disegna solo quello che sta attorno (`<id>` e gli appunti `n_<id>`): loro sono fatte di pezzi della cartella `foes`.
 
 ## A cosa stare attenti
 

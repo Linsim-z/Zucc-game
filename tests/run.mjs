@@ -199,6 +199,12 @@ async function pages(part, of) {
     for (let i = 3, k = 0; i < I().n - 1; i++) { if (s.shelf.book.info.i !== i) { s.shelf.book.go(i); await wait(() => I().i === i && !I().busy); } if (!I().fight || !await wait(() => I().stage, 60)) continue; if (k++ % of !== part) continue; const v = s.shelf.book.cur.stage; let t = 0, nan = false; while (!v.laps && t < 50) { v.update(1 / 60); t += 1 / 60; nan ||= ![v.f.x, v.f.y, v.f.hp, v.me.x, v.me.y].every(Number.isFinite); } out.push([I().id, v.laps > 0 && !nan, Math.round(t)]); } return out; }, [part, of]);
   check(!errors.length && r.length === NEW.length / of && r.every(q => q[1]), `registro: ${r.length} pagine vive su ${NEW.length} recitano la loro scenetta fino in fondo (${part + 1} di ${of})`, JSON.stringify({ errors, r })); await page.close();
 }
+/** una creatura del catalogo in una stanza vera: basta scriverne il nome, e la stanza si libera solo quando ha finito anche lei */
+async function guests() {
+  const { page, errors } = await open('scene=piano1&id=benmir&room=1&foe=stamp,twins'), r = await page.evaluate(async () => {
+    const g = window.__game, s = g.scene, A = s.A, H = s.rooms.halls[1], seen = new Set(), out = { ondate: H.d.waves.length }; await run(.6); s.me.setPos(4900, 880); for (let i = 0; i < 1500 && H.state !== 'free'; i++) { for (const f of A.foes) if (!f.prop && f.alive) { seen.add(f.max); if (H.wave === 2 && f.x > H.d.l) (out.ospiti ??= new Set()).add(H.crew.includes(f)); if (i % 3 === 0) A.hit(f, { dmg: 999, x: s.me.x, raw: true }); } s.k.hp = 100; await run(1 / 30); } out.ospiti = [...(out.ospiti ?? [])]; out.libera = H.state; out.chi = seen.size; return out; });
+  check(!errors.length && r.ondate === 3 && r.libera === 'free' && r.ospiti.length > 0 && r.chi >= 4, 'stanze: anche le creature del Registro arrivano, combattono e liberano la stanza', JSON.stringify({ errors, ...r })); await page.close();
+}
 /** la sfida in sala: arriva, attacca, regge gli stati e le abilità di chi gioca, sente i colpi, se ne va e dopo un po' torna */
 async function duel(id, hero) {
   const { page, errors } = await open(`scene=prova&id=${hero}&foe=${id}`), r = await page.evaluate(async () => {
@@ -238,6 +244,6 @@ async function noWebgl() {
   check(!errors.length && out.every(r => !r.webgl && r.testo?.includes('WebGL') && r.siLegge && !r.tele), 'senza accelerazione grafica spiega cosa fare, invece di restare nero', JSON.stringify({ errors: [...new Set(errors)], out })); await b.close();
 }
 // una coda sola, sei pagine per volta: più di così, su un computer piccolo, si rubano il tempo a vicenda
-const t0 = Date.now(), only = process.argv[2], named = (f, ...a) => Object.defineProperty(() => f(...a), 'name', { value: [f.name, ...a].join(' ') }), jobs = [registry, named(pages, 0, 2), named(pages, 1, 2), menu, monitor, hub, fists, lift, gym, keys, rooms, lounge, creatures, sizes, thumbs, drink, noWebgl, ...HEROES.flatMap(id => [skills, floor, moves, turns].map(f => named(f, id))), ...[...NEW, ...OLD].map((id, i) => named(duel, id, HEROES[i % HEROES.length]))].filter(j => !only || j.name.includes(only));
+const t0 = Date.now(), only = process.argv[2], named = (f, ...a) => Object.defineProperty(() => f(...a), 'name', { value: [f.name, ...a].join(' ') }), jobs = [registry, named(pages, 0, 2), named(pages, 1, 2), guests, menu, monitor, hub, fists, lift, gym, keys, rooms, lounge, creatures, sizes, thumbs, drink, noWebgl, ...HEROES.flatMap(id => [skills, floor, moves, turns].map(f => named(f, id))), ...[...NEW, ...OLD].map((id, i) => named(duel, id, HEROES[i % HEROES.length]))].filter(j => !only || j.name.includes(only));
 const worker = async () => { for (let j; (j = jobs.shift());) await j().catch(e => check(false, `${j.name}: la prova si è interrotta`, e.message)); }; await Promise.all(Array.from({ length: 6 }, worker)); if (!only) rules();
 console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); await close(bad ? 1 : 0);
