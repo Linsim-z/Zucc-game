@@ -2,6 +2,7 @@
  * LE PAGINE D'INSIEME DEL PDF: copertina, come si legge, indice dei nuovi arrivati, fila per altezza, aperture delle famiglie, il boss
  * e la chiusura. Le parole che non vengono dal Registro del gioco stanno tutte qui sotto, in WORDS.
  */
+import { curve } from '../art/brush.mjs';
 import { BASE, H, W } from './tavole.mjs';
 import { INK, M, PEN, ROMAN, SEPIA, TINT, TW, WINE, fit, ink, label, wide, wrap } from './pagine.mjs';
 
@@ -41,7 +42,8 @@ export function reading(L, B, BOOK, men) {
   L.head(...BOOK.head); const [a, b] = BOOK.title.split('\n'); L.say(M - 4, 146, a, 'gotico', 104, INK, { tag: 'h1' }); L.say(M - 2, 210, b, 'gotico', 65, INK); L.say(M, 246, BOOK.sub, 'corsivo', 23, SEPIA); let y = L.say(M, 292, wrap(BOOK.intro, 'corpo', 22, TW), 'corpo', 22, INK, { lh: 28 });
   y += 62; L.say(M, y, WORDS.read, 'gotico', 38, WINE); L.path(ink([[M + wide(WORDS.read, 'gotico', 38) + 14, y - 10], [W - M, y - 11]], 1.8, 3, { tin: .02, tout: .3 }), '#5a4740', .8); y += 36; y = L.say(M, y, wrap(WORDS.spread, 'corpo', 21, TW), 'corpo', 21, INK, { lh: 26 });
   y += 40; const G = [[B.fang1, .56, -14], [B.ico0, .44, 0], [B.ico2, .44, 0], [B.ico1, .44, 0]], S = [0, 1, 3, 2]; S.forEach((s, i) => { const x = M + (i % 2) * 300, Y = y + (i >> 1) * 36; L.bit(G[i][0], x + 14, Y - 7 + G[i][2], G[i][1]); L.say(x + 38, Y, BOOK.legend[s], 'corsivo', 21, SEPIA); }); y += 78; L.bit(B.seal, M + 14, y - 9, .27); L.say(M + 38, y, BOOK.legend[4], 'corsivo', 21, SEPIA);
-  y += 40; L.img(men, W - M - men.w * .8, y - 26, men.w * .8, men.h * .8); L.say(M, y + 50, WORDS.you, 'mano', 31, PEN, { rot: -1 }); y += 26 + men.h * .8; y = L.say(M, y, wrap(BOOK.rule, 'corpo', 21, TW), 'corpo', 21, INK, { lh: 26 }); const s = BOOK.sign.split('\n'); L.say(M, y + 44, s, 'mano', 27, PEN, { lh: 26, rot: -.8 }); L.say(W - M - 40, y + 64, BOOK.by, 'mano', 31, INK, { a: 'right', rot: -3 }); L.foot(); return L;
+  const z = .76, X = (W - men.w * z) / 2, t = wide(WORDS.you, 'mano', 30); L.say(W - M - t - 46, y + 6, WORDS.you, 'mano', 30, PEN, { rot: -1.5 }); L.path(ink(curve([[W - M - 40, y - 2], [W - M - 14, y + 4], [W - M - 22, y + 34]]), 2.2, 5, { tin: .1, tout: .2 }), PEN, .9); L.path(ink([[W - M - 31, y + 24], [W - M - 22, y + 35], [W - M - 12, y + 27]], 2.2, 6, { tin: .2, tout: .2 }), PEN, .9);
+  y += 28; L.img(men, X, y - 12, men.w * z, men.h * z); y += 14 + men.h * z; y = L.say(M, y, wrap(BOOK.rule, 'corpo', 21, TW), 'corpo', 21, INK, { lh: 26 }); const s = BOOK.sign.split('\n'); L.say(M, y + 44, s, 'mano', 27, PEN, { lh: 26, rot: -.8 }); L.say(W - M - 40, y + 64, BOOK.by, 'mano', 31, INK, { a: 'right', rot: -3 }); L.foot(); return L;
 }
 /** le trenta nuove in due pagine */
 export function arrivals(L, R, B, list) {
@@ -65,16 +67,16 @@ export function lineup(L, R, arts, sides, y0) { L.head('PORTINERIA', 'STATURA');
 /** le fotografie prese dal gioco: `prints` = [{ art, say, who, e, page }…], tre a sinistra e cinque a destra */
 export function seen(L, R, prints) {
   L.head('PORTINERIA', 'FOTOGRAFIE'); R.head('PORTINERIA', 'FOTOGRAFIE'); L.say(M - 2, 116, WORDS.seen, 'gotico', 66, INK, { tag: 'h1' }); const y0 = L.say(M, 150, wrap(WORDS.seenText, 'corpo', 21, TW), 'corpo', 21, INK, { lh: 26 });
-  const glue = (P, x, y, { art, say, who, e, page }) => { P.img(art, x - art.w / 2, y); const Y = y + art.h + 9, w = art.pw; P.say(x, Y, say, 'mano', fit(say, 'mano', 25, w + 8), PEN, { a: 'center' }); P.say(x, Y + 19, `${who.toUpperCase()} ${WORDS.against} ${e.name}, ${WORDS.page} ${page}`, 'corsivo', fit(`${who.toUpperCase()} ${WORDS.against} ${e.name}, ${WORDS.page} ${page}`, 'corsivo', 15.5, w + 8), SEPIA, { a: 'center' }); P.link(x - w / 2, y + 15, w, art.ph + 40, 'c-' + e.id); return Y + 24; };
+  const glue = (P, x, y, { art, say, who, e, page }) => { P.img(art, x - art.w / 2, y); const Y = y + art.h + 11, w = art.pw; P.say(x, Y, say, 'mano', fit(say, 'mano', 25, w + 8), PEN, { a: 'center' }); P.say(x, Y + 19, `${who.toUpperCase()} ${WORDS.against} ${e.name}, ${WORDS.page} ${page}`, 'corsivo', fit(`${who.toUpperCase()} ${WORDS.against} ${e.name}, ${WORDS.page} ${page}`, 'corsivo', 15.5, w + 8), SEPIA, { a: 'center' }); P.link(x - w / 2, y + 15, w, art.ph + 40, 'c-' + e.id); return Y + 24; };
   const [a, b] = [M + TW * .25 - 3, M + TW * .75 + 3], m = M + TW / 2; let y = glue(L, m, y0 + 14, prints[0]) + 4; glue(L, a, y, prints[1]); glue(L, b, y + 6, prints[2]);
-  y = 56; glue(R, b, y + 4, prints[4]); y = glue(R, a, y, prints[3]); y = glue(R, m, y, prints[5]); glue(R, a, y + 3, prints[6]); glue(R, b, y, prints[7]); L.foot(); R.foot();
+  y = 46; glue(R, b, y + 4, prints[4]); y = glue(R, a, y, prints[3]) - 9; y = glue(R, m, y, prints[5]) - 9; glue(R, a, y + 3, prints[6]); glue(R, b, y, prints[7]); L.foot(); R.foot();
 }
 
 /** apertura di una famiglia: a sinistra chi sono e la foto di classe, a destra tutte le miniature */
 export function opening(L, R, B, f, k, list, photo, prop) {
   L.ids.push('f' + k); L.head('REGISTRO DELLE PRESENZE', `FAMIGLIA ${ROMAN[k]}`); R.head(`FAMIGLIA ${ROMAN[k]} · ${f.name.toUpperCase()}`, `${list.length} ${WORDS.here.toUpperCase()}`); const w = wide(ROMAN[k] + '.', 'gotico', 100); L.say(M - 2, 158, ROMAN[k] + '.', 'gotico', 100, TINT[k]); L.say(M + w + 16, 158, f.name, 'gotico', fit(f.name, 'gotico', 100, TW - w - 16), INK, { tag: 'h1' }); L.say(M, 202, `${list.length} ${WORDS.here}, ${f.tag}`, 'corsivo', 24, SEPIA);
   const y = L.say(M, 250, wrap(f.text, 'corpo', 24, TW), 'corpo', 24, INK, { lh: 31 }); const h = photo.h, y1 = y + 40 + Math.max(0, (H - 190 - y - 40 - h) * .42); L.img(photo, (W - photo.w) / 2, y1, photo.w, photo.h, k % 2 ? .8 : -.9); L.say(M + 8, y1 + h + 62, wrap(f.pen, 'mano', 31, TW - 190, true), 'mano', 31, PEN, { lh: 31, rot: -1.4 }); if (prop) L.bit(prop, W - M - 74, y1 + h + 78, .74, -7); L.foot();
-  const rows = [[4, 4, 4, 4, 4], [4, 4, 4, 3], [4, 3, 4, 3], [2, 3, 2]][k], cols = Math.max(...rows), n = Math.max(rows.length, k ? 0 : 6), cw = TW / cols, ch = Math.min(268, (H - 66 - 40) / n); grid(R, list, M, 66 + (H - 66 - 40 - ch * n) / 2, { cols, cw, ch, rows, z: k === 0 ? 14.5 : 16, seal: B.seal, fresh: B.fresh, slots: e => e.role === 'boss' ? 2 : 1 }); R.foot();
+  const rows = [[4, 4, 4, 4, 3, 1], [4, 4, 4, 3], [4, 3, 4, 3], [2, 3, 2]][k], cols = Math.max(...rows), n = rows.length, cw = TW / cols, ch = Math.min(268, (H - 66 - 40) / n); grid(R, list, M, 66 + (H - 66 - 40 - ch * n) / 2, { cols, cw, ch, rows, z: k === 0 ? 14.5 : 16, seal: B.seal, fresh: B.fresh, slots: e => e.role === 'boss' ? 2 : 1 }); R.foot();
 }
 /** il boss, a cavallo delle due pagine */
 export function boss(L, R, B, e, fam, num, half) {

@@ -42,7 +42,7 @@ export async function bit(name, k = 1) { const [, , , w, h, , , s] = REG.f[name]
 // ------------------------------------------------------------------ una creatura
 /** il ritratto, grande quanto ci sta in `w` × `h`: la pagina viva com'è nel gioco, con macchia d'acquerello, reperti e appunti rossi */
 export async function portrait(id, still, w, h) {
-  const b = union(size(id), size('n_' + id), still.box), k = Math.min(w / (b[2] - b[0]), h / (b[3] - b[1]), .92), o = { w: (b[2] - b[0]) * k, h: (b[3] - b[1]) * k, k }, { c, g } = tela(o.w, o.h, 2.1); g.scale(k, k); g.translate(-b[0], -b[1]);
+  const [x0, y0, x1, y1] = still.box, b = union(size(id), size('n_' + id), [x0 - 7, y0 - 7, x1 + 7, y1 + 7]), k = Math.min(w / (b[2] - b[0]), h / (b[3] - b[1]), .92), o = { w: (b[2] - b[0]) * k, h: (b[3] - b[1]) * k, k }, { c, g } = tela(o.w, o.h, 2.1); g.scale(k, k); g.translate(-b[0], -b[1]);
   await put(g, id, 0, 0); page(g, await loadImage(still.file)); await put(g, 'n_' + id, 0, 0); return { ...o, src: await jpeg(c, `r-${id}.jpg`, 80) };
 }
 /** chi è ancora solo un disegno */

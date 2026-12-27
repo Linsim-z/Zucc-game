@@ -1,17 +1,19 @@
 /**
  * IL BESTIARIO IN PDF:  npm run bestiario   →  dist-pdf/registro-delle-presenze.pdf
  *
- * Fa recitare le creature vive e le fotografa (bestiario/film.mjs, gli istanti stanno in bestiario/scatti.mjs), monta le tavole
- * (bestiario/tavole.mjs), impagina (bestiario/pagine.mjs) e stampa. I testi sono quelli del gioco: src/ui/registry.text.ts.
+ * Fa recitare le creature vive e le fotografa (bestiario/film.mjs, gli istanti stanno in bestiario/scatti.mjs), scatta otto
+ * scene al Piano 1 (bestiario/scene.mjs), monta le tavole (bestiario/tavole.mjs), impagina (bestiario/pagine.mjs per le creature,
+ * bestiario/capitoli.mjs per il resto) e stampa. I testi sono quelli del gioco: src/ui/registry.text.ts.
  *
  *   npm run bestiario -- --solo cv,tabs       solo le pagine di queste creature (in dist-pdf/prova.pdf), per guardarle al volo
  *   npm run bestiario -- --foto-pronte        non rifà le fotografie: bastano se sono cambiati testi o impaginazione
  *   npm run bestiario -- --provini cv         tutti gli istanti della scenetta in dist-pdf/provini/cv.png, per scegliere le vignette
+ *   npm run bestiario -- --scene dino         le scene dal vivo a schermo intero in dist-pdf/scene/, per scegliere istante e ritaglio
  *   npm run bestiario -- --gioco <indirizzo>  sotto a ogni creatura viva mette il collegamento per affrontarla nel gioco pubblicato
  *
  * Serve Playwright, come per le prove (vedi tests/run.mjs).
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './art/pack.mjs';
 import { crew, proof, studio } from './bestiario/film.mjs';
@@ -22,7 +24,7 @@ import * as P from './bestiario/pagine.mjs';
 import * as C from './bestiario/capitoli.mjs';
 
 const args = process.argv.slice(2), value = n => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; }, list = n => value(n)?.split(',').filter(Boolean) ?? null;
-const OUT = ROOT + 'dist-pdf/', WORK = OUT + 'lavoro/', solo = list('--solo'), ready = args.includes('--foto-pronte'), t0 = Date.now(), clock = s => console.log(`  ${((Date.now() - t0) / 1000).toFixed(0).padStart(3)} s  ${s}`);
+const OUT = ROOT + 'dist-pdf/', WORK = OUT + 'lavoro/', solo = list('--solo'), game = value('--gioco'), ready = args.includes('--foto-pronte'), t0 = Date.now(), clock = s => console.log(`  ${((Date.now() - t0) / 1000).toFixed(0).padStart(3)} s  ${s}`);
 const S = await studio();
 if (list('--provini')) { mkdirSync(OUT + 'provini', { recursive: true }); await crew(list('--provini'), async id => writeFileSync(`${OUT}provini/${id}.png`, await proof(S, id))); await S.close(); console.log('  provini in dist-pdf/provini/'); process.exit(); }
 if (args.includes('--scene')) { mkdirSync(OUT + 'scene', { recursive: true }); const v = value('--scene'), n = v && !v.startsWith('--') ? v.split(',') : Object.keys(STAGES); for (const [k, b] of Object.entries(await stages(S, n, { whole: true }))) writeFileSync(`${OUT}scene/${k}.jpg`, b); await S.close(); console.log('  scene in dist-pdf/scene/'); process.exit(); }
@@ -61,11 +63,11 @@ const draw = {
   async reading(q) { C.reading(leaf(q.n), B, BOOK, await T.men('omino.jpg', extra.men, 104)); },
   arrivals(q) { C.arrivals(leaf(q.n), leaf(q.n + 1), B, all.filter(e => e.alive).map(e => cards[e.id])); },
   async lineup(q) { const you = await T.person(extra.men[0]), figs = [{ f: you, name: ['tu'] }]; for (const e of all) if (e.alive) figs.push({ id: e.id, name: e.short ? e.short.split('\n') : P.wrap(e.name, 'forte', 13, 84, true), f: await T.figure(shots[e.id].whole ?? shots[e.id].still) }); const y0 = 140, h = T.H - y0 - 34, { s, sides } = C.queue(figs, { h: h - 34 }), marks = [100, 200, 300].map(m => [m, false]).concat([[you.h, true]]), arts = []; for (const k of [0, 1]) arts.push(await T.lineup(`fila-${k}.jpg`, P.TW + 24, h, s, sides[k], marks)); C.lineup(leaf(q.n), leaf(q.n + 1), arts, sides, y0); },
-  async seen(q) { const r = [-.7, 1.1, -1.4, -1.2, .9, .6, 1.3, -.8], P = []; for (const [i, [n, s]] of Object.entries(STAGES).entries()) { const w = i === 0 || i === 5 ? 556 : 272, e = byId[s.foe]; P.push({ art: await T.print(`scena-${n}.jpg`, `${WORK}foto/scena-${n}.jpg`, w, w * 9 / 16, r[i], i), say: s.say, who: s.who, e, page: at[e.id] }); } C.seen(leaf(q.n), leaf(q.n + 1), P); },
+  async seen(q) { const r = [-.7, 1.1, -1.4, -1.2, .9, .6, 1.3, -.8], P = []; for (const [i, [n, s]] of Object.entries(STAGES).entries()) { const w = [556, 272, 272, 262, 262, 520, 262, 262][i], e = byId[s.foe]; P.push({ art: await T.print(`scena-${n}.jpg`, `${WORK}foto/scena-${n}.jpg`, w, w * 9 / 16, r[i], i), say: s.say, who: s.who, e, page: at[e.id] }); } C.seen(leaf(q.n), leaf(q.n + 1), P); },
   async family(q) { const l = all.filter(e => e.fam === q.fam); C.opening(leaf(q.n, { fam: q.fam }), leaf(q.n + 1, { fam: q.fam }), B, q.f, q.fam, l.map(e => cards[e.id]), await T.team(q.fam, l.map(e => e.id), 590), await T.bit(['specs', 'ink', 'cards', 'mug'][q.fam])); },
   async live({ n, e }) {
     const s = shots[e.id], a = P.roomA(e), b = P.roomB(e); P.pageA(leaf(n, { fam: e.fam }), B, e, e.fam, e.num, await T.portrait(e.id, s.still, a.w, a.h));
-    const art = P.comic(s.frames, b.y0, b.y1); await Promise.all(art.map(async p => { p.art = await T.panel(e.id, p.i, s.frames[p.i], p.w, p.h, p); })); P.pageB(leaf(n + 1, { fam: e.fam }), B, e, art);
+    const art = P.comic(s.frames, b.y0, b.y1); await Promise.all(art.map(async p => { p.art = await T.panel(e.id, p.i, s.frames[p.i], p.w, p.h, p); })); P.pageB(leaf(n + 1, { fam: e.fam }), B, e, art, game && `${game.replace(/\/*$/, '/')}?scene=prova&foe=${e.id}&skip`);
   },
   async still({ n, e }) { const r = P.roomC(e); P.pageC(leaf(n, { fam: e.fam }), B, e, e.fam, e.num, await T.plate(e.id, r.w, r.h), tag(e)); },
   async boss({ n, e }) { C.boss(leaf(n, { fam: e.fam }), leaf(n + 1, { fam: e.fam }), B, e, e.fam, e.num, await T.spread(e.id, 1092)); },
@@ -77,4 +79,7 @@ for (const q of plan) await draw[q.k](q); clock(`${pages.length} pagine montate`
 // ------------------------------------------------------------------ stampa
 const html = `<!doctype html><html lang="it"><meta charset="utf-8"><title>Registro delle Presenze</title><style>${P.fonts(WORK + 'tavole/')}${P.css}</style><body>${pages.map(p => p.html()).join('\n')}</body></html>`, doc = WORK + 'tavole/libro.html', pdf = OUT + (solo ? 'prova.pdf' : 'registro-delle-presenze.pdf'); writeFileSync(doc, html);
 const p = await S.browser.newPage(); p.on('requestfailed', r => { console.error('  manca', r.url()); process.exitCode = 1; }); await p.goto(pathToFileURL(doc).href, { waitUntil: 'load' }); await p.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.decode())); }); await p.pdf({ path: pdf, preferCSSPageSize: true, printBackground: true, outline: true, tagged: true }); await S.close();
+/** si apre a doppia pagina, con la copertina da sola: in coda al PDF si aggiunge un catalogo uguale a quello di prima, con questo in più */
+{ const s = readFileSync(pdf).toString('latin1'), end = s.slice(s.lastIndexOf('trailer')), pick = r => r.exec(end)?.[1], n = pick(/\/Root (\d+) 0 R/), from = s.lastIndexOf(`\n${n} 0 obj`) + 1, cat = s.slice(from, s.indexOf('endobj', from) + 6);
+  if (n && from && cat.includes('/Catalog') && !cat.includes('/PageLayout')) { const add = `\n${cat.replace('<<', '<</PageLayout /TwoPageRight\n')}\n`, x = s.length + add.length; appendFileSync(pdf, `${add}xref\n${n} 1\n${String(s.length + 1).padStart(10, '0')} 00000 n \ntrailer\n<</Size ${pick(/\/Size (\d+)/)}\n/Root ${n} 0 R\n/Info ${pick(/\/Info (\d+)/)} 0 R\n/Prev ${pick(/startxref\s+(\d+)/)}>>\nstartxref\n${x}\n%%EOF\n`, 'latin1'); } }
 for (const g of P.grumbles) { console.warn('  ATTENZIONE', g); process.exitCode = 1; } clock(`${pdf.replace(ROOT, '')}: ${pages.length} pagine, ${(statSync(pdf).size / 1048576).toFixed(1)} MB`);

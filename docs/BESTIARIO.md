@@ -12,7 +12,7 @@ La regola che le tiene insieme è una sola: nessuno si fa male. I componenti si 
 - **Nel libro**: le trenta nuove hanno la pagina viva. Prima si vedono da vicino, poi arriva un omino a penna rossa che si prende tutti gli attacchi, il trucco e il punto debole. Seguono il puntatore con lo sguardo e, se si toccano, reagiscono.
 - **In sala formazione**: il bottone **Affronta** sulla pagina (Invio, oppure A sul gamepad) chiude il libro e porta davanti a quella creatura, che combatte sul serio. Sul telo del proiettore resta la sua scheda; quando se ne va torna dopo qualche secondo. Dalla pausa si torna ai manichini. Per andarci diretti: `?scene=prova&id=tacmar&foe=stamp`.
 - **In una stanza vera**: `?scene=piano1&id=tacmar&room=1&foe=stamp,mouse` le aggiunge in fondo alla seconda stanza del Piano 1.
-- **Su carta**: `npm run bestiario` crea il PDF con tutte le pagine.
+- **Su carta**: `npm run bestiario` crea il PDF, 107 pagine da sfogliare senza aprire il gioco. Come si cambia: [Il libro stampato](#il-libro-stampato).
 
 ## Le trenta nuove
 
@@ -29,7 +29,7 @@ Il pericolo va da 1 a 5. Il segno α vuol dire nemico alfa. Come attaccano è sc
 | Cerca | tiratore | 2 | il campo di ricerca | Il raggio non fa distinzioni: portalo addosso a un collega. | Quando trova «0 risultati» si incanta sulla pagina vuota. |
 | Pallino rosso | supporto | 1 | il pallino delle notifiche | Più aspetti più cresce, e mette fretta a chi ha vicino. | Basta toccarlo: «Letto.», e torna a zero. |
 | Foglio di calcolo | sciame | 3 | la griglia dei dati, e i marziani in fila delle vecchie sale giochi | Meno ne restano, più corrono. | Quando si ordinano finiscono a terra, e tornano su a piedi. |
-| Trascina e rilascia | trappola | 2 | trascina e rilascia: la manina del puntatore | Esci dal riquadro e prenderà il primo collega che trova. | Riquadro vuoto: gli spunta la clessidra, e resta lì fermo. |
+| Trascina e rilascia | trappola | 2 | il puntatore, e la manina di «Trascina e rilascia» | Esci dal riquadro e prenderà il primo collega che trova. | Riquadro vuoto: gli spunta la clessidra, e resta lì fermo. |
 | **Non sono un robot** α | scudo | 4 | la casella «Non sono un robot», e «Un, due, tre, stella» | Se stai fermo ti crede, e la scheda si apre. | Dentro c’è un criceto. Finché è aperto, i colpi arrivano. |
 | **Troppe schede** α | attaccante | 4 | le schede del browser, e l’Idra a tre teste | A ogni terzo di vita se ne chiude una. Poi «Riapri scheda chiusa». | Quando morde a vuoto la testa resta incastrata. |
 
@@ -51,7 +51,7 @@ Il pericolo va da 1 a 5. Il segno α vuol dire nemico alfa. Come attaccano è sc
 |---|---|---|---|---|---|
 | Curriculum gonfiato | attaccante | 2 | Pinocchio | Più le spara grosse, più arriva lontano. | Colpiscilo durante l’affondo: il naso si spezza. |
 | L’Arretrato | scudo | 3 | il mito di Sisifo | Colpisci la palla mentre rotola: torna al mittente. | Se la distruggi tutta resta a mani vuote, e si siede a pensarci. |
-| Dalla vita in su | tiratore | 2 | le videochiamate: sopra la camicia, sotto il pigiama | Se cade la linea resta l’immagine ferma. È già alle tue spalle. | Senza finestra è in pigiama: colpisci mentre la lancia. |
+| Dalla vita in su | tiratore | 2 | le videochiamate, con la camicia sopra e il pigiama sotto | Se cade la linea resta l’immagine ferma. È già alle tue spalle. | Senza finestra è in pigiama: colpisci mentre la lancia. |
 | La Nota Spese | attaccante | 3 | la mummia dei vecchi film | A ogni terzo di vita si trova il capo e si srotola un pezzo. | Più è sottile più è fragile, e dopo la trottola barcolla. |
 | Ha perso la testa | attaccante | 2 | il cavaliere senza testa | Senza testa il corpo va a tentoni finché non la ritrova. | Calciala lontano: per un po’ ha altro a cui pensare. |
 | **Il Consulente** α | trappola | 4 | Slender Man | Se lo guardi sta fermo. Quando ti volti, è più vicino. | Reggi il suo sguardo tre secondi: perde la compostezza. |
@@ -172,9 +172,23 @@ Con `npm run dev` attivo, `http://localhost:5173/dev/leaf.html?id=stamp` mostra 
 
 Per dare una pagina viva a una creatura che ha già il comportamento bastano una scenetta in `live.acts.ts`, una voce in `beasts-live.mjs` e il campo `trick` nei testi.
 
+## Il libro stampato
+
+`npm run bestiario` scrive `dist-pdf/registro-delle-presenze.pdf` in un paio di minuti: fa recitare le creature vive, le fotografa e impagina. I testi sono quelli del gioco (`src/ui/registry.text.ts`), quindi una creatura nuova o cambiata ci finisce da sola. La cartella `dist-pdf/` non sta nel repository.
+
+| Voglio… | Come |
+|---|---|
+| rifare solo qualche pagina, per guardarla al volo | `npm run bestiario -- --solo cv,tabs` (in `dist-pdf/prova.pdf`) |
+| ristampare tutto dopo aver cambiato un testo o l'impaginazione | `npm run bestiario -- --foto-pronte`: non rifà le fotografie, una ventina di secondi |
+| scegliere altri momenti per il fumetto | `npm run bestiario -- --provini cv` mostra tutti gli istanti della scenetta; quelli scelti, con la didascalia, stanno in `tools/bestiario/scatti.mjs` |
+| cambiare le otto fotografie di «Visti dal vivo» | `tools/bestiario/scene.mjs`: chi gioca, contro chi, che cosa succede, ritaglio; `-- --scene dino` la mostra a schermo intero |
+| aggiungere «Affronta nel gioco» sotto a ogni creatura | `npm run bestiario -- --gioco <indirizzo del gioco>`; ha senso quando a quell'indirizzo le creature ci sono già |
+| cambiare la pagina di una creatura | `tools/bestiario/pagine.mjs` |
+| cambiare copertina, indici, fila per altezza, chiusura | `tools/bestiario/capitoli.mjs`, e i disegni in `tools/bestiario/tavole.mjs` |
+
 ## Come sono scritte
 
 - Affettuose. Si prende in giro il lavoro d'ufficio, mai un'azienda, un cliente o una persona.
 - Il testo descrive, l'attacco dice cosa fa, il trucco dice **che cosa ha di strano**, il punto debole suggerisce **un modo di giocare** e non un numero.
-- Chi viene dalla cultura popolare si riconosce ma non si nomina: niente titoli, niente marchi. L'origine sta nel campo `from`, che nel gioco non si legge.
+- Chi viene dalla cultura popolare si riconosce ma non si nomina: niente titoli, niente marchi. L'origine sta nel campo `from`, che nel gioco non si legge: compare solo in fondo alla pagina stampata.
 - L'appunto in rosso è la voce della Portineria: una riga sola, quasi sempre sul filo fra buffo e malinconico.
