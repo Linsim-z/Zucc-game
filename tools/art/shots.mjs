@@ -16,7 +16,7 @@ import { ROOT } from './pack.mjs';
 
 /** chi non si riconosce da ferma si mette in posa: che cosa fare, e quando scattare */
 const POSE = { deadline: [f => { f.days = 0; f.show(); f.begin('oggi'); }, f => f.mode === 'secca', 1.1] };
-let args = process.argv.slice(2), dir = null, k = 1; const at = args.indexOf('--pagine'); if (at >= 0) { dir = args[at + 1]; k = Number(args[at + 2]) || 2; args = args.filter((a, i) => i < at || (i > at + 1 && !Number(a))); }
+let args = process.argv.slice(2), dir = null, k = .72; const at = args.indexOf('--pagine'); if (at >= 0) { dir = args[at + 1]; k = Number(args[at + 2]) || 2; args = args.filter((a, i) => i < at || (i > at + 1 && !Number(a))); }
 const known = [...readFileSync(ROOT + 'src/ui/live.acts.ts', 'utf8').matchAll(/^  \*([a-z]+)\(S/gm)].map(m => m[1]), ids = args.length ? args : known, OUT = dir ?? ROOT + 'art/scatti/'; mkdirSync(OUT, { recursive: true });
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { console.error('Playwright non è installato: npm i --no-save playwright && npx playwright install chromium'); process.exit(2); }
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1' } }); await server.listen(); const base = server.resolvedUrls.local[0], browser = await pw.chromium.launch(), todo = [...ids]; let bytes = 0;

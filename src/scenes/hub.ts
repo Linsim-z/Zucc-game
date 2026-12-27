@@ -36,7 +36,7 @@ import { Lift } from './lift';
 const G = LAY.ground, X = LAY.props, EY = G - 46, ELX = X.elevator.x, DESK = G - 138, SRV = 3940, STEP = 1 / 120;
 interface Spot { id: keyof typeof T.prompt; x: number; r: number; y: number; use: () => void; pop: number; c: Container; key: Container }
 
-interface HubOpts { id: string; onSwitch: (id: string) => void; onGym: (id: string) => void; onFloor: (id: string) => void }
+interface HubOpts { id: string; onSwitch: (id: string) => void; /** `foe`: creatura da affrontare, scelta nel Registro */ onGym: (id: string, foe?: string) => void; onFloor: (id: string) => void }
 export async function makeHub(o: HubOpts): Promise<Scene> {
   const [props, face] = await Promise.all([Props.load('hub', GEN), characterTexture(o.id), loadArt('foe'), loadArt(o.id)]); return new Hub(o, props, face);
 }
@@ -50,7 +50,7 @@ class Hub implements Scene {
   private lift: Lift;
   private npc = new Container(); private head = new Container(); private face = new Graphics(); private mood: 'saver' | 'calm' | 'talk' | 'grump' = 'saver'; private awake = 0; private blink = 2; private bx = 0; private by = -70; private bvx = 26; private bvy = 19; private grumpT = 0;
   /** attacco base: la stessa macchina della sala formazione, con un solo quadrante */ readonly A = new Arena(G, [110, LAY.width - 164], this.fx); readonly k: Kit; private dials: Dials; private nudge: Nudge; private monday: Dummy; private down = false; private blows = 0; private hudQ = 0;
-  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private todo: PostIt; private pause: Pause; private shelf = new Shelf(this.hud); private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
+  readonly me: Actor; private lvl: Level; private acc = 0; private jumpP = false; private dashP = false; private spots: Spot[] = []; private near: Spot | null = null; private talk = new Talk(); private card = new Card(); private todo: PostIt; private pause: Pause; private shelf = new Shelf(this.hud, foe => { this.live = false; this.o.onGym(this.o.id, foe); }); private menu = new PauseHint(() => { if (!this.talk.on && !this.script) this.pause.toggle(true); }); private veil = new Sprite(Texture.WHITE);
   private W = 1920; private x = 0; private y = 0; private zoom = 1; private zoomTo = 1; private t = 0; private live = false; private script: (() => Cmd) | null = null; private boost = 0; private trail = 0; private walked = 0; private paperT = 4; private steamT = 0; private focus: number | null = null; private tint = [1, 1, 1];
 
   constructor(private o: HubOpts, private props: Props, face: Texture) {

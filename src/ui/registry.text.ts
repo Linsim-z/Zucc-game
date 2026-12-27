@@ -24,11 +24,11 @@ export interface Entry {
   /** il nome nell'indice, se va a capo in un punto preciso */
   short?: string;
 }
-export interface Family { name: string; tag: string; /** che cosa ne pensa la Portineria */ text: string; list: Entry[] }
+export interface Family { name: string; tag: string; /** che cosa ne pensa la Portineria */ text: string; /** appunto a mano in fondo all'apertura */ pen: string; list: Entry[] }
 
 export const FAMILIES: Family[] = [
   {
-    name: 'Componenti', tag: 'vengono dagli schermi', text: 'Escono dagli schermi quando nessuno li guarda. Di giorno mostrano cose, di notte vogliono qualcosa.', list: [
+    name: 'Componenti', tag: 'vengono dagli schermi', text: 'Escono dagli schermi quando nessuno li guarda. Di giorno mostrano cose, di notte vogliono qualcosa.', pen: 'Quelli segnati in rosso sono appena arrivati. E si muovono.', list: [
       { id: 'card', name: 'Card', kind: 'componente comune', where: 'ovunque, di solito in griglia', role: 'attaccante', danger: 1, cry: ['snap', 1],
         text: 'Di giorno mostra un nome, una scadenza e una barra ferma al 99%. Dopo le 17:59 si apre a metà, e nel dettaglio ci sono i denti.',
         hit: 'Morde con la metà di sopra e lecca quello che resta.', weak: 'Un occhio solo: alle spalle non vede chi arriva.', note: 'Una volta ne ho letta una fino in fondo. Si è commossa.' },
@@ -102,7 +102,7 @@ export const FAMILIES: Family[] = [
     ],
   },
   {
-    name: 'Cancelleria', tag: 'si è svegliata da sola', text: 'Per anni ha fatto quello che le chiedevano. Poi ha cominciato a chiedere lei.', list: [
+    name: 'Cancelleria', tag: 'si è svegliata da sola', text: 'Per anni ha fatto quello che le chiedevano. Poi ha cominciato a chiedere lei.', pen: 'Prima di sederti controlla la sedia. E sotto la scrivania. E dentro la tazza.', list: [
       { id: 'printer', name: 'Stampante inceppata', short: 'Stampante\ninceppata', kind: 'predatore di corridoio', where: 'in fondo al corridoio, mai dove serve', role: 'tiratore', danger: 3, cry: ['saw', .8],
         text: 'Dorme finché nessuno ha fretta. Poi spalanca il cassetto, mostra i denti e avvisa che manca il ciano. Il foglio era in bianco e nero.',
         hit: 'Sputa fogli roventi e chiude i cassetti di scatto.', weak: 'Quando si schiarisce la gola resta a bocca aperta.', note: 'Spegnere, riaccendere, correre. In quest’ordine.' },
@@ -158,7 +158,7 @@ export const FAMILIES: Family[] = [
     ],
   },
   {
-    name: 'Colleghi', tag: 'erano già qui', text: 'Questi timbravano l’entrata prima che arrivassi io. L’uscita, mai.', list: [
+    name: 'Colleghi', tag: 'erano già qui', text: 'Questi timbravano l’entrata prima che arrivassi io. L’uscita, mai.', pen: 'Salutali lo stesso. Qualcuno, ogni tanto, risponde.', list: [
       { id: 'numb', name: 'L’Assuefatto', kind: 'collega in risparmio energetico', where: 'open space, file centrali', role: 'attaccante', danger: 1, cry: ['drone', 1],
         text: 'Ha smesso di alzare la testa verso le undici di un giorno qualunque. Le mani vanno avanti da sole, la schiena ha preso la forma della sedia.',
         hit: 'Ti segue piano e ti appoggia addosso il suo lavoro.', weak: 'Un colpo secco alla tastiera e gli torna in mente casa.', note: 'Se ti chiede che giorno è, digli venerdì.' },
@@ -210,7 +210,7 @@ export const FAMILIES: Family[] = [
     ],
   },
   {
-    name: 'Leggende', tag: 'si raccontano alla macchinetta', text: 'Di questi si parla sottovoce, alla macchinetta. Chi li ha visti davvero di solito beve il caffè amaro.', list: [
+    name: 'Leggende', tag: 'si raccontano alla macchinetta', text: 'Di questi si parla sottovoce, alla macchinetta. Chi li ha visti davvero di solito beve il caffè amaro.', pen: 'Se te ne raccontano una nuova, la matita è in fondo al libro.', list: [
       { id: 'twins', name: 'Le Gemelle del terzo piano', short: 'Le Gemelle del\nterzo piano', kind: 'apparizione in coppia', where: 'in fondo al corridoio, mano nella mano', role: 'attaccante', danger: 3, cry: ['chime', .7],
         text: 'Stesso vestito, stesso badge, stessa voce. Invitano a giocare chiunque passi di lì dopo le sei, e non hanno mai detto a che cosa.',
         hit: 'Fanno girare la corda: salta. O corrono verso di te, per mano.', trick: 'Se aprono l’ascensore, esce una marea di caffè.',
@@ -246,12 +246,12 @@ export const FAMILIES: Family[] = [
 export const BOOK = {
   head: ['PORTINERIA', 'TURNO DI NOTTE'], title: 'Registro\ndelle Presenze', sub: 'di quello che gira in ufficio dopo le 17:59',
   intro: 'Questo libro serviva a segnare chi entrava. Poi le 17:59 non sono più finite, e ho cominciato a segnare anche il resto.',
-  legend: ['quanto è pericoloso', 'come attacca', 'che cos’ha di strano', 'come si ferma'],
+  legend: ['quanto è pericoloso', 'come attacca', 'come si ferma', 'che cos’ha di strano', 'nemico alfa: più grosso, più cattivo'],
   rule: 'Nessuno si fa male: i componenti si chiudono, la cancelleria torna al suo posto, i colleghi timbrano l’uscita e vanno a casa.',
   sign: 'Li ho disegnati a mano:\ncon Paint non rendevano.', by: 'la Portineria',
   index: 'Indice', pick: 'Scegline uno.\nLoro l’hanno già fatto con te.',
-  labels: { family: 'Famiglia', danger: 'Pericolo', where: 'Dove' },
+  labels: { family: 'Famiglia', danger: 'Pericolo', where: 'Dove', here: 'presenze' }, fight: 'Affronta', alfa: 'nemico alfa',
   blank: { name: 'Pagina bianca', kind: 'prossima segnalazione', text: 'Qui va il prossimo. Si sente già camminare al secondo piano, ma nessuno è ancora sceso a raccontare com’è fatto.', note: 'Se lo incontri prima tu,\nla matita è qui.' },
   prompt: 'Sfoglia il registro', voice: 'Registro delle Presenze',
-  hints: { turn: 'sfoglia', index: 'indice', fam: 'famiglia', poke: 'tocca', open: 'apri', move: 'scegli', close: 'chiudi' },
+  hints: { turn: 'sfoglia', index: 'indice', up: 'torna su', fam: 'famiglia', poke: 'tocca', fight: 'affronta', open: 'apri', move: 'scegli', close: 'chiudi' },
 };
