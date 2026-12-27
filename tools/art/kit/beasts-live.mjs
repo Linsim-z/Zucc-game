@@ -41,7 +41,7 @@ const lines = (s, x, y, w, n, gap = 14, c = '#8a7a70') => { for (let i = 0; i < 
  * Per ogni creatura: colore e ovale della macchia, cerchi di costruzione a matita, larghezza dell'ombra, il reperto, gli appunti.
  * Un appunto è [x, y, testo, punti della freccia, { rot, align, size }].
  */
-const PAGES = {
+export const PAGES = {
   // ================================================================ componenti
   toggle: { c: '#8fa8c4', blot: [10, -170, 262, 178], rings: [[0, -165, 128]], floor: 470, notes: [[-196, -452, 'qui si tocca', [[-150, -434], [-84, -400], [-22, -262]]], [214, -372, 'la spina\nse la porta dietro', [[236, -324], [292, -200], [296, -58]], { rot: 3 }]],
     rep: s => stuck(s, 96, -616, 300, 176, 4, q => { bit(q, 'toggle', 'tg-off', 0, -2, .72); q.part(oval(66, -2, 47, 47), mat('#a9a2a4'), { lw: 3, hat: .8 }); q.pen(curve([[42, -4], [62, 8], [86, -4]]), 4, {}); q.pen(curve([[52, 22], [64, 18], [78, 22]]), 3, {}); H(q, 'z z', 112, -52, 30, '#cfc6ba', { rot: -12 }); }, { kind: 'photo', cap: 'lo stesso, spento' }) },

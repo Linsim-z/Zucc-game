@@ -27,18 +27,24 @@ const inPage = AREA => {
   /** dove c'è disegno davvero (non le ombre): [sinistra, alto, destra, basso] in unità */
   const bounds = (c, k) => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, o.width, o.height).data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0, i = 3; y < o.height; y++) for (let x = 0; x < o.width; x++, i += 4) if (d[i] > 80) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? [-60, -200, 60, 0] : [AREA[0] + x0 / k, AREA[1] + y0 / k, AREA[0] + x1 / k, AREA[1] + y1 / k]; };
   /** la pagina senza didascalia. Il velo scuro di certe mosse resta nella foto, ma non conta come disegno */
-  const snap = (L, k) => { const veil = L.A.veil, dark = veil.visible && veil.alpha > .02; L.words.visible = false; veil.visible = false; let c = shoot(L, AREA, k); const box = bounds(c, k); veil.visible = true; if (dark) c = shoot(L, AREA, k); L.words.visible = true; return { box, dark, url: c.toDataURL('image/png') }; };
+  const snap = (L, k) => { const veil = L.A.veil, dark = veil.visible && veil.alpha > .02; L.words.visible = false; veil.visible = false; let c = shoot(L, AREA, k); const box = bounds(c, k); veil.visible = true; if (dark) c = shoot(L, AREA, k); L.words.visible = true; return { box, dark, z: L.cam.z, up: L.cam.y, at: L.f.c?.destroyed ? null : (L.f.x - L.cam.x) * L.cam.z, url: c.toDataURL('image/png') }; };
   /** senza una scelta fatta a mano: un istante per didascalia, e i tratti più lunghi ne danno due */
   const guess = ({ caps, T }) => { const g = caps.map(([t, w], i) => ({ i, w, d: (caps[i + 1]?.[0] ?? T) - t, at: [.45] })); while (g.length && g.reduce((n, c) => n + c.at.length, 0) < 6) { const c = g.reduce((a, b) => a.d / a.at.length >= b.d / b.at.length ? a : b); c.at = c.at.length === 1 ? [.25, .7] : [.2, .5, .8]; } return g.flatMap(c => c.at.map((u, j) => [c.i, Math.min(c.d - .05, u * Math.min(c.d, 4)), j ? '…' : c.w])).slice(0, 6); };
   /** ritratto da vicino, figura intera per la fila, e le vignette */
   const roll = async (id, picks, pose, k) => {
-    const out = {}; await run(id, false, (t, L) => { if (t < 2.6) return true; out.still = { ...snap(L, k), z: L.cam.z }; return false; });
-    if (pose) { const f = window.leaf.live.f, L = window.leaf.live, ok = (0, eval)('(' + pose[1] + ')'); (0, eval)('(' + pose[0] + ')')(f); for (let i = 0; i < 900 && !ok(f); i++) tick(1); tick(Math.round(pose[2] * 60)); out.whole = { ...snap(L, k), z: L.cam.z }; }
+    const out = {}; await run(id, false, (t, L) => { if (t < 2.6) return true; out.still = snap(L, k); return false; });
+    if (pose) { const f = window.leaf.live.f, L = window.leaf.live, ok = (0, eval)('(' + pose[1] + ')'); (0, eval)('(' + pose[0] + ')')(f); for (let i = 0; i < 900 && !ok(f); i++) tick(1); tick(Math.round(pose[2] * 60)); out.whole = snap(L, k); }
     picks ??= guess(await run(id, true, (t, L) => !!L.it || t < 3)); out.frames = []; const left = picks.map((p, i) => [i, ...p]);
     const { caps } = await run(id, true, (t, L, caps) => { for (const p of [...left]) { const [i, n, dt, say] = p; if (caps[n] && t - caps[n][0] >= dt - 1e-6) { out.frames[i] = { ...snap(L, k), say }; left.splice(left.indexOf(p), 1); } } return left.length > 0 && (!!L.it || t < 3); });
     out.lost = left.map(p => `vignetta ${p[0] + 1}: didascalia ${p[1]} + ${p[2]} s`); out.caps = caps.map(c => c[1]); return out;
   };
-  window.film = { run, shoot, snap, roll };
+  /** l'omino rosso da solo, in posa: fermo, di corsa, in salto, che picchia, che lancia. L'origine sono i piedi */
+  const man = (pose, k) => {
+    const m = new (window.leaf.live.me.constructor)(), step = t => { for (let i = 0; i < t * 60; i++) { m.step(1 / 60, null, [-9e5, 9e5]); m.draw(1 / 60, false); } }; m.goal = m.x; step(.5);
+    if (pose === 'corre') { m.goal = m.x + 9e4; step(.86); } if (pose === 'salta') { m.goal = m.x + 9e4; step(.4); m.jump(); step(.22); } if (pose === 'colpisce') { m.swing(); step(.1); } if (pose === 'lancia') { m.throw(); step(.1); } if (pose === 'guarda') { m.eyes = m.x - 400; step(.4); }
+    return window.__game.app.renderer.extract.canvas({ target: m.view, frame: window.leaf.rect({ x: -100, y: -240, width: 200, height: 260 }), resolution: k, clearColor: [0, 0, 0, 0] }).toDataURL('image/png');
+  };
+  window.film = { run, shoot, snap, roll, man };
 };
 
 export async function studio(q = .3) {
@@ -50,6 +56,10 @@ export async function studio(q = .3) {
     async open(id) { const p = await browser.newPage({ viewport: { width: 1440, height: 1080 } }); p.on('pageerror', e => console.error(id, String(e).slice(0, 300))); await p.addInitScript(inPage, AREA); await p.goto(`${base}dev/leaf.html?id=${id}&manual&q=${q}`); await p.waitForFunction(() => window.leaf?.live && window.__game?.scene, null, { timeout: 40000 }); return p; },
     /** tutte le foto che servono al PDF per una creatura; `k` pixel per unità */
     async roll(id, picks, k = 1.5) { const p = await this.open(id), r = await p.evaluate(([id, picks, pose, k]) => window.film.roll(id, picks, pose, k), [id, picks ?? null, POSE[id] ? [String(POSE[id][0]), String(POSE[id][1]), POSE[id][2]] : null, k]); await p.close(); return r; },
+    /** l'omino rosso nelle pose chieste: area 200 × 260, piedi in (100, 240) */
+    async men(poses, k = 3) { const p = await this.open('toggle'), r = await p.evaluate(([poses, k]) => poses.map(q => window.film.man(q, k)), [poses, k]); await p.close(); return Object.fromEntries(poses.map((q, i) => [q, r[i]])); },
+    /** il pallino rosso con un numero a scelta */
+    async dot(n) { const p = await this.open('badge'), r = await p.evaluate(async n => { await window.film.run('badge', false, t => t < 1); const L = window.leaf.live; L.fr.still = f => { f.num = n; }; for (let i = 0; i < 90; i++) window.__game.tick(1 / 60); return window.film.snap(L, 3); }, n); await p.close(); return r; },
     async close() { await browser.close(); await server.close(); },
   };
 }

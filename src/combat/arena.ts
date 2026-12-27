@@ -55,7 +55,7 @@ export class Arena {
   /** dove guarda la telecamera adesso (lo scrive la scena) e dove la vorrebbe chi sta facendo una super */
   view = { x: 0, y: 0, w: 1920, h: 1080 }; cam: { x: number | null; y: number | null; z: number; t: number } | null = null;
   /** danno fatto in totale, per le misure */
-  dealt = 0; log: { t: number; n: number; f: number; i: number }[] = []; private stop = 0; private held = 0; private slowK = 1; private slowT = 0; private foeStop = 0; private dim = 0; private dimTo = 0; private dimT = 0; private R = rng(5); private dimTint = 0x0d0c0f;
+  /** il fondo dei fumetti con le parole: pallido nelle stanze, color carta nel Registro */ bubble = COL.pale; dealt = 0; log: { t: number; n: number; f: number; i: number }[] = []; private stop = 0; private held = 0; private slowK = 1; private slowT = 0; private foeStop = 0; private dim = 0; private dimTo = 0; private dimT = 0; private R = rng(5); private dimTint = 0x0d0c0f;
 
   constructor(G: number, bounds: [number, number], fx = new Fx()) {
     this.G = G; this.bounds = bounds; this.fx = fx; this.veil.tint = 0x0d0c0f; this.veil.alpha = 0;

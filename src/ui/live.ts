@@ -89,7 +89,7 @@ export class Live {
   /** nel libro i numeri e le parole dei colpi li scrive la Portineria, con la penna rossa */
   private hand(A: Arena) {
     const at = (s: string, x: number, y: number, size: number, T: number, rot: number) => { const c = new Container(), t = txt(s, { size, font: HAND, color: PEN, anchor: [.5, .5] }); c.addChild(t); c.position.set(x, y); c.rotation = rot; return A.add(c, 'front', (_, u) => { const q = u / T; if (q >= 1) return false; const p = u < .1 ? lerp(1.7, .94, ease.out3(u / .1)) : lerp(.94, 1, clamp((u - .1) / .1)), w = A.view; c.scale.set(p / this.cam.z); c.alpha = clamp(u / .05) * (1 - smooth((q - .7) / .3)); c.y = y - 30 * ease.out3(q) / this.cam.z; const h = t.width / 2 / this.cam.z + 6; c.x = clamp(x, w.x + h, w.x + w.w - h); }, true); };
-    A.number = (n, x, y, _c, _t, sign = '') => { if (sign) at(sign + n, x + 10, y + 14, 54, .95, -.06); }; A.word = (s, x, y, o = {}) => at(s, x, y, clamp((o.size ?? 60) * .95, 40, 62), Math.max(o.T ?? .9, 1.1), o.rot ?? -.04); const dark = A.dark.bind(A); A.dark = (a, s, t) => dark(a * .34, s, t);
+    A.number = (n, x, y, _c, _t, sign = '') => { if (sign) at(sign + n, x + 10, y + 14, 54, .95, -.06); }; A.word = (s, x, y, o = {}) => at(s, x, y, clamp((o.size ?? 60) * .95, 40, 62), Math.max(o.T ?? .9, 1.1), o.rot ?? -.04); A.bubble = 0xf1e6cc; const dark = A.dark.bind(A); A.dark = (a, s, t) => dark(a * .34, s, t);
   }
   private get dx() { const x = this.fr.x ?? 0; return typeof x === 'number' ? x : x(this.f); }
   private get zoom() { const f = this.f as Foe; return this.fr.z ?? clamp(Math.min(590 / (f.h * 1.08), 540 / (f.w * 2.4)), 1, 3.1); }
