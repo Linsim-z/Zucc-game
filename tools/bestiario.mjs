@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from './art/pack.mjs';
 import { crew, proof, studio } from './bestiario/film.mjs';
 import { SHOTS } from './bestiario/scatti.mjs';
+import { STAGES, stages } from './bestiario/scene.mjs';
 import * as T from './bestiario/tavole.mjs';
 import * as P from './bestiario/pagine.mjs';
 import * as C from './bestiario/capitoli.mjs';
@@ -24,6 +25,7 @@ const args = process.argv.slice(2), value = n => { const i = args.indexOf(n); re
 const OUT = ROOT + 'dist-pdf/', WORK = OUT + 'lavoro/', solo = list('--solo'), ready = args.includes('--foto-pronte'), t0 = Date.now(), clock = s => console.log(`  ${((Date.now() - t0) / 1000).toFixed(0).padStart(3)} s  ${s}`);
 const S = await studio();
 if (list('--provini')) { mkdirSync(OUT + 'provini', { recursive: true }); await crew(list('--provini'), async id => writeFileSync(`${OUT}provini/${id}.png`, await proof(S, id))); await S.close(); console.log('  provini in dist-pdf/provini/'); process.exit(); }
+if (args.includes('--scene')) { mkdirSync(OUT + 'scene', { recursive: true }); const v = value('--scene'), n = v && !v.startsWith('--') ? v.split(',') : Object.keys(STAGES); for (const [k, b] of Object.entries(await stages(S, n, { whole: true }))) writeFileSync(`${OUT}scene/${k}.jpg`, b); await S.close(); console.log('  scene in dist-pdf/scene/'); process.exit(); }
 for (const d of ['foto/', 'tavole/']) mkdirSync(WORK + d, { recursive: true }); T.into(WORK + 'tavole/');
 
 // ------------------------------------------------------------------ chi c'è
@@ -39,6 +41,7 @@ await crew(live.map(e => e.id), async id => {
 /** l'omino in posa, e il pallino rosso con quante novità ci sono: per la copertina e la legenda */
 const extra = { men: [], dot: null }; if (!solo) { const j = WORK + 'foto/extra.json'; if (ready && existsSync(j)) Object.assign(extra, JSON.parse(readFileSync(j, 'utf8'))); else { const m = await S.men(['fermo', 'corre', 'salta', 'colpisce', 'lancia']), { url, ...o } = await S.dot(live.length); extra.men = Object.entries(m).map(([n, u]) => png('omino-' + n, u)); extra.dot = { ...o, file: png('pallino', url) }; writeFileSync(j, JSON.stringify(extra)); } }
 clock(`${live.length} creature fotografate`);
+if (!solo && !(ready && Object.keys(STAGES).every(n => existsSync(`${WORK}foto/scena-${n}.jpg`)))) { for (const [n, b] of Object.entries(await stages(S, Object.keys(STAGES)))) writeFileSync(`${WORK}foto/scena-${n}.jpg`, b); clock('otto scene dal vivo'); }
 
 // ------------------------------------------------------------------ carta e pezzi che tornano
 const B = {}; for (const n of ['seal', 'fresh', 'fang0', 'fang1', 'ico0', 'ico1', 'ico2', ...ROLES.map((_, i) => 'role' + i)]) B[n] = await T.bit(n);
@@ -47,7 +50,7 @@ const sheets = []; for (const s of [803, 811, 827, 839, 853]) sheets.push({ src:
 // ------------------------------------------------------------------ che cosa va a che pagina
 /** le pagine in ordine. Chi ne occupa due comincia sempre a sinistra: se non torna, in mezzo ci finisce una pagina presa dal caffè */
 const plan = [], add = (k, w = 1, o = {}) => { const next = () => plan.reduce((n, q) => n + q.w, solo ? 2 : 1); if (w > 1 && next() % 2) plan.push({ k: 'coffee', w: 1, n: next(), boss: k === 'boss' }); plan.push({ k, w, n: next(), ...o }); }, who = e => add(e.alive ? 'live' : e.role === 'boss' ? 'boss' : 'still', e.alive || e.role === 'boss' ? 2 : 1, { e });
-if (solo) some.forEach(who); else { add('cover'); add('frontis'); add('reading'); add('arrivals', 2); add('lineup', 2); FAMILIES.forEach((f, k) => { add('family', 2, { f, fam: k }); const mine = all.filter(e => e.fam === k); for (const q of [e => e.alive, e => !e.alive && e.role !== 'boss', e => e.role === 'boss']) mine.filter(q).forEach(who); }); add('closing', 2); }
+if (solo) some.forEach(who); else { add('cover'); add('frontis'); add('reading'); add('arrivals', 2); add('lineup', 2); add('seen', 2); FAMILIES.forEach((f, k) => { add('family', 2, { f, fam: k }); const mine = all.filter(e => e.fam === k); for (const q of [e => e.alive, e => !e.alive && e.role !== 'boss', e => e.role === 'boss']) mine.filter(q).forEach(who); }); add('closing', 2); }
 const at = Object.fromEntries(plan.filter(q => q.e).map(q => [q.e.id, q.n])), FLOOR1 = ['numb', 'toast', 'postits', 'chair', 'priority', 'meeting'], tag = e => FLOOR1.includes(e.id) ? ['SI INCONTRA AL PIANO 1', P.WINE] : ['PER ORA È SOLO UN DISEGNO', P.SEPIA];
 
 // ------------------------------------------------------------------ pagine
@@ -58,6 +61,7 @@ const draw = {
   async reading(q) { C.reading(leaf(q.n), B, BOOK, await T.men('omino.jpg', extra.men, 104)); },
   arrivals(q) { C.arrivals(leaf(q.n), leaf(q.n + 1), B, all.filter(e => e.alive).map(e => cards[e.id])); },
   async lineup(q) { const you = await T.person(extra.men[0]), figs = [{ f: you, name: ['tu'] }]; for (const e of all) if (e.alive) figs.push({ id: e.id, name: e.short ? e.short.split('\n') : P.wrap(e.name, 'forte', 13, 84, true), f: await T.figure(shots[e.id].whole ?? shots[e.id].still) }); const y0 = 140, h = T.H - y0 - 34, { s, sides } = C.queue(figs, { h: h - 34 }), marks = [100, 200, 300].map(m => [m, false]).concat([[you.h, true]]), arts = []; for (const k of [0, 1]) arts.push(await T.lineup(`fila-${k}.jpg`, P.TW + 24, h, s, sides[k], marks)); C.lineup(leaf(q.n), leaf(q.n + 1), arts, sides, y0); },
+  async seen(q) { const r = [-.7, 1.1, -1.4, -1.2, .9, .6, 1.3, -.8], P = []; for (const [i, [n, s]] of Object.entries(STAGES).entries()) { const w = i === 0 || i === 5 ? 556 : 272, e = byId[s.foe]; P.push({ art: await T.print(`scena-${n}.jpg`, `${WORK}foto/scena-${n}.jpg`, w, w * 9 / 16, r[i], i), say: s.say, who: s.who, e, page: at[e.id] }); } C.seen(leaf(q.n), leaf(q.n + 1), P); },
   async family(q) { const l = all.filter(e => e.fam === q.fam); C.opening(leaf(q.n, { fam: q.fam }), leaf(q.n + 1, { fam: q.fam }), B, q.f, q.fam, l.map(e => cards[e.id]), await T.team(q.fam, l.map(e => e.id), 590), await T.bit(['specs', 'ink', 'cards', 'mug'][q.fam])); },
   async live({ n, e }) {
     const s = shots[e.id], a = P.roomA(e), b = P.roomB(e); P.pageA(leaf(n, { fam: e.fam }), B, e, e.fam, e.num, await T.portrait(e.id, s.still, a.w, a.h));

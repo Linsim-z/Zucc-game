@@ -133,7 +133,7 @@ export const ACTS: Record<string, Scene> = {
   // ---------------------------------------------------------------- leggende
   *twins(S, f) {
     yield* S.center(-30); S.cap('salta con loro'); f.begin('corda'); yield S.until(() => f.mode === 'strike', 3); yield .3; S.me.jump(720); yield .99; S.me.jump(720); yield 1.1; yield S.until(() => S.idle, 3);
-    yield* S.move('ascensore', 150, 'dall’ascensore viene giù il caffè'); yield 1.8; yield S.until(() => S.idle, 2); const m = f.mate; m.hp = 3; S.cap('se ne cade una, l’altra la rialza'); S.me.eyes = null; S.me.pace = 520; const d = Math.sign(S.me.x - m.x) || 1; S.me.goal = m.x + d * 100; yield S.until(() => S.me.idle, 1.4); S.me.facing = -d; S.me.swing(); yield .06; S.A.hit(m, { dmg: 9, kind: 'punch', dir: -d }); yield .4; S.me.pace = 300; S.me.goal = S.me.x + d * 60; yield 5.4;
+    yield* S.move('ascensore', 240, 'dall’ascensore viene giù il caffè'); yield 1.8; yield S.until(() => S.idle, 2); const m = f.mate; m.hp = 3; S.cap('se ne cade una, l’altra la rialza'); S.me.eyes = null; S.me.pace = 520; const d = Math.sign(S.me.x - m.x) || 1; S.me.goal = m.x + d * 100; yield S.until(() => S.me.idle, 1.4); S.me.facing = -d; S.me.swing(); yield .06; S.A.hit(m, { dmg: 9, kind: 'punch', dir: -d }); yield .4; S.me.pace = 300; S.me.goal = S.me.x + d * 60; yield 5.4;
     f.mate.hp = 3; S.A.hit(f.mate, { dmg: 9, kind: 'punch' }); yield* S.bye('insieme');
   },
   *vampire(S, f) {

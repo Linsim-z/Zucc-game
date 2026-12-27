@@ -96,7 +96,7 @@ const fangs = (L, B, n, x, y, k = .46) => { for (let i = 0; i < 5; i++) L.bit(i 
 /** nome, specie e pericolo: uguali per tutte */
 function title(L, B, e, fam, num) {
   L.ids.push('c-' + e.id); L.head(`FAMIGLIA ${ROMAN[fam]} · ${NAMES[fam]}`, 'N. ' + String(num).padStart(2, '0')); L.say(M - 2, 110, e.name, 'gotico', fit(e.name, 'gotico', 68, TW - (e.alfa ? 88 : 0)), INK, { tag: 'h2' }); if (e.alfa) L.bit(B.seal, W - M - 34, 92, .66, 6);
-  L.say(M, 140, e.kind, 'corsivo', 22, SEPIA); fangs(L, B, e.danger, W - M - 12 - (e.alfa ? 84 : 0), 121);
+  L.say(M, 141, e.kind, 'corsivo', 22, SEPIA); fangs(L, B, e.danger, W - M - 12 - (e.alfa ? 84 : 0), 130);
 }
 /** quanto spazio resta al ritratto, sotto al nome e sopra al testo */
 export const roomA = e => { const t = wrap(e.text, 'corpo', 21, TW); return { t, first: 866 - (t.length - 1) * 26, w: W - 40, h: 866 - (t.length - 1) * 26 - 30 - 148 }; };

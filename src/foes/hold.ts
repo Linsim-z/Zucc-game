@@ -26,7 +26,7 @@ export function seize(A: Arena, o: Hold): Cast | null {
       else { p.y = L * .04; p.hip = 6 * v; p.tor = -8 + 5 * w; p.head = 10 * v; foot(p, 'F', -24 + 16 * w, -26 - 14 * v, 34); foot(p, 'N', 22 - 16 * w, -14 + 14 * v, 40); p.aN0 = 128 + 26 * w; p.aN1 = 30; p.aF0 = 150 - 26 * v; p.aF1 = 24; }
     },
   };
-  const k = A.kit.act(s, 5); if (!k) return null; const g = new Graphics(), t0 = txt('Liberati!', { size: 27 * clamp(game.ui, 1, 1.25), font: UI, bold: true, color: 0xf3eadc, anchor: [.5, 1], shadow: .9 }), c = new Container(); c.addChild(g, t0); t0.y = -16;
+  const k = A.kit.act(s, 5); if (!k) return null; const g = new Graphics(), t0 = txt('Liberati!', { size: 27 * clamp(game.ui, 1, 1.25), font: UI, bold: true, ...A.tag, anchor: [.5, 1] }), c = new Container(); c.addChild(g, t0); t0.y = -16;
   A.add(c, 'front', (_, t) => { if (A.kit.cast !== k) return false; const q = ease.outBack(clamp(t * 6)), m = A.me; c.position.set(m.x, m.y - 236); c.scale.set(q * (1 + .05 * Math.sin(t * 20))); g.clear(); for (let i = 0; i < need; i++) { const x = (i - (need - 1) / 2) * 22; g.circle(x, 0, 8).fill({ color: 0x17151a, alpha: .85 }); g.circle(x, 0, 5.4).fill(i < n ? 0xf1c860 : 0x5b545d); } return true; });
   return k;
 }

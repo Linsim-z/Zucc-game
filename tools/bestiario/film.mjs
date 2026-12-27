@@ -11,7 +11,7 @@ import { ROOT } from '../art/pack.mjs';
 /** la pagina viva, in unità del libro: sinistra, alto, larghezza, altezza; l'origine è il punto di terra al centro */
 export const AREA = [-326, -790, 652, 852];
 /** chi non si riconosce da ferma si mette in posa per la miniatura: che cosa fare, quando è pronta, quanto aspettare ancora */
-export const POSE = { deadline: [f => { f.days = 0; f.show(); f.begin('oggi'); }, f => f.mode === 'secca', 1.1] };
+export const POSE = { deadline: [f => { window.leaf.live.fr.z = 1.9; f.days = 0; f.show(); f.begin('oggi'); }, f => f.mode === 'secca', 1.1] };
 
 /** quello che gira nella pagina */
 const inPage = AREA => {
@@ -23,17 +23,23 @@ const inPage = AREA => {
     for (let i = 0; i < 60 * 75; i++) { tick(1); t = (i + 1) / 60; if (each(t, L, caps) === false) break; if (i % 30 === 29) await new Promise(r => setTimeout(r)); } return { caps, T: t };
   };
   /** un rettangolo della pagina su fondo trasparente, `k` pixel per unità */
-  const shoot = (L, [x, y, width, height], k) => window.__game.app.renderer.extract.canvas({ target: L.c, frame: window.leaf.rect({ x, y, width, height }), resolution: k, clearColor: [0, 0, 0, 0] });
+  const shoot = (L, area, k) => window.leaf.shot(L.c, area, k);
+  /** parole e fumetti che stanno già svanendo: in una foto ferma sembrano macchie, meglio senza. Torna come rimetterli */
+  const hush = L => { const off = []; (function walk(c) { for (const o of c.children) { if (o.text !== undefined && c.visible && c.alpha * o.alpha < .82) { c.visible = false; off.push(c); return; } walk(o); } })(L.A.world); return () => { for (const c of off) c.visible = true; }; };
   /** dove c'è disegno davvero (non le ombre): [sinistra, alto, destra, basso] in unità */
   const bounds = (c, k) => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, o.width, o.height).data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0, i = 3; y < o.height; y++) for (let x = 0; x < o.width; x++, i += 4) if (d[i] > 80) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? [-60, -200, 60, 0] : [AREA[0] + x0 / k, AREA[1] + y0 / k, AREA[0] + x1 / k, AREA[1] + y1 / k]; };
   /** la pagina senza didascalia. Il velo scuro di certe mosse resta nella foto, ma non conta come disegno */
-  const snap = (L, k) => { const veil = L.A.veil, dark = veil.visible && veil.alpha > .02; L.words.visible = false; veil.visible = false; let c = shoot(L, AREA, k); const box = bounds(c, k); veil.visible = true; if (dark) c = shoot(L, AREA, k); L.words.visible = true; return { box, dark, z: L.cam.z, up: L.cam.y, at: L.f.c?.destroyed ? null : (L.f.x - L.cam.x) * L.cam.z, url: c.toDataURL('image/png') }; };
+  const snap = (L, k) => { const back = hush(L), veil = L.A.veil, dark = veil.visible && veil.alpha > .02; L.words.visible = false; veil.visible = false; let c = shoot(L, AREA, k); const box = bounds(c, k); veil.visible = true; if (dark) c = shoot(L, AREA, k); L.words.visible = true; back(); return { box, dark, z: L.cam.z, up: L.cam.y, at: L.f.c?.destroyed ? null : (L.f.x - L.cam.x) * L.cam.z, url: c.toDataURL('image/png') }; };
   /** senza una scelta fatta a mano: un istante per didascalia, e i tratti più lunghi ne danno due */
   const guess = ({ caps, T }) => { const g = caps.map(([t, w], i) => ({ i, w, d: (caps[i + 1]?.[0] ?? T) - t, at: [.45] })); while (g.length && g.reduce((n, c) => n + c.at.length, 0) < 6) { const c = g.reduce((a, b) => a.d / a.at.length >= b.d / b.at.length ? a : b); c.at = c.at.length === 1 ? [.25, .7] : [.2, .5, .8]; } return g.flatMap(c => c.at.map((u, j) => [c.i, Math.min(c.d - .05, u * Math.min(c.d, 4)), j ? '…' : c.w])).slice(0, 6); };
+  /** da ferma, in primo piano e a occhi aperti; con `pose` fa prima la sua mossa. Torna la pagina */
+  const still = async (id, pose) => {
+    await run(id, false, t => t < 2.6 || (t < 5 && !window.leaf.awake())); const L = window.leaf.live; if (!pose) return L;
+    const ok = (0, eval)('(' + pose[1] + ')'); (0, eval)('(' + pose[0] + ')')(L.f); for (let i = 0; i < 900 && !ok(L.f); i++) tick(1); tick(Math.round(pose[2] * 60)); for (let i = 0; i < 90 && !window.leaf.awake(); i++) tick(1); return L;
+  };
   /** ritratto da vicino, figura intera per la fila, e le vignette */
   const roll = async (id, picks, pose, k) => {
-    const out = {}; await run(id, false, (t, L) => { if (t < 2.6) return true; out.still = snap(L, k); return false; });
-    if (pose) { const f = window.leaf.live.f, L = window.leaf.live, ok = (0, eval)('(' + pose[1] + ')'); (0, eval)('(' + pose[0] + ')')(f); for (let i = 0; i < 900 && !ok(f); i++) tick(1); tick(Math.round(pose[2] * 60)); out.whole = snap(L, k); }
+    const out = { still: snap(await still(id), k) }; if (pose) out.whole = snap(await still(id, pose), k);
     picks ??= guess(await run(id, true, (t, L) => !!L.it || t < 3)); out.frames = []; const left = picks.map((p, i) => [i, ...p]);
     const { caps } = await run(id, true, (t, L, caps) => { for (const p of [...left]) { const [i, n, dt, say] = p; if (caps[n] && t - caps[n][0] >= dt - 1e-6) { out.frames[i] = { ...snap(L, k), say }; left.splice(left.indexOf(p), 1); } } return left.length > 0 && (!!L.it || t < 3); });
     out.lost = left.map(p => `vignetta ${p[0] + 1}: didascalia ${p[1]} + ${p[2]} s`); out.caps = caps.map(c => c[1]); return out;
@@ -42,10 +48,12 @@ const inPage = AREA => {
   const man = (pose, k) => {
     const m = new (window.leaf.live.me.constructor)(), step = t => { for (let i = 0; i < t * 60; i++) { m.step(1 / 60, null, [-9e5, 9e5]); m.draw(1 / 60, false); } }; m.goal = m.x; step(.5);
     if (pose === 'corre') { m.goal = m.x + 9e4; step(.86); } if (pose === 'salta') { m.goal = m.x + 9e4; step(.4); m.jump(); step(.22); } if (pose === 'colpisce') { m.swing(); step(.1); } if (pose === 'lancia') { m.throw(); step(.1); } if (pose === 'guarda') { m.eyes = m.x - 400; step(.4); }
-    return window.__game.app.renderer.extract.canvas({ target: m.view, frame: window.leaf.rect({ x: -100, y: -240, width: 200, height: 260 }), resolution: k, clearColor: [0, 0, 0, 0] }).toDataURL('image/png');
+    return window.leaf.shot(m.view, [-100, -240, 200, 260], k).toDataURL('image/png');
   };
-  window.film = { run, shoot, snap, roll, man };
+  window.film = { run, still, shoot, snap, roll, man };
 };
+
+const spell = id => POSE[id] ? [String(POSE[id][0]), String(POSE[id][1]), POSE[id][2]] : null;
 
 export async function studio(q = .3) {
   let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { console.error('Playwright non è installato: npm i --no-save playwright && npx playwright install chromium'); process.exit(2); }
@@ -55,7 +63,9 @@ export async function studio(q = .3) {
     /** una pagina pronta con la creatura `id` */
     async open(id) { const p = await browser.newPage({ viewport: { width: 1440, height: 1080 } }); p.on('pageerror', e => console.error(id, String(e).slice(0, 300))); await p.addInitScript(inPage, AREA); await p.goto(`${base}dev/leaf.html?id=${id}&manual&q=${q}`); await p.waitForFunction(() => window.leaf?.live && window.__game?.scene, null, { timeout: 40000 }); return p; },
     /** tutte le foto che servono al PDF per una creatura; `k` pixel per unità */
-    async roll(id, picks, k = 1.5) { const p = await this.open(id), r = await p.evaluate(([id, picks, pose, k]) => window.film.roll(id, picks, pose, k), [id, picks ?? null, POSE[id] ? [String(POSE[id][0]), String(POSE[id][1]), POSE[id][2]] : null, k]); await p.close(); return r; },
+    async roll(id, picks, k = 1.5) { const p = await this.open(id), r = await p.evaluate(([id, picks, pose, k]) => window.film.roll(id, picks, pose, k), [id, picks ?? null, spell(id), k]); await p.close(); return r; },
+    /** la pagina intera (652 × 894) con la creatura ferma; `posed` = in posa, se da ferma non si riconosce */
+    async sheet(id, k, posed = true) { const p = await this.open(id), r = await p.evaluate(async ([id, pose, k]) => { await window.film.still(id, pose); return window.leaf.photo(k); }, [id, posed ? spell(id) : null, k]); await p.close(); return Buffer.from(r.split(',')[1], 'base64'); },
     /** l'omino rosso nelle pose chieste: area 200 × 260, piedi in (100, 240) */
     async men(poses, k = 3) { const p = await this.open('toggle'), r = await p.evaluate(([poses, k]) => poses.map(q => window.film.man(q, k)), [poses, k]); await p.close(); return Object.fromEntries(poses.map((q, i) => [q, r[i]])); },
     /** il pallino rosso con un numero a scelta */

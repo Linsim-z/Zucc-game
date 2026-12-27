@@ -83,7 +83,7 @@ class Plug extends Foe {
 
 /** il timer: tre secondi, poi suona. Se lo si colpisce, vola via e suona addosso a qualcun altro */
 class Egg extends Foe {
-  private s: Sprite; private c = new Container(); private n_ = txt('3', { size: 40, bold: true, color: 0xf3eadc, anchor: [.5, 1], shadow: 1 }); private hand = new Graphics(); private life = 0; private mine = false; private r = 0; private end = 0;
+  private s: Sprite; private c = new Container(); private n_ = txt('3', { size: 40, bold: true, ...this.A.tag, anchor: [.5, 1] }); private hand = new Graphics(); private life = 0; private mine = false; private r = 0; private end = 0;
   constructor(A: Arena, private boss: Assistant, x: number, y: number, vx: number) { super(A, x, 1e6); this.y = y; this.vx = vx; this.vy = -260; this.grounded = false; this.small = this.prop = true; this.w = 38; this.h = 70; this.s = part('as-egg', 0, -30, .6); this.c.addChild(this.s, this.hand); this.body.addChild(this.c); this.view.addChild(this.n_); }
   protected fall() { this.hp = this.max; }
   override struck(n: number, dir: number) { if (this.end) return; this.flash = 1; this.mine = true; this.vx = dir * (420 + Math.min(20, n) * 12); this.vy = -330; this.grounded = false; this.A.sfx('ball', .7, 1.3, this.x); }

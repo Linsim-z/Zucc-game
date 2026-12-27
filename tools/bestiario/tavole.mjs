@@ -5,8 +5,8 @@
  * finita (`paper`), così nel PDF ci sono una volta sola e non si vedono giunture.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { DEG, INK, Sheet, box, clamp, createCanvas, curve, free, hex, lerp, loadImage, noise, oval, rng, round, smooth, turn } from '../art/brush.mjs';
-import { HAND, splash } from '../art/kit/beast.mjs';
+import { DEG, Sheet, clamp, createCanvas, free, lerp, loadImage, noise, oval, rng } from '../art/brush.mjs';
+import { splash } from '../art/kit/beast.mjs';
 import { PAGES } from '../art/kit/beasts-live.mjs';
 import * as book from '../art/kit/ledger.mjs';
 import { ROOT } from '../art/pack.mjs';
@@ -107,4 +107,11 @@ export async function drawing(name, s, w, q = 82) { const z = w / (s.area[2] - s
 export async function spread(id, w = W * 2 - 84) { const b = size(id), k = w / (b[2] - b[0]), h = (b[3] - b[1]) * k, r = []; for (const f of [0, 1]) { const { c, g } = tela(W, h, 1.27 / k); g.translate(f ? -W : 0, 0); g.translate(W - w / 2, 0); g.scale(k, k); g.translate(-b[0], -b[1]); await put(g, id, 0, 0); r.push({ w: W, h, src: await jpeg(c, `b-${id}-${f}.jpg`, 80) }); } return r; }
 /** la pagina presa in prestito dal caffè: la tazza appoggiata sopra, e un po' di quello che c'era dentro */
 export async function coffee() { const { c, g } = tela(W, 620, 2), s = new Sheet([0, 0, W, 620], { scale: 2, seed: 77, warp: 5 }), B = '#7a4a26'; for (const [x, y, r, a] of [[236, 236, 150, .34], [430, 318, 146, .2]]) { s.pen(oval(x, y, r, r * .985, .3, 5.8), 13, { c: B, a }); s.pen(oval(x + 3, y + 3, r * .94, r * .93, 1, 6.7), 3, { c: B, a: a * 1.2 }); } splash(s, 452, 420, 126, 84, B, { a: .2, drops: 40 }); lay(g, s, 0, 0, 1); free(s.c); const m = book.dMug(560, 3); lay(g, m, 236, 232, 1.62); free(m.c); return { w: W, h: 620, src: await jpeg(c, 'caffe.jpg', 82) }; }
-export { book, lerp, loadImage, rng, noise, clamp };
+/** una fotografia del gioco incollata sulla pagina: bordo chiaro, ombra, due pezzi di nastro agli angoli. `r` in gradi; torna quanto è grande con il bordo */
+export async function print(name, photo, w, h, r = 0, sd = 1) {
+  const f = 8, m = 15, o = { w: w + 2 * (f + m), h: h + 2 * (f + m) }, { c, g } = tela(o.w, o.h, 2.1), im = await loadImage(photo), R = rng(sd * 97 + 5), rect = (d, x = 0, y = 0) => g.fillRect(-w / 2 - d + x, -h / 2 - d + y, w + 2 * d, h + 2 * d); g.translate(o.w / 2, o.h / 2); g.rotate(r * DEG);
+  for (const [z, a, y] of [[6, .34, 5], [2, .3, 2]]) { g.save(); g.filter = `blur(${z}px)`; g.fillStyle = `rgba(58,38,28,${a})`; rect(f - 1, 1.5, y); g.restore(); } g.fillStyle = '#efe5cd'; rect(f); g.drawImage(im, -w / 2, -h / 2, w, h); g.strokeStyle = 'rgba(42,29,32,.8)'; g.lineWidth = 1.1; g.strokeRect(-w / 2, -h / 2, w, h);
+  for (const s of [-1, 1]) { g.save(); g.translate(s * (w / 2 + f - 11), -h / 2 - f + 9); g.rotate((s * 42 + (R() - .5) * 12) * DEG); const l = 27 + R() * 5, k = 9.5, P = []; for (let i = 0; i <= 5; i++) P.push([-l + (i % 2 ? 2.4 : 0), -k + i * k * .4]); for (let i = 5; i >= 0; i--) P.push([l - (i % 2 ? 2.4 : 0), -k + i * k * .4]); g.beginPath(); P.forEach(p => g.lineTo(...p)); g.closePath(); g.fillStyle = 'rgba(219,196,140,.8)'; g.fill(); g.fillStyle = 'rgba(255,246,214,.3)'; g.fillRect(-l + 2, -k + 1.5, l * 2 - 4, 3.4); g.restore(); }
+  return { ...o, pw: w, ph: h, src: await jpeg(c, name, 86) };
+}
+export { book };

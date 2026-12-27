@@ -54,8 +54,9 @@ export class Arena {
   /** volume dei suoni; sotto a 1 non trema lo schermo e la musica non si abbassa: serve al monitor del menu, che recita le abilità in miniatura */ vol = 1;
   /** dove guarda la telecamera adesso (lo scrive la scena) e dove la vorrebbe chi sta facendo una super */
   view = { x: 0, y: 0, w: 1920, h: 1080 }; cam: { x: number | null; y: number | null; z: number; t: number } | null = null;
-  /** danno fatto in totale, per le misure */
-  /** il fondo dei fumetti con le parole: pallido nelle stanze, color carta nel Registro */ bubble = COL.pale; dealt = 0; log: { t: number; n: number; f: number; i: number }[] = []; private stop = 0; private held = 0; private slowK = 1; private slowT = 0; private foeStop = 0; private dim = 0; private dimTo = 0; private dimT = 0; private R = rng(5); private dimTint = 0x0d0c0f;
+  /** il fondo dei fumetti con le parole: pallido nelle stanze, color carta nel Registro */ bubble = COL.pale;
+  /** le scritte che stanno accanto a qualcuno (percentuali, conti alla rovescia, «Liberati!»): chiare con un'ombra nelle stanze, a inchiostro nel Registro */ tag: { color: number; shadow?: number } = { color: 0xf3eadc, shadow: .9 };
+  /** danno fatto in totale, per le misure */ dealt = 0; log: { t: number; n: number; f: number; i: number }[] = []; private stop = 0; private held = 0; private slowK = 1; private slowT = 0; private foeStop = 0; private dim = 0; private dimTo = 0; private dimT = 0; private R = rng(5); private dimTint = 0x0d0c0f;
 
   constructor(G: number, bounds: [number, number], fx = new Fx()) {
     this.G = G; this.bounds = bounds; this.fx = fx; this.veil.tint = 0x0d0c0f; this.veil.alpha = 0;
@@ -203,7 +204,8 @@ export class Arena {
   slash(x: number, y: number, r: number, a0: number, a1: number, o: { w?: number; tint?: number; core?: number; T?: number; flat?: number; layer?: LayerName; rot?: number } = {}) { return this.paint(o.T ?? .24, o.layer ?? 'front', (g, q) => { g.position.set(x, y); g.rotation = o.rot ?? 0; crescent(g, r, a0, a1, o.w ?? 26, q, o.tint ?? 0xd9a85c, o.core ?? 0xf3eadc, o.flat ?? 1); }); }
   /** parola che piomba in scena */
   word(s: string, x: number, y: number, o: { size?: number; color?: number; rot?: number; T?: number; rise?: number; ui?: boolean; layer?: LayerName; back?: number; real?: boolean } = {}) {
-    const c = new Container(), k = clamp(game.ui, 1, 1.3), t = txt(s, { size: (o.size ?? 60) * k, font: o.ui ? UI : GOTH, bold: true, color: o.color ?? COL.white, anchor: [.5, .5], shadow: .9 }), T = o.T ?? .9; c.addChild(t); c.position.set(x, y); c.rotation = o.rot ?? this.rnd(-.07, .07); if ((o.layer ?? 'front') === 'front') this.said.push({ x, y: y - (o.rise ?? 36) * .6, t: this.t, w: t.width / 2, h: 26 + t.height * .36, T: T * .7 });
+    const c = new Container(), k = clamp(game.ui, 1, 1.3), t = txt(s, { size: (o.size ?? 60) * k, font: o.ui ? UI : GOTH, bold: true, color: o.color ?? COL.white, anchor: [.5, .5], shadow: .9 }), T = o.T ?? .9; c.addChild(t); if ((o.layer ?? 'front') === 'front') { const v = this.view, w = t.width / 2 + 14; if (x > v.x && x < v.x + v.w && w * 2 < v.w) x = clamp(x, v.x + w, v.x + v.w - w); } // chi parla si vede: anche le parole, tutte intere
+    c.position.set(x, y); c.rotation = o.rot ?? this.rnd(-.07, .07); if ((o.layer ?? 'front') === 'front') this.said.push({ x, y: y - (o.rise ?? 36) * .6, t: this.t, w: t.width / 2, h: 26 + t.height * .36, T: T * .7 });
     return this.add(c, o.layer ?? 'front', (_, u) => { const q = u / T; if (q >= 1) return false; const p = u < .1 ? lerp(1.9, .92, ease.out3(u / .1)) : u < .2 ? lerp(.92, 1, smooth((u - .1) / .1)) : 1; c.scale.set(p); c.alpha = clamp(u / .05) * (1 - smooth((q - .72) / .28)); c.y = y - (o.rise ?? 36) * ease.out3(q); }, o.real);
   }
   /** linee cinetiche che convergono su un punto dello schermo */

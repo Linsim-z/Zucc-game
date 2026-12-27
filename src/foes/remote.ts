@@ -25,7 +25,7 @@ export class Remote extends Person {
   override frail(b: Blow) { return super.frail(b) * (this.bare ? 1.5 : this.busy ? 1 : .6); }
   /** la finestra parte, arriva grande e torna indietro */
   private share() {
-    const A = this.A, d = this.dir, c = new Container(), k = this.K * this.scale, f = part('rm-frame', 0, 0, k), t0 = txt('condivisione in corso…', { size: 21, font: UI, color: 0x2b3a40, anchor: [.5, .5] }), x0 = this.x, y0 = this.y - 548 * this.K; c.addChild(f, t0); t0.y = 2; this.bare = true; let hit = 0; A.sfx('whoosh', .8, .8, this.x);
+    const A = this.A, d = this.dir, c = new Container(), k = this.K * this.scale, f = part('rm-frame', 0, 0, k), t0 = txt('condivisione\nin corso…', { size: 21, font: UI, bold: true, color: 0xf3eadc, anchor: [.5, .5], align: 'center', lh: 20, shadow: 1 }), x0 = this.x, y0 = this.y - 548 * this.K; c.addChild(f, t0); t0.y = -8; this.bare = true; let hit = 0; A.sfx('whoosh', .8, .8, this.x);
     A.add(c, 'front', (dt, t) => { const q = t / 1.1; if (q >= 1 || this.out) return false; const e = Math.sin(Math.PI * clamp(q)), x = lerp(x0, this.x, q) + d * e * 470, z = 1 + .55 * e; c.position.set(x, y0 + 40 * e + 8 * Math.sin(t * 9)); c.scale.set(z); c.rotation = d * .1 * Math.sin(q * 6.28); hit -= dt; if (dt > 0 && hit <= 0 && q > .06 && A.bite(x - 66 * z, x + 66 * z, c.y - 52 * z, c.y + 52 * z, 11, x - d * 40 * (q < .5 ? 1 : -1), { kx: 300, ky: 140 })) { hit = 9; A.sfx('thud', .6, 1.2, x); } return true; });
   }
   /** resta un fermo immagine; lui intanto ha cambiato stanza */

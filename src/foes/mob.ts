@@ -3,7 +3,7 @@ import type { Arena, Blow } from '../combat/arena';
 import { Foe } from '../combat/foe';
 import { clamp, damp, ease, lerp, smooth } from '../engine/math';
 import { game } from '../engine/app';
-import { COL, UI, txt } from '../ui/ui';
+import { UI, txt } from '../ui/ui';
 
 /**
  * CHI ABITA I PIANI. Quello che un nemico aggiunge al bersaglio comune (combat/foe.ts): decide, si volta, attacca a turno
@@ -62,11 +62,15 @@ export abstract class Mob extends Foe {
   /** cammina a velocità v (con segno) */ protected walk(v: number, dt: number, k = 9) { if (this.grounded) this.vx = damp(this.vx, v * this.pace, k, dt); }
 
   // ------------------------------------------------------------ voce
-  private talk: { c: Container; t: number; T: number } | null = null;
-  /** poche parole sopra la testa */
+  private talk: { c: Container; t: number; T: number; /** chi ha cominciato prima */ n: number; x: number; y: number; w: number; h: number } | null = null; private static turns = 0;
+  /** poche parole sopra la testa. Se lì sta già parlando qualcun altro, il fumetto si mette sopra al suo */
   say(s: string, T = 1.7, o: { size?: number; color?: number } = {}) {
-    if (this.talk) { this.talk.t = 99; } const c = new Container(), t = txt(s, { size: (o.size ?? 27) * clamp(game.ui, 1, 1.25), font: UI, color: o.color ?? 0x2b2429, anchor: [.5, .5] }), w = t.width / 2 + 17, h = t.height / 2 + 9, g = new Graphics(); g.poly([-w, -h + 3, w - 5, -h, w, h - 4, 12, h, 2, h + 15, -8, h, -w + 4, h - 1]).fill(this.A.bubble).poly([-w, -h + 3, w - 5, -h, w, h - 4, 12, h, 2, h + 15, -8, h, -w + 4, h - 1]).stroke({ color: 0x17151a, width: 3 }); c.addChild(g, t); const me = { c, t: 0, T }; this.talk = me;
-    this.A.add(c, 'front', (_, u) => { me.t = Math.max(me.t, u); if (me.t >= T || c.destroyed) return false; const p = u < .16 ? ease.outBack(u / .16, 2.4) : 1; c.scale.set(p); c.alpha = clamp((T - me.t) / .22) * this.view.alpha; const v = this.A.view; c.position.set(clamp(this.mouthX, v.x + w + 20, v.x + v.w - w - 20), this.mouthY - h - 20); return true; });
+    if (this.talk) { this.talk.t = 99; } const c = new Container(), t = txt(s, { size: (o.size ?? 27) * clamp(game.ui, 1, 1.25), font: UI, color: o.color ?? 0x2b2429, anchor: [.5, .5] }), w = t.width / 2 + 17, h = t.height / 2 + 9, g = new Graphics(); g.poly([-w, -h + 3, w - 5, -h, w, h - 4, 12, h, 2, h + 15, -8, h, -w + 4, h - 1]).fill(this.A.bubble).poly([-w, -h + 3, w - 5, -h, w, h - 4, 12, h, 2, h + 15, -8, h, -w + 4, h - 1]).stroke({ color: 0x17151a, width: 3 }); c.addChild(g, t); const me = { c, t: 0, T, n: ++Mob.turns, x: 0, y: 0, w, h }; let y = 0; this.talk = me;
+    this.A.add(c, 'front', (dt, u) => { me.t = Math.max(me.t, u); if (me.t >= T || c.destroyed) return false; const p = u < .16 ? ease.outBack(u / .16, 2.4) : 1; c.scale.set(p); c.alpha = clamp((T - me.t) / .22) * this.view.alpha; const v = this.A.view, X = clamp(this.mouthX, v.x + w + 20, v.x + v.w - w - 20), m = this.A.me; let to = this.mouthY - h - 20;
+      const over = (x: number, top: number, low: number, half: number) => { if (Math.abs(x - X) < half + w + 6 && to + h + 15 > top && to - h < low) to = top - h - 15; }; if (this.A.kit.cast?.i === 5) over(m.x, m.y - 300, m.y - 220, 78); // «Liberati!» deve restare leggibile
+      const near = this.A.foes.flatMap(f => f instanceof Mob && f.talk && f.talk.n < me.n && f.talk.t < f.talk.T ? [f.talk] : []).sort((a, b) => b.y - a.y); for (const q of near) over(q.x, q.y - q.h, q.y + q.h, q.w);
+      y = u ? damp(y, to, 16, dt) : to; me.x = X; me.y = y; c.position.set(X, y); return true; });
   }
+  /** smette di parlare */ protected quit() { const q = this.talk; if (q) q.t = Math.max(q.t, q.T - .15); }
   /** da dove escono le parole */ protected get mouthX() { return this.x; } protected get mouthY() { return this.y - this.h * this.scale - 14; }
 }
