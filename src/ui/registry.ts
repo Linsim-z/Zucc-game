@@ -61,7 +61,7 @@ export class Registry {
 
   // ------------------------------------------------------------------ aprire e chiudere
   open(at = kept) {
-    if (this.on) return; this.on = true; this.W = game.W; this.phase = 'in'; this.t = 0; this.i = clamp(at, 0, SPREADS.length - 1); this.c.visible = true; this.device(); const m = this.cur = this.make(this.i); this.holdL.addChild(m.L); this.holdR.addChild(m.R); this.stock(); this.mark();
+    if (this.on) return; this.on = true; this.W = game.W; this.phase = 'in'; this.t = 0; this.i = clamp(at, 0, SPREADS.length - 1); this.c.visible = true; this.device(); const m = this.cur = this.make(this.i); this.sel = 0; this.holdL.addChild(m.L); this.holdR.addChild(m.R); this.stock(); this.mark();
     // la copertina è un foglio di cartone: davanti il cuoio, dietro la metà di sinistra già aperta
     const f = new Container(), b = new Container(), H = new Rectangle(0, -494, 736, 994); f.addChild(this.props.sprite('front')); this.holdL.removeChild(m.L); b.addChild(this.half('cover', -1), m.L); this.lidTex = [this.shot(f, H), this.shot(b, new Rectangle(-736, -494, 736, 994))]; b.removeChild(m.L); this.holdL.addChild(m.L); f.destroy({ children: true }); b.destroy({ children: true });
     this.lid = new Leaf(this.lidTex[0], this.lidTex[1], 736, 994, 0); this.leaves.addChild(this.lid.c); this.lid.c.y = 3; this.pose(); game.audio.play('whoosh', .35, 0, .7);
@@ -95,7 +95,7 @@ export class Registry {
     if (ix) { for (const b of ['left', 'right', 'up', 'down'] as Btn[]) if (I.menu(b)) this.step(b); if (s.k === 'family' && I.hit('use')) this.go(1); else if (I.hit('ok') || I.hit('use')) this.go(this.cur!.cells[this.sel].to); return; }
     if (I.menu('right')) this.go((this.next?.i ?? this.i) + 1); if (I.menu('left')) this.go((this.next?.i ?? this.i) - 1); if (I.hit('up')) this.go('e' in s && !this.turns.length ? FIRST[s.fam] : 1); else if (I.hit('ok') && this.cur?.btn) this.fight(); else if (I.hit('ok') || I.hit('use')) this.poke();
   }
-  /** nell'indice ci si muove fra le miniature; oltre l'ultima si volta pagina */
+  /** fra foto e miniature ci si muove con le frecce; oltre l'ultima si volta pagina */
   private step(b: Btn) {
     const C = this.cur!.cells, a = C[this.sel], ax = a.x + a.w / 2, h = b === 'left' || b === 'right', d = b === 'right' || b === 'down' ? 1 : -1; let best = -1, bd = 1e9; C.forEach((c, i) => { const dx = c.x + c.w / 2 - ax, dy = c.y - a.y, u = (h ? dx : dy) * d, v = Math.abs(h ? dy : dx); if (u < 20 || (h && v > a.h * .74) || (!h && Math.sign(c.x + 1) !== Math.sign(a.x + 1))) return; const k = u + v * 1.4; if (k < bd) { bd = k; best = i; } });
     if (best >= 0) { this.sel = best; game.audio.play('tick', .6); } else if (h) this.go(this.i + d);
@@ -135,9 +135,11 @@ export class Registry {
       const p = D?.dir ? t.p : smooth(t.p), q = t.dir > 0 ? p : 1 - p; t.leaf.set(q); t.leaf.c.zIndex = p < .5 ? 100 - j : 200 + j;
     }); if (!done) return;
     const cur = this.cur!, nx = this.next!, dir = this.turns[0].dir, ok = this.goal === 1; for (const t of this.turns) { t.leaf.destroy(); t.tex.forEach(x => x.destroy(true)); } this.turns = []; this.next = null; this.goal = 1;
-    if (ok) { if (dir > 0) { this.holdL.removeChild(cur.L); this.holdL.addChild(nx.L); } else { this.holdR.removeChild(cur.R); this.holdR.addChild(nx.R); } this.bin(cur); this.cur = nx; this.i = nx.i; kept = nx.i; this.mark(); this.device(); this.stock(); } else { if (dir > 0) { this.holdR.removeChild(nx.R); this.holdR.addChild(cur.R); } else { this.holdL.removeChild(nx.L); this.holdL.addChild(cur.L); } this.bin(nx); }
+    if (ok) { if (dir > 0) { this.holdL.removeChild(cur.L); this.holdL.addChild(nx.L); } else { this.holdR.removeChild(cur.R); this.holdR.addChild(nx.R); } this.bin(cur); this.cur = nx; this.spot(nx, this.i); this.i = nx.i; kept = nx.i; this.mark(); this.device(); this.stock(); } else { if (dir > 0) { this.holdR.removeChild(nx.R); this.holdR.addChild(cur.R); } else { this.holdL.removeChild(nx.L); this.holdL.addChild(cur.L); } this.bin(nx); }
     if (this.want !== null) { const w = this.want; this.want = null; if (w !== this.i) this.begin(w); }
   }
+  /** dove cade il segno rosso su una pagina di miniature: su quello da cui si arriva, altrimenti sul primo */
+  private spot(m: Made, was: number) { this.sel = Math.max(0, SPREADS[m.i].k === 'index' ? SPREADS[was].fam - 1 : m.cells.findIndex(c => c.to === was)); this.penN = -1; }
   /** le linguette delle famiglie già passate stanno a sinistra */
   private mark() { const f = SPREADS[this.i].fam; this.tabs.forEach((s, i) => { const L = i <= f, z = this.props.size((L ? 'tabL' : 'tabR') + i); s.texture = this.props.tex((L ? 'tabL' : 'tabR') + i); s.anchor.set(z.ax, z.ay); s.x = (L ? -1 : 1) * (i === f ? 692 : 684); s.tint = i === f || f < 0 ? 0xffffff : 0xd8cfc6; }); }
 
@@ -204,7 +206,7 @@ export class Registry {
     const t = txt(BOOK.index, { font: GOTH, size: 104, color: INK, anchor: [0, .5] }); t.position.set(-PW + 46, -388); m.L.addChild(t); this.put(m.L, 'flourish', -PW + 452, -380, .7);
     FAMILIES.forEach((f, k) => {
       const c = k < 2 ? m.L : m.R, x = k < 2 ? -346 : 346, y = [-184, 176, -284, 76][k], g = this.put(c, 'group' + k, x, y, 1, [-.008, .01, .009, -.007][k]); g.zIndex = 0; this.pose_(c, f, x, y);
-      const a = txt(`${ROMAN[k + 1]}. ${f.name}`, { font: GOTH, size: 50, color: WINE, anchor: [0, .5] }), b = this.fit(txt(f.tag, { size: 28, italic: true, color: SEPIA, anchor: [0, .5] }), 262), p = txt(String(FIRST[k + 1] * 2), { size: 30, bold: true, color: WINE, anchor: [1, .5] }); a.position.set(x - 296, y + 172); b.position.set(x - 296 + a.width + 14, y + 177); p.position.set(x + 296, y + 175); c.addChild(a, b, p);
+      const a = txt(`${ROMAN[k + 1]}. ${f.name}`, { font: GOTH, size: 50, color: WINE, anchor: [0, .5] }), b = this.fit(txt(f.tag, { size: 28, italic: true, color: SEPIA, anchor: [0, .5] }), 262), p = txt(String(FIRST[k + 1] * 2), { size: 30, bold: true, color: WINE, anchor: [1, .5] }); a.position.set(x - 296, y + 176); b.position.set(x - 296 + a.width + 14, y + 181); p.position.set(x + 296, y + 179); c.addChild(a, b, p);
       m.cells.push({ x: x - 302, y: y - 148, w: 604, h: 350, to: FIRST[k + 1] });
     }); const p = txt(BOOK.pick, { size: 46, font: HAND, color: PEN, lh: 42 }); p.rotation = -.03; p.position.set(96, 300); m.R.addChild(p);
   }
@@ -238,7 +240,7 @@ export class Registry {
   private mark_(_: number) {
     const k = SPREADS[this.i].k, on = this.phase === 'idle' && (k === 'index' || k === 'family') && !this.turns.length && game.input.device !== 'touch' && !!this.cur; this.ring.visible = on && k === 'family'; this.pen.visible = on && k === 'index'; if (!on) return; const c = this.cur!.cells[this.sel], to = c.x < 0 ? this.holdL : this.holdR, o = k === 'index' ? this.pen : this.ring; if (o.parent !== to) to.addChild(o); const n = Math.floor(this.T * 5);
     if (k === 'family') { const z = this.props.size('ring').s, q = c.h / 190, w = c.w / q / 149; this.ring.position.set(c.x + c.w / 2, c.y + 64 * q); this.ring.scale.set((w > 1 ? 1.72 : .86) * q / z * (1 + .02 * Math.sin(this.T * 5)), .82 * q / z); this.ring.rotation = n % 2 ? .02 : -.02; return; }
-    if (n === this.penN) return; this.penN = n; const g = this.pen.clear(); g.position.set(c.x + c.w / 2, c.y + 150); for (const r of [0, 1]) { const P: [number, number][] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [-.8, -1]]; P.forEach(([a, b], i) => { const x = a * (306 + r * 4) + 5 * noise1(i * 2.3 + (n % 3) * 7 + r * 11, 3), y = b * (152 + r * 3) + 5 * noise1(i * 1.7 + (n % 3) * 5 + r * 13, 8); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); } g.stroke({ width: 5, color: PEN, alpha: .85, cap: 'round', join: 'round' });
+    if (n === this.penN) return; this.penN = n; const g = this.pen.clear(); g.position.set(c.x + c.w / 2, c.y + 150); for (const r of [0, 1]) { const P: [number, number][] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [-.8, -1]]; P.forEach(([a, b], i) => { const x = a * (306 + r * 4) + 5 * noise1(i * 2.3 + (n % 3) * 7 + r * 11, 3), y = b * (145 + r * 3) - 2 + 4 * noise1(i * 1.7 + (n % 3) * 5 + r * 13, 8); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); } g.stroke({ width: 5, color: PEN, alpha: .85, cap: 'round', join: 'round' });
   }
   /** ogni tanto una falena gira attorno alla lampada: di lei si vede solo l'ombra */
   private flutter(dt: number) { this.mothT -= dt; if (this.mothT <= 0 && !this.moth.visible) { const s = Math.random() < .5 ? -1 : 1; this.mothF = [this.W / 2 + s * (this.W / 2 + 90), 200 + Math.random() * 600, this.W / 2 - s * (this.W / 2 + 90), 120 + Math.random() * 700]; this.mothA = 0; this.moth.visible = !game.calm; if (game.calm) this.mothT = 99; } if (!this.moth.visible) return; this.mothA += dt / 4.2; const a = this.mothA, [x0, y0, x1, y1] = this.mothF, x = lerp(x0, x1, a) + 90 * noise1(a * 9, 2), y = lerp(y0, y1, a) - 130 * Math.sin(Math.PI * a) + 90 * noise1(a * 11, 5), n = 'moth' + [0, 1, 2, 1][Math.floor(this.T * 15) % 4]; this.moth.rotation = Math.atan2(y - this.moth.y, x - this.moth.x) + Math.PI / 2; this.moth.position.set(x, y); this.moth.texture = this.props.tex(n); const z = this.props.size(n); this.moth.anchor.set(z.ax, z.ay); this.moth.scale.set(1.5 / z.s); if (a >= 1) { this.moth.visible = false; this.mothT = 9 + Math.random() * 12; } }

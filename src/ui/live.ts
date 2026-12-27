@@ -77,7 +77,7 @@ export class Live {
   /** primo piano: l'omino non c'è ancora */ close = true; private home = HOME; cam = { x: HOME, z: 1, y: 0 }; private look: { x: number; y: number; t: number } | null = null; /** l'omino ha detto chi è */ private told = false; T = 0;
   /** `loop` falso: resta in primo piano e basta (fotografie, movimento ridotto) */
   constructor(readonly id: string, private loop = !game.calm) {
-    this.fr = FRAMES[id] ?? {}; const m = new Graphics().rect(-HW, -UP, HW * 2, UP + DOWN).fill(0xffffff); this.sheet.addChild(this.stage); this.sheet.mask = m; this.c.addChild(this.sheet, m, this.words); this.fresh(); for (let i = 0; i < 50; i++) this.update(1 / 60);
+    this.fr = FRAMES[id] ?? {}; const m = new Graphics().rect(-HW, -UP, HW * 2 + 19, UP + DOWN).fill(0xffffff); /* a destra fino alla piega del libro */ this.sheet.addChild(this.stage); this.sheet.mask = m; this.c.addChild(this.sheet, m, this.words); this.fresh(); for (let i = 0; i < 50; i++) this.update(1 / 60);
   }
   /** da capo: arena, creatura e omino nuovi */
   private fresh() {
@@ -136,7 +136,7 @@ export class Live {
     if (this.free_) return; const A = this.A, m = this.me, f = this.f; this.T += dt; A.vol = this.T > .9 && this.fade >= 1 ? this.vol * (this.laps ? .35 : 1) * (this.close ? .5 : 1) : 0;
     if (this.close) { const s = this.fr.stay ?? 250, L = this.look; if (L && (L.t -= dt) <= 0) this.look = null; const side = L ? (Math.abs(L.x) < 40 ? Math.sign(m.x - f.x) || -1 : Math.sign(L.x)) : this.fr.right ? 1 : -1; m.x = f.x + side * s; m.y = L ? clamp(G + (L.y + 330) / this.cam.z, G - 260, G) : G; m.goal = m.x; m.vx = 0; m.facing = Math.sign(f.x - m.x) || 1; if (f.alive && !f.held) f.x = damp(f.x, this.home, 1.6, dt); this.fr.still?.(f, dt); }
     const sim = A.rate(dt); this.acc = Math.min(this.acc + sim, .1); while (this.acc >= STEP) { this.acc -= STEP; this.play(STEP); if (!this.close) m.step(STEP, this.kit.cast, A.bounds); this.kit.step(STEP); A.step(STEP); }
-    m.draw(sim, !!this.kit.cast); A.animate(dt, sim); this.shoot(dt);
+    m.draw(sim, !!this.kit.cast); A.animate(dt, sim); { const s = f.shadow, w = s.width * this.cam.z; if (w > 600) s.scale.x *= 600 / w; } this.shoot(dt);
     for (const l of [...this.labels]) { l.q = clamp(l.q + dt / (l.on ? .22 : -.16)); l.t.alpha = smooth(l.q); if (!l.on && l.q <= 0) { l.t.destroy(); this.labels.splice(this.labels.indexOf(l), 1); } }
     if (!this.it) { this.fade -= dt / .3; if (this.fade <= 0) { this.laps++; this.fresh(); } } else if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / .3); this.sheet.alpha = clamp(this.fade);
   }
