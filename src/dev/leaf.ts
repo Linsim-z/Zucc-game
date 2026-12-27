@@ -1,5 +1,5 @@
 import '../fonts.css';
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Rectangle } from 'pixi.js';
 import { Scene, game } from '../engine/app';
 import { dropFoes, holdFoes } from '../foes/art';
 import { sheetsOf } from '../foes';
@@ -7,7 +7,7 @@ import { Live } from '../ui/live';
 
 /**
  * Banco di prova delle pagine vive:  npm run dev  ->  /dev/leaf.html?id=cv  (&manual: il tempo avanza solo con tick)
- * Dalla console: `leaf.show('tabs')` cambia creatura, `leaf.live` è la pagina, `leaf.photo(w, h, k)` la fotografa su fondo trasparente.
+ * Dalla console: `leaf.show('tabs')` cambia creatura, `leaf.live` è la pagina, `leaf.photo(k)` la fotografa su fondo trasparente (652 × 894 per k).
  */
 const q = new URLSearchParams(location.search);
 class Bench implements Scene {
@@ -16,8 +16,8 @@ class Bench implements Scene {
   layout(W: number) { this.box.position.set(W / 2, 880); }
   async show(id: string, loop = true) { this.live?.free(); this.live?.c.destroy({ children: true }); this.live = null; dropFoes('fogli'); await holdFoes('fogli', sheetsOf([id])); this.live = new Live(id, loop); this.live.vol = 0; this.box.addChild(this.live.c); }
   update(dt: number) { this.live?.update(dt); }
-  /** solo la creatura, ritagliata; `k` = quanti pixel per unità della pagina */
-  async photo(k = 2) { const L = this.live!; return game.app.renderer.extract.base64({ target: L.c, resolution: k, clearColor: [0, 0, 0, 0] as unknown as string }); }
+  /** la pagina com'è adesso, senza la carta; `k` = quanti pixel per unità */
+  async photo(k = 2) { return game.app.renderer.extract.base64({ target: this.live!.c, frame: new Rectangle(-326, -790, 652, 894), resolution: k, clearColor: [0, 0, 0, 0] as unknown as string }); }
   destroy() {}
 }
 await Promise.all(['500 20px "Barlow Condensed"', 'italic 500 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '600 20px "Grenze Gotisch"', '400 20px "Covered By Your Grace"'].map(f => document.fonts.load(f, 'Aàèéìòù«»')));

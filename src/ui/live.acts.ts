@@ -7,18 +7,18 @@ import type { Act, Live } from './live';
  * Le didascalie si possono riscrivere liberamente: una riga corta, minuscola, come un appunto.
  */
 export interface Frame {
-  /** ingrandimento da vicino; quanto spostare la creatura a destra e quanto alzarla nella pagina */ z?: number; x?: number; up?: number;
+  /** ingrandimento da vicino; quanto spostare la creatura a destra e quanto alzarla nella pagina */ z?: number; x?: number | ((f: any) => number); up?: number;
   /** a che distanza guarda quando è sola: chi si avvicina o si allontana qui sta fermo */ stay?: number; /** mezza larghezza della stanza, e quanto si allarga e si stringe la pagina */ span?: number; min?: number; max?: number; /** dove si trova, rispetto al centro */ at?: number;
   /** in primo piano guarda a destra */ right?: boolean; /** che cosa tenere fermo mentre è in primo piano */ still?(f: any, dt: number): void;
 }
 type Scene = (S: Live, f: any) => Act;
 
 export const FRAMES: Record<string, Frame> = {
-  toggle: { stay: 165 }, radio: { stay: 235, z: 2.5 }, progress: { stay: 60, x: -14, still: f => { f.p = Math.max(f.p, 34); if (f.p > 88) f.p = 34; } }, stars: { stay: 275 }, search: { stay: 260 },
+  toggle: { stay: 165 }, radio: { stay: 235, z: 2.35, x: f => (1 - f.sel) * 88 }, progress: { stay: 60, x: -14, still: f => { f.p = Math.max(f.p, 34); if (f.p > 88) f.p = 34; } }, stars: { stay: 275 }, search: { stay: 260 },
   badge: { stay: 210, z: 3, up: 350, still: f => { f.num = 42; } }, cells: { z: 1.9, up: 230 }, cursor: { stay: 210, z: 2.7, up: 330 }, captcha: { stay: 230 }, tabs: { stay: 260 },
   stapler: { stay: 260, z: 2.1, x: 14 }, mouse: { stay: 200, z: 2.7, x: 6 }, lunch: { stay: 230 }, wetfloor: { stay: 145 }, stamp: { stay: 230 }, vending: { stay: 260 }, turnstile: { stay: 200 },
   cv: { stay: 220, x: -26, z: 2.5, still: f => { f.long = 3; } }, sisyphus: { stay: 300, x: -52, z: 2.05 }, remote: { stay: 260 }, receipts: { stay: 180 }, headless: { stay: 220 }, consultant: { stay: 200, right: true, still: f => { f.seen = 0; } },
-  twins: { stay: 105, z: 2.1 }, vampire: { stay: 240 }, clip: { stay: 240 }, deadline: { stay: 260 }, offline: { stay: 330, z: 1.85, x: -8, span: 460, min: .74, at: 270 }, assistant: { stay: 260, z: 2, x: -30 }, call: { stay: 260, z: 1.75, x: -40 },
+  twins: { stay: 240, z: 2.3, still: f => { f.posing = true; } }, vampire: { stay: 240 }, clip: { stay: 240 }, deadline: { stay: 260 }, offline: { stay: 330, z: 1.72, x: 14, span: 460, min: .74, at: 270 }, assistant: { stay: 260, z: 1.86, x: -46 }, call: { stay: 260, z: 1.45, x: 81 },
 };
 
 export const ACTS: Record<string, Scene> = {

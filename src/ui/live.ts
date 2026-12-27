@@ -82,7 +82,7 @@ export class Live {
   /** da capo: arena, creatura e omino nuovi */
   private fresh() {
     this.sweep(); const span = this.fr.span ?? 330, b: [number, number] = [HOME - span, HOME + span], A = this.A = new Arena(G, b), lvl: Level = { left: b[0], right: b[1], solids: [{ x0: b[0] - 900, x1: b[1] + 900, y0: G, y1: G + 300 }] }; A.vol = 0; A.foesFight = false; A.grace = .45; (A as any).bars.visible = false;
-    this.me = new Pen(); this.kit = stub(this.me, A); A.join(this.me as unknown as Actor, this.kit as unknown as Kit, lvl); this.hand(A); this.stage.addChild(A.world); this.home = HOME + (this.fr.at ?? 0); this.f = FOES[this.id](A, this.home); A.addFoe(this.f); this.close = true; this.told = false; this.me.view.visible = false; this.wait = 0; this.acc = 0; this.it = this.show(); this.shut(true); this.cam = { x: this.home + (this.fr.x ?? 0), z: this.zoom, y: this.fr.up ?? 0 };
+    this.me = new Pen(); this.kit = stub(this.me, A); A.join(this.me as unknown as Actor, this.kit as unknown as Kit, lvl); this.hand(A); this.stage.addChild(A.world); this.home = HOME + (this.fr.at ?? 0); this.f = FOES[this.id](A, this.home); A.addFoe(this.f); this.close = true; this.told = false; this.me.view.visible = false; this.wait = 0; this.acc = 0; this.it = this.show(); this.shut(true); this.cam = { x: this.home + this.dx, z: this.zoom, y: this.fr.up ?? 0 };
   }
   private sweep() { if (!this.A) return; this.A.clear(); this.A.destroy(); this.A.world.destroy({ children: true }); }
   free() { if (this.free_) return; this.free_ = true; this.sweep(); this.words.destroy({ children: true }); }
@@ -91,6 +91,7 @@ export class Live {
     const at = (s: string, x: number, y: number, size: number, T: number, rot: number) => { const c = new Container(), t = txt(s, { size, font: HAND, color: PEN, anchor: [.5, .5] }); c.addChild(t); c.position.set(x, y); c.rotation = rot; return A.add(c, 'front', (_, u) => { const q = u / T; if (q >= 1) return false; const p = u < .1 ? lerp(1.7, .94, ease.out3(u / .1)) : lerp(.94, 1, clamp((u - .1) / .1)), w = A.view; c.scale.set(p / this.cam.z); c.alpha = clamp(u / .05) * (1 - smooth((q - .7) / .3)); c.y = y - 30 * ease.out3(q) / this.cam.z; const h = t.width / 2 / this.cam.z + 6; c.x = clamp(x, w.x + h, w.x + w.w - h); }, true); };
     A.number = (n, x, y, _c, _t, sign = '') => { if (sign) at(sign + n, x + 10, y + 14, 54, .95, -.06); }; A.word = (s, x, y, o = {}) => at(s, x, y, clamp((o.size ?? 60) * .95, 40, 62), Math.max(o.T ?? .9, 1.1), o.rot ?? -.04); const dark = A.dark.bind(A); A.dark = (a, s, t) => dark(a * .34, s, t);
   }
+  private get dx() { const x = this.fr.x ?? 0; return typeof x === 'number' ? x : x(this.f); }
   private get zoom() { const f = this.f as Foe; return this.fr.z ?? clamp(Math.min(590 / (f.h * 1.08), 540 / (f.w * 2.4)), 1, 3.1); }
 
   // ---------------------------------------------------------------- quello che possono chiedere le scenette
@@ -119,7 +120,7 @@ export class Live {
   /** primo piano, poi entra l'omino e comincia la scenetta */
   private *show(): Act {
     const m = this.me; yield 3.6 + (this.laps ? 1.4 : 0); if (!this.loop && !this.off) { while (!this.off) yield .3; } this.off = 0; const act = ACTS[this.id]; if (!act) { while (true) yield 9; }
-    const s = this.fr.right ? 1 : -1; this.close = false; m.view.visible = true; m.x = HOME + s * ((this.fr.span ?? 330) - 40); m.y = G; m.facing = -s; m.eyes = null; m.goal = m.x; this.intro(); yield .35; yield* act(this, this.f); this.cap(); yield .5;
+    const s = this.fr.right ? 1 : -1; this.close = false; this.f.posing = false; m.view.visible = true; m.x = HOME + s * ((this.fr.span ?? 330) - 40); m.y = G; m.facing = -s; m.eyes = null; m.goal = m.x; this.intro(); yield .35; yield* act(this, this.f); this.cap(); yield .5;
   }
   /** «tu», con una freccia: chi è l'omino si capisce subito */
   private intro() { if (this.told) return; this.told = true; const c = new Container(), t = txt('tu', { size: 48, font: HAND, color: PEN, anchor: [.5, 1] }), g = new Graphics().moveTo(0, 0).quadraticCurveTo(5, 12, 1, 24).moveTo(-7, 15).lineTo(1, 25).lineTo(8, 14).stroke({ width: 4, color: PEN, cap: 'round', join: 'round' }); c.addChild(t, g); this.A.add(c, 'front', (_, u) => { if (u > 1.7) return false; c.position.set(this.me.x, this.me.y - 226 - 4 * Math.sin(u * 5)); c.scale.set(ease.outBack(clamp(u / .2)) / this.cam.z); c.alpha = 1 - smooth((u - 1.35) / .35); }, true); }
@@ -143,8 +144,8 @@ export class Live {
   private play(dt: number) { if (!this.it) return; if (typeof this.wait === 'number') { if ((this.wait -= dt) > 0) return; } else if (!this.wait()) return; const r = this.it.next(); if (r.done) this.it = null; else this.wait = r.value; }
   /** la telecamera: da vicino la creatura e basta; poi larga abbastanza per tutti e due. La terra resta sempre sulla stessa riga */
   private shoot(dt: number) {
-    const f = this.f, m = this.me, C = this.cam; let x = f.x + (this.fr.x ?? 0), z = this.zoom, y = this.fr.up ?? 0;
-    if (!this.close) { let l = m.x - 70, r = m.x + 70; for (const o of this.A.foes) { const w = Math.max(60, o.w * 1.25); l = Math.min(l, o.x - w); r = Math.max(r, o.x + w); } z = clamp(HW * 2 / Math.max(460, r - l + 50), this.fr.min ?? .84, this.fr.max ?? 1.42); x = (l + r) / 2; y = 0; } else if (f.mate) x = (f.x + f.mate.x) / 2 + (this.fr.x ?? 0);
+    const f = this.f, m = this.me, C = this.cam; let x = f.x + this.dx, z = this.zoom, y = this.fr.up ?? 0;
+    if (!this.close) { let l = m.x - 70, r = m.x + 70; for (const o of this.A.foes) { const w = Math.max(60, o.w * 1.25); l = Math.min(l, o.x - w); r = Math.max(r, o.x + w); } z = clamp(HW * 2 / Math.max(460, r - l + 50), this.fr.min ?? .84, this.fr.max ?? 1.42); x = (l + r) / 2; y = 0; } else if (f.mate) x = (f.x + f.mate.x) / 2 + this.dx;
     C.z = damp(C.z, z, this.close ? 5 : 2.8, dt); C.x = damp(C.x, x, 5, dt); C.y = damp(C.y, y, 4, dt); this.stage.scale.set(C.z); this.stage.position.set(-C.x * C.z, C.y - G * C.z); this.A.view = { x: C.x - HW / C.z, y: G - (UP + C.y) / C.z, w: HW * 2 / C.z, h: (UP + DOWN) / C.z };
   }
 }
