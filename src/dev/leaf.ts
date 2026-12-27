@@ -18,6 +18,7 @@ class Bench implements Scene {
   update(dt: number) { this.live?.update(dt); }
   /** la pagina com'è adesso, senza la carta; `k` = quanti pixel per unità */
   async photo(k = 2) { return game.app.renderer.extract.base64({ target: this.live!.c, frame: new Rectangle(-326, -790, 652, 894), resolution: k, clearColor: [0, 0, 0, 0] as unknown as string }); }
+  /** per chi fotografa da fuori (tools/bestiario/film.mjs) */ rect = (f: { x: number; y: number; width: number; height: number }) => new Rectangle(f.x, f.y, f.width, f.height);
   destroy() {}
 }
 await Promise.all(['500 20px "Barlow Condensed"', 'italic 500 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '600 20px "Grenze Gotisch"', '400 20px "Covered By Your Grace"'].map(f => document.fonts.load(f, 'Aàèéìòù«»')));
