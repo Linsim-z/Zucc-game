@@ -10,11 +10,16 @@
  *                                                    Pazienza persa. Con `esordiente` o `esperto` cambia chi gioca, con un
  *                                                    numero cambia il caso (per esempio: piano esordiente 7)
  *
+ *   npm run balance -- creature                      le sfide della sala formazione: ogni creatura viva contro tre personaggi
+ *                                                    (uno da vicino, uno da lontano, uno veloce): secondi e Pazienza persa.
+ *                                                    Si può dire quali: creature stamp,vampire
+ *
  * Come si legge: «uno» e «tre» sono i danni al secondo contro uno e tre bersagli, senza super; «controllo» è la parte
  * di tempo in cui i bersagli non possono fare niente; «valore» mette insieme danni e controllo, rispetto alla media.
  * Obiettivo: ogni valore fra −15% e +15%. Il giocatore automatico tiene la distanza giusta, para se sa parare e non
  * sbaglia mai il tempo di BENMIR: è un confronto alla pari, non una previsione di come giocano le persone.
  */
+import { readFileSync } from 'node:fs';
 import { HEROES, URL0, close, fair } from './page.mjs';
 import { play } from './player.mjs';
 
@@ -22,7 +27,7 @@ import { play } from './player.mjs';
 const RANGE = { tacmar: 120, sarluc: 430, bardal: 330, madste: 260, capfra: 300, cicgiu: 170, linsim: 260, becale: 130, benmir: 150, fraiva: 170 };
 /** e quella da cui usa l'attacco base: chi ha un fendente sta addosso, chi ha un proiettile resta lontano */
 const CLOSE = 112, AWAY = 330, FAR = ['bardal', 'madste', 'capfra', 'cicgiu', 'linsim'];
-const args = process.argv.slice(2), long = args.includes('lunghi'), bash = args.includes('colpo'), floor = args.includes('piano'), named = args.find(a => HEROES.includes(a.split(',')[0]))?.split(',') ?? HEROES, ids = HEROES.filter(h => named.includes(h));
+const args = process.argv.slice(2), long = args.includes('lunghi'), bash = args.includes('colpo'), floor = args.includes('piano'), zoo = args.indexOf('creature'), named = args.find(a => HEROES.includes(a.split(',')[0]))?.split(',') ?? HEROES, ids = HEROES.filter(h => named.includes(h));
 if (!ids.length) { console.error('Personaggi: ' + HEROES.join(', ')); await close(2); }
 
 /** gira dentro alla pagina: `n` bersagli per `sec` secondi; `seed` fissa il caso, così due misure uguali danno lo stesso numero */
@@ -53,6 +58,16 @@ if (floor) {
   console.log(`\nPiano 1, ${who} (caso ${seed}): secondi e Pazienza persa in ogni stanza\n${'personaggio'.padEnd(12)}${['posta', 'arrivo', 'da fare', 'priorità', 'riunione'].map(n => n.padStart(13)).join('')}${'tempo'.padStart(13)}${'persa'.padStart(8)}`);
   for (const id of ids) { const r = T(id) / mt - 1; console.log(id.toUpperCase().padEnd(12) + R[id].map(o => `${o.t.toFixed(0)} s −${o.lost}${o.ok ? '' : '!'}`.padStart(13)).join('') + `${T(id).toFixed(0)} (${r >= 0 ? '+' : '−'}${Math.round(Math.abs(r) * 100)}%)`.padStart(13) + String(L(id)).padStart(8)); }
   console.log(`${'media'.padEnd(12)}${[0, 1, 2, 3, 4].map(i => `${avg(id => R[id][i].t).toFixed(0)} s −${avg(id => R[id][i].lost).toFixed(0)}`.padStart(13)).join('')}${mt.toFixed(0).padStart(13)}${ml.toFixed(0).padStart(8)}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)`); await close(0);
+}
+
+if (zoo >= 0) {
+  // chi si può affrontare, letto dal Registro: chi ha una pagina viva
+  const text = readFileSync(new URL('../src/ui/registry.text.ts', import.meta.url), 'utf8'), all = [...text.matchAll(/id: '(\w+)', name: '((?:[^'\\]|\\.)+)'/g)].map(m => ({ id: m[1], name: m[2] })), acts = readFileSync(new URL('../src/ui/live.acts.ts', import.meta.url), 'utf8'), live = all.filter(e => new RegExp(`^  \\*${e.id}\\(S`, 'm').test(acts)), pick = args.find(a => a.split(',').every(k => live.some(e => e.id === k)))?.split(','), list = live.filter(e => !pick || pick.includes(e.id)), who = Object.keys(WHO).find(k => args.includes(k)) ?? 'medio', trio = named.length < HEROES.length ? ids : ['tacmar', 'madste', 'benmir'], seed = Number(args.find(a => /^\d+$/.test(a)) ?? 3), t0 = Date.now(), R = {}, jobs = list.flatMap(e => trio.map(id => ({ e, id })));
+  const work = async () => { for (let j; (j = jobs.shift());) { const page = await fair({ width: 480, height: 270 }, seed); page.on('pageerror', e => console.log(j.e.id, 'errore:', e.message)); await page.goto(`${URL0}?scene=prova&id=${j.id}&foe=${j.e.id}&manual&q=.25`); await page.waitForFunction(() => window.__game?.scene?.k, null, { timeout: 40000 }); const alfa = await page.evaluate(() => window.__game.scene.A.foes.some(f => f.alfa)), r = await page.evaluate(play, { ...WHO[who], god: true, seed, sec: 100 }); (R[j.e.id] ??= { alfa, r: {} }).r[j.id] = { ...(r.rooms[0] ?? { t: 0, lost: 0 }), won: r.won }; R[j.e.id].alfa ||= alfa; await page.close(); } };
+  await Promise.all(Array.from({ length: 4 }, work)); const avg = (L, f) => L.reduce((a, e) => a + trio.reduce((b, id) => b + f(R[e.id].r[id]), 0) / trio.length, 0) / (L.length || 1);
+  console.log(`\nLe sfide, ${who} (caso ${seed}): secondi e Pazienza persa\n${'creatura'.padEnd(30)}${trio.map(id => id.toUpperCase().padStart(14)).join('')}${'media'.padStart(14)}`); const cell = o => `${o.t.toFixed(0)} s −${Math.round(o.lost)}${o.won ? '' : '!'}`.padStart(14);
+  for (const e of [...list.filter(e => !R[e.id].alfa), ...list.filter(e => R[e.id].alfa)]) console.log(((R[e.id].alfa ? 'α ' : '  ') + e.name).padEnd(30) + trio.map(id => cell(R[e.id].r[id])).join('') + cell({ t: avg([e], r => r.t), lost: avg([e], r => r.lost), won: true }));
+  for (const [n, L] of [['base', list.filter(e => !R[e.id].alfa)], ['alfa', list.filter(e => R[e.id].alfa)]]) if (L.length) console.log(`media ${n}: ${avg(L, r => r.t).toFixed(0)} s, −${avg(L, r => r.lost).toFixed(0)}`); console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`); await close(0);
 }
 
 const CASES = bash ? { solo: { n: 1, sec: 20, bash: true, seeds: [2] }, gruppo: { n: 3, sec: 20, bash: true, seeds: [2] }, insieme: { n: 1, sec: 30, bash: true, mix: true, seeds: [2, 7] }, folla: { n: 3, sec: 25, bash: true, mix: true, seeds: [2, 7] } } : long ? { lungo: { n: 3, sec: 80, ult: true, seeds: [2, 7] }, tiro: { n: 3, sec: 30, shoot: true, seeds: [2, 7] } } : { uno: { n: 1, sec: 30, seeds: [2, 7] }, tre: { n: 3, sec: 30, seeds: [2, 7, 11] } };

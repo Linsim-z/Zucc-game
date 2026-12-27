@@ -11,7 +11,7 @@ import { FolkPose, Mood, Person } from './person';
 export class Receipts extends Person {
   private strip = new Strip('re-strip', 22); private long = 0; private hitMe = false; private layer = 0; private thin = 1; private rib = new Graphics(); private spinA = 0; private own = false; private pull = 0;
   constructor(A: Arena, home: number) {
-    super(A, home, 72, { id: 're', face: 'numb', shoe: 're-foot' }); this.gait = { amp: 44, lift: 12, drag: .75, arms: .2 }; this.byes = ['Rimborso a novanta giorni.', 'Allego originale.', 'Manca il totale.']; this.f.c.addChild(this.strip.mesh, this.rib);
+    super(A, home, 88, { id: 're', face: 'numb', shoe: 're-foot' }); this.gait = { amp: 44, lift: 12, drag: .75, arms: .2 }; this.byes = ['Rimborso a novanta giorni.', 'Allego originale.', 'Manca il totale.']; this.f.c.addChild(this.strip.mesh, this.rib);
     this.moves = {
       frusta: { near: 0, far: 440, wind: .62, T: .5, rest: .6, after: .8, odds: 1.5, on: () => { this.hitMe = false; A.sfx('paper', .5, .8, this.x); }, go: () => { A.sfx('rip', .7, 1.3, this.x); A.sfx('whoosh', .6, 1.4, this.x); }, run: (dt, q) => this.whip(dt, q), end: () => { A.weigh(this); } },
       trottola: { near: 130, far: 760, wind: .7, T: 1.2, rest: .2, after: 1, on: () => { this.own = true; this.hitMe = false; A.sfx('rewind', .4, .8, this.x); }, run: (dt, q) => this.whirl(dt, q, 13), end: () => { this.put('stun', 1.1); } },

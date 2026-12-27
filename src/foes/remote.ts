@@ -16,7 +16,7 @@ const window_ = () => { const c = new Container(), a = part('rm-frame'), b = par
 export class Remote extends Person {
   private w0 = window_(); private bare = false; private still = 0; private go_ = .8; private off = 0; private seenX = 0; private kicked = false; private hidden = 0; private n0 = 0; private pop = 1;
   constructor(A: Arena, home: number) {
-    super(A, home, 62, LOOK); this.gait = { amp: 34, lift: 10, drag: .8, arms: .3 }; this.n0 = this.n; this.seenX = home; this.byes = ['Devo saltare su un’altra.', 'Vi sento a scatti. Ciao!', 'Lascio la parola.']; this.f.c.addChildAt(this.w0.c, 0); this.f.c.addChild(this.w0.b);
+    super(A, home, 70, LOOK); this.gait = { amp: 34, lift: 10, drag: .8, arms: .3 }; this.n0 = this.n; this.seenX = home; this.byes = ['Devo saltare su un’altra.', 'Vi sento a scatti. Ciao!', 'Lascio la parola.']; this.f.c.addChildAt(this.w0.c, 0); this.f.c.addChild(this.w0.b);
     this.moves = {
       condividi: { near: 90, far: 620, wind: .75, T: 1.15, rest: .9, after: .9, odds: 1.4, on: () => { this.say('Vi condivido lo schermo.', 1.3); A.sfx('blip', .5, 1.1, this.x); }, go: () => this.share(), end: () => { this.bare = false; this.pop = 0; A.sfx('pop', .5, 1.2, this.x); } },
       linea: { near: 180, far: 1000, wind: .6, T: .95, rest: .6, after: 1.2, on: () => { this.say(LAG[this.n0++ % LAG.length], 1.1); A.sfx('zip', .3, .5, this.x); }, load: () => { this.still = .1; }, go: () => this.jump(), run: (dt, _q, t) => this.arriveBehind(dt, t), end: () => { this.hidden = 0; } },

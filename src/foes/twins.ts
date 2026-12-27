@@ -12,7 +12,7 @@ import { FolkPose, Mood, Person } from './person';
 export class Twin extends Person {
   mate: Twin | null = null; downed = 0; /** in posa, una accanto all'altra (Registro) */ posing = false; private lead: boolean; private hitMe = false; private rope = 0; private turnN = 0; private slot = 0; private bump = false; private bent = 0;
   constructor(A: Arena, home: number, o?: Twin) {
-    super(A, home, 46, { id: 'tw', face: 'numb' }); this.lead = !o; this.gait = { amp: 40, lift: 12, drag: .2, arms: .5 }; this.byes = ['Ci vediamo al terzo piano.', '…e sempre, e sempre.']; const b = part('tw-bow'); b.position.set(-30, -206); b.rotation = -.3; this.f.headC.addChild(b); if (o) { this.mate = o; this.dir = this.yaw = -o.dir; }
+    super(A, home, 56, { id: 'tw', face: 'numb' }); this.lead = !o; this.gait = { amp: 40, lift: 12, drag: .2, arms: .5 }; this.byes = ['Ci vediamo al terzo piano.', '…e sempre, e sempre.']; const b = part('tw-bow'); b.position.set(-30, -206); b.rotation = -.3; this.f.headC.addChild(b); if (o) { this.mate = o; this.dir = this.yaw = -o.dir; }
     this.moves = {
       corda: { far: 900, can: () => this.two, wind: 1.3, T: 2.3, rest: .5, after: 1.4, on: () => { this.both('Salta con noi.', 1.3); this.turnN = 0; this.rope = -1.2; }, go: () => this.skip(), run: () => this.two, end: () => { this.rope = 0; } },
       manina: { near: 40, far: 620, can: () => this.two && this.between, wind: .85, T: .85, rest: .5, after: 1.1, odds: 2, on: () => { this.both('Vieni a giocare con noi?', 1.2); this.bump = this.hitMe = false; }, go: () => A.sfx('whoosh', .7, 1, this.x), run: dt => this.rush(dt) },

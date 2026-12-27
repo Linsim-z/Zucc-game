@@ -13,7 +13,7 @@ const LINES = ['Prendi!', 'Passo e chiudo.', 'Testa bassa.'], AWAY = ['Di qua! N
 export class Headless extends Person {
   head_: Skull | null = null; private hd = part('hl-h2-numb'); private hdN = ''; private swing = 0; private far_ = false; private line = 0; private hitMe = false; private hx = 0; private hy = 0;
   constructor(A: Arena, home: number) {
-    super(A, home, 66, { id: 'hl', face: 'numb' }); this.byes = ['Ecco dov’era.', 'Oggi stacco presto.', 'Ho bisogno di ferie.']; this.line = this.n; this.f.headC.children[0].visible = false; this.f.headC.addChild(part('hl-stump')); this.f.c.addChild(this.hd);
+    super(A, home, 80, { id: 'hl', face: 'numb' }); this.byes = ['Ecco dov’era.', 'Oggi stacco presto.', 'Ho bisogno di ferie.']; this.line = this.n; this.f.headC.children[0].visible = false; this.f.headC.addChild(part('hl-stump')); this.f.c.addChild(this.hd);
     this.moves = {
       lancio: { near: 140, far: 950, can: () => !this.head_, wind: .7, T: .3, rest: .3, after: .6, odds: 1.4, on: () => { this.say(LINES[this.line++ % LINES.length], 1); A.sfx('inhale', .4, .9, this.x); }, go: () => this.toss() },
       mazza: { far: 190, can: () => !this.head_, wind: .65, T: .5, rest: .7, after: .9, odds: 1.7, on: () => { this.hitMe = false; A.sfx('whoosh', .3, .7, this.x); }, load: (dt, q) => { this.swing += dt * (6 + 16 * q); if (Math.floor(this.swing / 6.283) !== Math.floor((this.swing - dt * 20) / 6.283)) A.sfx('whoosh', .3, 1 + q * .4, this.x); }, run: (dt, q) => { this.swing += dt * 24; if (!this.hitMe && q > .1 && A.bite(this.x + this.dir * 20 - 60, this.x + this.dir * 170, this.y - 230, this.y - 40, 12, this.x, { kx: 480, ky: 260 })) { this.hitMe = true; A.sfx('tock', .9, .6, this.x + this.dir * 100); } } },

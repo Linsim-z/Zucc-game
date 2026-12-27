@@ -13,7 +13,7 @@ const GAP = 88, R = 84;
 export class Radio extends Beast {
   private rings: Ring[] = []; private others = new Container(); private sel = 1; private eye = new Eye(45, 'blue', 0x7c8fb4); private jumpT = 1; private from = 0; private cool = 0; private done = false; private turned = false;
   constructor(A: Arena, home: number) {
-    super(A, home, 56, { w: 34, h: 78 }); this.pivot = 36; this.byes = ['Nessuna delle precedenti.', 'Deselezionato.', 'Risposta non data.']; this.sel = this.n % 3; this.view.addChildAt(this.others, 1);
+    super(A, home, 70, { w: 34, h: 78 }); this.pivot = 36; this.byes = ['Nessuna delle precedenti.', 'Deselezionato.', 'Risposta non data.']; this.sel = this.n % 3; this.view.addChildAt(this.others, 1);
     for (let i = 0; i < 3; i++) { const c = new Container(), spin = new Container(), on = new Slab('rd-on', 46, 0x33446a, 4), off = new Slab('rd-off', 46, 0x2c2631, 4), tag = part('rd-' + 'ABC'[i]), legs = new Legs({ hip: 28, h: 44, L: 62, limb: 'k-limb1', foot: .8, step: 26, lift: 18 }); spin.addChild(off.c, on.c); c.addChild(legs.c, spin, tag); this.rings.push({ c, on, off, tag, legs, spin, x: home + (i - this.sel) * GAP, vx: 0, r: 0, tuck: 0, hop: 0 }); }
     this.c.addChild(this.eye.c); this.seat();
     this.moves = { boccia: { near: 120, far: 760, wind: .85, T: 2.2, rest: .55, after: 1.1, on: () => A.sfx('creak', .5, 1.3, this.x), go: () => { this.done = this.turned = false; A.sfx('wheels', .7, 1.2, this.x); A.fx.dust(this.x, this.y, -this.dir, 6, 1); }, run: (dt, _, t) => this.roll(dt, t), end: () => { this.vx *= .3; } } };

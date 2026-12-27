@@ -15,7 +15,7 @@ interface Head { c: Container; box: Sprite; eyes: ReturnType<typeof pair>; mouth
 export class Tabs extends Beast {
   protected override K = .4; private box = new Box(W, H, D, { back: 'tb-back', left: 'tb-side', right: 'tb-side', top: 'tb-top', front: 'tb-front' }); private L: Head[] = []; private legs = new Legs({ hip: 148, h: LEG, L: 84, four: 52, foot: 1.2, step: 30, lift: 20 }); private act = 0; private next = 0; private sent = 0; private bit = false; private to: P = [0, 0]; private from: P = [0, 0]; private reopened = false; private closeT = 0; private necks = new Container(); private tops = new Container();
   constructor(A: Arena, home: number) {
-    super(A, home, 168, { w: 88, h: 226, alfa: true }); this.byes = ['Chiudi le altre schede.', 'Sessione terminata.']; this.pivot = 90;
+    super(A, home, 260, { w: 88, h: 226, alfa: true }); this.byes = ['Chiudi le altre schede.', 'Sessione terminata.']; this.pivot = 90;
     for (let i = 0; i < 3; i++) { const c = new Container(), box = part('tb-h' + i), eyes = pair(21, 24, ['violet', 'amber', 'blue'][i], TINT[i]), mouth = new Mouth(86, { up: 5, low: 4, fang: 19, lip: 6, tongue: i === 1 }), neck = new Neck('tb-n' + i, 330); c.addChild(box, eyes[0].c, eyes[1].c, mouth.c); this.necks.addChild(neck.s.mesh); this.tops.addChild(c); this.L.push({ c, box, eyes, mouth, neck, x: HOLE[i], y: -LEG - H - 100, vx: 0, vy: 0, r: 0, shut: 0, dead: false, open: 0 }); }
     this.c.addChild(this.legs.c, this.box.c, this.necks, this.tops);
     this.moves = {

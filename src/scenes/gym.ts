@@ -30,7 +30,7 @@ export interface GymOpts { id: string; /** creatura da affrontare (gli id del Re
 interface Rival { sheet: Sheet; make: (A: Arena, x: number) => Foe[]; free: () => void }
 async function rival(id: string): Promise<Rival | null> {
   const [{ FOES, sheetsOf }, { dropFoes, holdFoes }, { FAMILIES }] = await Promise.all([import('../foes'), import('../foes/art'), import('../ui/registry.text')]), all = FAMILIES.flatMap(f => f.list), no = all.findIndex(o => o.id === id), e = all[no]; if (!FOES[id] || !e) return null;
-  await holdFoes('sala', sheetsOf([id])); const n = e.role === 'sciame' ? 5 : 1; return { sheet: { name: e.name, kind: e.kind, alfa: !!e.alfa, no: no + 1, rows: [e.trick ?? e.hit, e.weak] }, free: () => dropFoes('sala'), make: (A, x) => Array.from({ length: n }, (_, i) => FOES[id](A, x + (i - (n - 1) / 2) * 120, i)) };
+  const crowd = id === 'priority' ? ['numb'] : []; /* da sola si spegne: le serve qualcuno a cui mettere fretta */ await holdFoes('sala', sheetsOf([id, ...crowd])); const n = id === 'postits' ? 5 : 1; return { sheet: { name: e.name, kind: e.kind, alfa: !!e.alfa, no: no + 1, rows: [e.trick ?? e.hit, e.weak] }, free: () => dropFoes('sala'), make: (A, x) => [...Array.from({ length: n }, (_, i) => FOES[id](A, x + (i - (n - 1) / 2) * 120, i)), ...crowd.map((k, i) => FOES[k](A, x - 170 - i * 120, i))] };
 }
 export async function makeGym(o: GymOpts): Promise<Scene> {
   const [tex, props, foe] = await Promise.all([characterTexture(o.id), loadRoom(), o.foe ? rival(o.foe) : null, loadArt('foe'), loadArt(o.id), ...needs(o.id).map(n => characterTexture(n))]);

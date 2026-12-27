@@ -16,7 +16,7 @@ export class Assistant extends Beast {
   protected override K = .47; private box = new Box(W, H, D, { back: 'as-back', left: 'as-side', right: 'as-side', front: 'as-front', top: 'as-top' }, { rim: 3 }); private lens = new Skin('as-lens', 2, 2); private pupil = new Skin('as-pupil'); private lids = [new Skin('as-lid0', 2, 1), new Skin('as-lid1', 2, 1)]; private halo = new Graphics();
   private plug: Plug | null = null; private rope: Rope | null = null; private ph = 0; private side = 1; private lost = 0; private shot = 0; private power = 1; private voice = 0; private tune = 0;
   constructor(A: Arena, home: number) {
-    super(A, home, 182, { alfa: true, w: 58, h: 250, mass: 2.2 }); this.turn = 40; this.pivot = 0; this.byes = ['Mi dispiace. A domani.', 'Ricordati di dirmi ciao.']; this.c.addChild(this.box.c, this.lens.mesh, this.pupil.mesh, this.lids[0].mesh, this.lids[1].mesh, this.halo);
+    super(A, home, 270, { alfa: true, w: 58, h: 250, mass: 2.2 }); this.turn = 40; this.pivot = 0; this.byes = ['Mi dispiace. A domani.', 'Ricordati di dirmi ciao.']; this.c.addChild(this.box.c, this.lens.mesh, this.pupil.mesh, this.lids[0].mesh, this.lids[1].mesh, this.halo);
     this.moves = {
       nega: { far: 1200, can: () => !A.kit.locks.some(l => l > 0), wind: .95, T: .35, rest: .4, after: 1.2, odds: 2.2, on: () => { this.speak('Mi dispiace, non posso permettertelo.', 1.7); }, go: () => this.lock() },
       timer: { far: 1200, wind: .7, T: .3, rest: .4, after: 1.4, odds: 1.2, on: () => this.speak('Timer impostato: tre secondi.', 1.3), go: () => { const [x, y] = this.eye_(); A.addFoe(new Egg(A, this, x, y, clamp((A.me.x - x) * 1.1, -620, 620))); A.sfx('spring', .6, 1.3, x); } },

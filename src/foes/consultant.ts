@@ -15,7 +15,7 @@ const STARE = 2.7, TALK = ['Ci allineiamo?', 'Facciamo sintesi.', 'Era nello sco
 export class Consultant extends Person {
   protected override K = .36; private seen = 0; private hours = 0; private grab: Cast | null = null; private hitMe = false; private long = 0; private shot = 0; private line = 0; private smoke = 0; private ring = new Graphics(); private gone0 = 0; private fx_ = 0;
   constructor(A: Arena, home: number) {
-    super(A, home, 188, { id: 'cs', blank: true, near: 'cs-open', far: 'cs-open', shoe: 'cs-shoe', dims: [-372, 328, 352, 352, 62, 24] }, { alfa: true, h: 312, w: 46 }); this.gait = { amp: 0, lift: 0, drag: 1, arms: 0 }; this.pivot = 60; this.line = this.n; this.f.give('cs-case', true); this.view.addChild(this.ring);
+    super(A, home, 280, { id: 'cs', blank: true, near: 'cs-open', far: 'cs-open', shoe: 'cs-shoe', dims: [-372, 328, 352, 352, 62, 24] }, { alfa: true, h: 312, w: 46 }); this.gait = { amp: 0, lift: 0, drag: 1, arms: 0 }; this.pivot = 60; this.line = this.n; this.f.give('cs-case', true); this.view.addChild(this.ring);
     this.moves = {
       mano: { near: 90, far: 640, wind: .85, T: .62, rest: .75, after: 1.1, odds: 1.4, on: () => { this.hitMe = false; this.say(TALK[this.line++ % TALK.length], 1.2); A.sfx('creak', .6, .6, this.x); }, go: () => { this.f.hands('cs-open', 'cs-grab'); A.sfx('whoosh', .9, .6, this.x); }, run: (_, q) => this.stretch(q), end: () => { this.long = 0; this.f.hands('cs-open', 'cs-open'); } },
       slide: { near: 240, far: 1100, wind: .7, T: .95, rest: .5, after: 1, on: () => { this.shot = 0; A.sfx('paper', .6, .8, this.x); }, run: (_, q) => { if (this.shot < 3 && q > .04 + this.shot * .3) this.slide(this.shot++); } },

@@ -46,5 +46,5 @@ export const FOES: Record<string, (A: Arena, x: number, i?: number) => Foe> = {
   twins: (A, x) => new Twin(A, x), vampire: (A, x) => new Vampire(A, x), clip: (A, x) => new Clip(A, x), offline: (A, x) => new Offline(A, x), assistant: (A, x) => new Assistant(A, x), deadline: (A, x) => new Deadline(A, x), call: (A, x) => new Call(A, x),
 };
 /** i fogli da disegno che servono a ciascuno (gruppi di tools/art/build_foes.mjs). Chi non è in elenco usa i pezzi comuni e un gruppo con il suo nome */
-const SHEETS: Record<string, string[]> = { ...Object.fromEntries(['cv', 'sisyphus', 'remote', 'receipts', 'headless', 'consultant', 'twins', 'vampire', 'call'].map(k => [k, ['hands', k]])), numb: ['folk', 'hands'], toast: ['desk'], postits: ['desk'], chair: ['chair'], priority: ['desk'], meeting: ['folk', 'hands', 'chair', 'desk', 'board', 'table'] };
+const SHEETS: Record<string, string[]> = { ...Object.fromEntries(['cv', 'sisyphus', 'remote', 'receipts', 'headless', 'consultant', 'twins', 'vampire', 'call'].map(k => [k, ['hands', k]])), numb: ['folk', 'hands'], toast: ['desk'], postits: ['desk'], chair: ['chair'], priority: ['desk', 'hands'], meeting: ['folk', 'hands', 'chair', 'desk', 'board', 'table'] };
 export const sheetsOf = (ids: string[]) => [...new Set(ids.flatMap(k => SHEETS[k] ?? ['kit', k]))];

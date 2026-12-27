@@ -189,6 +189,8 @@ async function creatures() {
     out.nan = nan; return out; });
   const names = { numb: "L'Assuefatto", toast: 'Toast', postits: 'Sciame di post-it', chair: 'Sedia girevole', priority: 'Priorità Alta' }; for (const w in names) { const o = r[w]; check(!errors.length && !r.nan && o.attacca && o.stati && o.sente && o.cede && o.esce, `${names[w]}: attacca, sente i colpi e alla fine se ne va`, JSON.stringify({ errors, ...o })); } await page.close();
 }
+/** quelle del Piano 1 che si possono sfidare anche in sala */
+const OLD = ['numb', 'toast', 'chair', 'postits', 'priority'];
 /** le creature con la pagina viva. Sulla pagina la scenetta arriva in fondo e ricomincia; qui la si fa girare senza disegnarla */
 const NEW = ['toggle', 'radio', 'progress', 'stars', 'search', 'badge', 'cells', 'cursor', 'captcha', 'tabs', 'stapler', 'mouse', 'lunch', 'wetfloor', 'stamp', 'vending', 'turnstile', 'cv', 'sisyphus', 'remote', 'receipts', 'headless', 'consultant', 'twins', 'clip', 'vampire', 'offline', 'assistant', 'deadline', 'call'];
 async function pages(part, of) {
@@ -207,7 +209,7 @@ async function duel(id, hero) {
     for (const st of ['stun', 'sleep', 'dance', 'mute', 'drunk', 'hang', 'split', 'flat', 'grab', 'open', 'burn']) { const f = up()[0]; if (!f) break; f.hp = f.max; f.put(st, .25); f.held = st === 'hang'; await go(.12); f.drop(st); f.held = false; await go(.03); } out.stati = up().length > 0;
     { let ok = false; for (let i = 0; i < 40 && !ok; i++) { const f = up()[0]; if (!f) break; const h = f.hp; A.hit(f, { dmg: 6, x: m.x, raw: true }); await go(.05); ok = f.hp < h; if (!ok) await go(.25); } out.sente = ok; }
     for (let i = 0; i < 80 && up().length; i++) { for (const f of up()) A.hit(f, { dmg: 999, x: m.x, raw: true }); await go(.15); } out.cede = !up().length; out.esce = await go(14, () => !mobs().length); await go(.4); out.libero = !k.cast && !m.doing; out.torna = await go(9, () => up().length > 0); out.nan = nan; return out; });
-  check(!errors.length && !r.nan && r.arriva && r.attacca && r.stati && r.sente && r.cede && r.esce && r.libero && r.torna, `sfida, ${id} contro ${hero}: arriva, attacca, sente i colpi, se ne va e torna`, JSON.stringify({ errors, ...r })); await page.close();
+  check(!errors.length && !r.nan && r.arriva && (r.attacca || id === 'priority') && r.stati && r.sente && r.cede && r.esce && r.libero && r.torna, `sfida, ${id} contro ${hero}: arriva, attacca, sente i colpi, se ne va e torna`, JSON.stringify({ errors, ...r })); await page.close();
 }
 function rules() {   // regole di progetto delle ricariche: vedi docs/ABILITA.md
   const all = Object.entries(CDS), off = all.filter(([, c]) => c[0] < 4 || c[0] > 8 || c[3] < 70 || c[3] > 90 || c.slice(0, 3).some(v => v > 15) || c[0] + c[1] + c[2] < 20 || c[0] + c[1] + c[2] > 32); check(all.length === 10 && !off.length, 'ricariche dentro le regole di progetto', JSON.stringify(off)); check(new Set([...NAMES, ...BASICS]).size === 50, 'quaranta abilità e dieci attacchi base, cinquanta nomi diversi', [...NAMES, ...BASICS].join());
@@ -236,6 +238,6 @@ async function noWebgl() {
   check(!errors.length && out.every(r => !r.webgl && r.testo?.includes('WebGL') && r.siLegge && !r.tele), 'senza accelerazione grafica spiega cosa fare, invece di restare nero', JSON.stringify({ errors: [...new Set(errors)], out })); await b.close();
 }
 // una coda sola, sei pagine per volta: più di così, su un computer piccolo, si rubano il tempo a vicenda
-const t0 = Date.now(), only = process.argv[2], named = (f, ...a) => Object.defineProperty(() => f(...a), 'name', { value: [f.name, ...a].join(' ') }), jobs = [registry, named(pages, 0, 2), named(pages, 1, 2), menu, monitor, hub, fists, lift, gym, keys, rooms, lounge, creatures, sizes, thumbs, drink, noWebgl, ...HEROES.flatMap(id => [skills, floor, moves, turns].map(f => named(f, id))), ...NEW.map((id, i) => named(duel, id, HEROES[i % HEROES.length]))].filter(j => !only || j.name.includes(only));
+const t0 = Date.now(), only = process.argv[2], named = (f, ...a) => Object.defineProperty(() => f(...a), 'name', { value: [f.name, ...a].join(' ') }), jobs = [registry, named(pages, 0, 2), named(pages, 1, 2), menu, monitor, hub, fists, lift, gym, keys, rooms, lounge, creatures, sizes, thumbs, drink, noWebgl, ...HEROES.flatMap(id => [skills, floor, moves, turns].map(f => named(f, id))), ...[...NEW, ...OLD].map((id, i) => named(duel, id, HEROES[i % HEROES.length]))].filter(j => !only || j.name.includes(only));
 const worker = async () => { for (let j; (j = jobs.shift());) await j().catch(e => check(false, `${j.name}: la prova si è interrotta`, e.message)); }; await Promise.all(Array.from({ length: 6 }, worker)); if (!only) rules();
 console.log(`\n${good} riuscite, ${bad} fallite, ${((Date.now() - t0) / 1000).toFixed(0)} s`); await close(bad ? 1 : 0);

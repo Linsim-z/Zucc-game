@@ -122,8 +122,8 @@ export class Live {
     const m = this.me; yield 3.6 + (this.laps ? 1.4 : 0); if (!this.loop && !this.off) { while (!this.off) yield .3; } this.off = 0; const act = ACTS[this.id]; if (!act) { while (true) yield 9; }
     const s = this.fr.right ? 1 : -1; this.close = false; this.f.posing = false; m.view.visible = true; m.x = HOME + s * ((this.fr.span ?? 330) - 40); m.y = G; m.facing = -s; m.eyes = null; m.goal = m.x; this.intro(); yield .35; yield* act(this, this.f); this.cap(); yield .5;
   }
-  /** «tu», con una freccia: chi è l'omino si capisce subito */
-  private intro() { if (this.told) return; this.told = true; const c = new Container(), t = txt('tu', { size: 48, font: HAND, color: PEN, anchor: [.5, 1] }), g = new Graphics().moveTo(0, 0).quadraticCurveTo(5, 12, 1, 24).moveTo(-7, 15).lineTo(1, 25).lineTo(8, 14).stroke({ width: 4, color: PEN, cap: 'round', join: 'round' }); c.addChild(t, g); this.A.add(c, 'front', (_, u) => { if (u > 1.7) return false; c.position.set(this.me.x, this.me.y - 226 - 4 * Math.sin(u * 5)); c.scale.set(ease.outBack(clamp(u / .2)) / this.cam.z); c.alpha = 1 - smooth((u - 1.35) / .35); }, true); }
+  /** «tu», con una freccia: chi è l'omino si capisce subito. Se intanto le prende, il cartello lascia il posto al numero */
+  private intro() { if (this.told) return; this.told = true; const c = new Container(), t = txt('tu', { size: 48, font: HAND, color: PEN, anchor: [.5, 1] }), g = new Graphics().moveTo(0, 0).quadraticCurveTo(5, 12, 1, 24).moveTo(-7, 15).lineTo(1, 25).lineTo(8, 14).stroke({ width: 4, color: PEN, cap: 'round', join: 'round' }); c.addChild(t, g); let end = 1.35, fade = .35; this.A.add(c, 'front', (_, u) => { if (fade > .1 && (this.kit.hp < 100 || this.kit.cast)) { end = Math.min(end, u); fade = .1; } if (u > end + fade) return false; c.position.set(this.me.x, this.me.y - 226 - 4 * Math.sin(u * 5)); c.scale.set(ease.outBack(clamp(u / .2)) / this.cam.z); c.alpha = 1 - smooth((u - end) / fade); }, true); }
 
   // ---------------------------------------------------------------- chi legge
   /** la penna di chi legge si posa sulla creatura */
